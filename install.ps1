@@ -11,11 +11,10 @@ function Write-StudioAccent([string]$Text, [ConsoleColor]$Color) {
 function Show-StudioMascot([string]$Root) {
     foreach ($relative in @('studio/public/brand/mascot-cli.txt', 'local-dist/brand/mascot-cli.txt')) {
         $file = Join-Path $Root $relative
-        $art = Get-Content -LiteralPath $file -Raw -Encoding ASCII -ErrorAction SilentlyContinue
-        if ($art -and $art.Contains('#') -and $art -notmatch '[^# \r\n]') {
-            Write-StudioAccent ($art.TrimEnd([char[]]"`r`n")) Yellow
-            return
-        }
+        $rows = @(Get-Content -LiteralPath $file -Encoding ASCII -ErrorAction SilentlyContinue)
+        if (-not ($rows -match '#') -or ($rows -match '[^# ]')) { continue }
+        foreach ($row in $rows) { Write-StudioAccent $row Yellow }
+        return
     }
 }
 

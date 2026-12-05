@@ -107,7 +107,8 @@ try {
     }
     Test-Case 'installation displays the shared pixel mascot from source and portable folders before Docker' {
         $asset = Join-Path $repository 'studio/public/brand/mascot-cli.txt'
-        $expected = [IO.File]::ReadAllText($asset).TrimEnd([char[]]"`r`n")
+        $rows = [IO.File]::ReadAllLines($asset)
+        $expected = $rows -join "`n"
         $savedNoColor = $env:NO_COLOR
         try {
             $env:NO_COLOR = '1'
@@ -115,15 +116,16 @@ try {
                 $folder = Join-Path $fixture $layout
                 [void][IO.Directory]::CreateDirectory($folder)
                 $file = Join-Path $folder 'mascot-cli.txt'
-                [IO.File]::Copy($asset, $file)
+                $newline = if ($layout -eq 'studio/public/brand') { "`n" } else { "`r`n" }
+                [IO.File]::WriteAllText($file, ($rows -join $newline) + $newline, [Text.Encoding]::ASCII)
                 Test-Machine {
                     function Get-StudioDocker { Write-Host 'Fixture engine probe'; 'mock-docker' }
-                    $log = Invoke-StudioInstaller install $fixture 6>&1 | Out-String
+                    $log = @(Invoke-StudioInstaller install $fixture 6>&1 | ForEach-Object { [string]$_ }) -join "`n"
                     Check ($log.Contains($expected)) ('Mascot not found for ' + $layout)
                     Check ($log.IndexOf($expected) -lt $log.IndexOf('Fixture engine probe')) 'Mascot appeared after Docker access'
                     Check (-not $log.Contains([char]27)) 'NO_COLOR output contained terminal controls'
                     foreach ($mode in @('help','start','stop','off','restart','status','logs')) {
-                        $log = Invoke-StudioInstaller $mode $fixture 6>&1 | Out-String
+                        $log = @(Invoke-StudioInstaller $mode $fixture 6>&1 | ForEach-Object { [string]$_ }) -join "`n"
                         Check (-not $log.Contains($expected)) ('Unexpected setup art for ' + $mode)
                     }
                 }
