@@ -432,8 +432,8 @@ case "$action" in
   stop) compose stop studio; say 'Studio telah dihentikan / Studio is stopped.'; say 'Data projek disimpan. / Project data remains in the existing Docker volume.' ;;
   logs) compose logs --tail 100 studio ;;
   status)
-    compose ps --all --format 'table {{.Service}}\t{{.State}}\t{{.Health}}' studio
     state=$(container_state)
+    if [ "$state" != absent ]; then say "Studio: $state"; fi
     case "$state" in 'running healthy') url=$(published_url) || fail 'Studio is healthy but its local port mapping is unavailable.'; say "$url" ;;
       absent) say 'Studio has not been created. Run sh install.sh install.' ;; esac ;;
 esac
