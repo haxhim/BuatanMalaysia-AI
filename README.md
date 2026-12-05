@@ -2,7 +2,7 @@
   <img src="studio/public/brand/mascot-3d.png" width="192" height="192" alt="The BuatanMalaysia AI robot waving">
 </p>
 
-<h1 align="center">BuatanMalaysia AI by Hex</h1>
+<h1 align="center">BuatanMalaysia AI by Hax</h1>
 
 Build and edit websites in your browser, in English or Malay. Your projects and their databases stay on your laptop.
 
