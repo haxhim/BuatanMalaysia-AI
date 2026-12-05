@@ -9,7 +9,6 @@ const clientSource = String.raw`function startLaras(isMalay, examples) {
   const url = (name, params = {}) =>
     (page === "home" ? "pages/" : "") +
     name +
-    ".html" +
     (Object.keys(params).length ? "?" + new URLSearchParams(params) : "");
   const request = (action, payload = {}) => sdk.request(action, payload);
   const go = (name, params) => sdk.navigate(url(name, params));
@@ -619,7 +618,7 @@ const clientSource = String.raw`function startLaras(isMalay, examples) {
         }
         if (result.payment?.id) {
           sdk.navigate(
-            "billing-portal.html?id=" + encodeURIComponent(result.payment.id),
+            "billing-portal?id=" + encodeURIComponent(result.payment.id),
           );
           return;
         }

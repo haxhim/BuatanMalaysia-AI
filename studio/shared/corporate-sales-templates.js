@@ -1,3 +1,4 @@
+import { pageRoute } from "../public/app-files.js";
 import { corporateDesign, salesDesign } from "./corporate-sales-styles.js";
 import { corporateClient, salesClient } from "./corporate-sales-tools.js";
 // These factories return the actual files shown in the studio editor and included in exports.
@@ -276,9 +277,9 @@ export function corporateTemplate(language = "en") {
     const href = (target) =>
       target === "home"
         ? home
-          ? "index.html"
-          : "../index.html"
-        : (home ? "pages/" : "") + pages[target][0];
+          ? "./"
+          : "../"
+        : (home ? "pages/" : "") + pageRoute(pages[target][0]);
     const link = (target, text, cls = "inline", suffix = "") =>
       `<a class="${cls}" href="${href(target)}${suffix}">${escape(text)}</a>`;
     const navItems = [
@@ -323,7 +324,7 @@ ${reach}
     return `<img class="${cls}" src="${src}" alt="${escape(alt)}" width="960" height="640">`;
   }
   function intro(section, title, detail, kind = "team") {
-    return `<section class="intro"><div class="wrap"><div class="intro-copy"><nav class="crumb" aria-label="${t("Breadcrumb", "Jejak navigasi")}"><a href="../index.html">${pages.home[1]}</a><span aria-hidden="true">/</span><span>${escape(section)}</span></nav><h1>${escape(title)}</h1><p>${escape(detail)}</p></div>${imageFor(kind, "intro-media")}</div></section>`;
+    return `<section class="intro"><div class="wrap"><div class="intro-copy"><nav class="crumb" aria-label="${t("Breadcrumb", "Jejak navigasi")}"><a href="../">${pages.home[1]}</a><span aria-hidden="true">/</span><span>${escape(section)}</span></nav><h1>${escape(title)}</h1><p>${escape(detail)}</p></div>${imageFor(kind, "intro-media")}</div></section>`;
   }
   function cards(items) {
     return `<div class="grid">${items.map(([h, p]) => `<article class="card"><h3>${escape(h)}</h3><p>${escape(p)}</p></article>`).join("\n")}</div>`;

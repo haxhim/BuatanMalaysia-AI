@@ -222,7 +222,7 @@ export function DeploymentPanel({ project, save, close, openFile }) {
           {live && billing && (
             <a
               className="link-btn"
-              href={url + "pages/billing-portal.html"}
+              href={url + "pages/billing-portal"}
               target="_blank"
               rel="noreferrer"
             >

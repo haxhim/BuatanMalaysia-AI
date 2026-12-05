@@ -289,6 +289,21 @@ try {
     });
     const doc = await fetch(remote + "/");
     assert.match(await doc.text(), /published-app/);
+    const query = "?id=return%2F123&back=shop";
+    for (const [old, current] of [
+      ["/", "/apps/app/"],
+      ["/pages/cart", "/apps/app/pages/cart"],
+      ["/pages/confirmation.html", "/apps/app/pages/confirmation"],
+      ["/apps/app/pages/confirmation.html", "/apps/app/pages/confirmation"],
+    ]) {
+      const response = await fetch(remote + old + query, { redirect: "manual" });
+      assert.equal(response.status, 308);
+      assert.equal(response.headers.get("location"), current + query);
+    }
+    const receipt = await fetch(remote + "/apps/app/pages/confirmation" + query);
+    assert.equal(receipt.status, 200);
+    assert.match(await receipt.text(), /published-app/);
+    assert.equal((await fetch(remote + "/pages/missing")).status, 404);
     const bundle = await (await fetch(remote + "/apps/app/_bundle")).json();
     assert(bundle.files["pages/cart.html"]);
     assert(!bundle.files["data/catalog.json"]);

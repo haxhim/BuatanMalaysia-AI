@@ -1,7 +1,7 @@
 // Shared document structure for the editable member and shop starter files.
 export const pagePath = (from, to) => {
-  if (to === "home") return from === "home" ? "index.html" : "../index.html";
-  return (from === "home" ? "pages/" : "") + to + ".html";
+  if (to === "home") return from === "home" ? "./" : "../";
+  return (from === "home" ? "pages/" : "") + to;
 };
 
 export function layout(language, kind) {

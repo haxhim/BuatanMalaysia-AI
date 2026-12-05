@@ -75,6 +75,10 @@ Copy **.env.example** to **.env** to change settings. Restart the self-hosted se
 
 ## Templates and deployment
 
+Project page URLs omit the file extension. The home page opens at the app’s base URL and a source page such as `pages/login.html` opens at `pages/login`. Existing bookmarks redirect to the current address and keep their query parameters.
+
+Updating Studio enables these routes for projects already hosted there. To update an older standalone Docker app, export the same project again, copy the new `_host/` into its installation folder and run `docker compose up --build -d --wait` there. Its existing source and database volume stay in place.
+
 | Template | Pages and working features |
 | --- | --- |
 | Blank project | One editable entry page. Add HTML pages, scripts or styles in folders. |

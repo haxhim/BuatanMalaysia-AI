@@ -62,6 +62,59 @@ async function setup(t) {
   await owner.call("/api/auth/guest", "POST", {}, 201);
   return { env, owner, browser };
 }
+
+test("all starter pages resolve directly at clean URLs and existing bookmarks keep their query", async (t) => {
+  const { owner } = await setup(t);
+  const query = "?id=test%2Freturn&tag=a%2Bb&tag=b";
+  for (const template of Object.keys(TEMPLATES)) {
+    const { id } = await owner.call("/api/projects", "POST", {
+      name: "Routes " + template, template, deploy: true,
+    }, 201);
+    const { deployment } = await owner.call("/api/projects/" + id + "/deployment");
+    const base = deployment.path;
+    const { files } = await owner.call(base + "_bundle");
+    for (const file of Object.keys(files).filter(name => name.endsWith(".html"))) {
+      const route = file.replace(/(^|\/)index\.html$/, "$1").replace(/\.html$/, "");
+      const before = await owner.request(base + file + query);
+      assert.equal(before.status, 308, template + " " + file);
+      assert.equal(before.headers.get("location"), base + route + query);
+      const opened = await owner.request(base + route + query);
+      assert.equal(opened.status, 200, template + " " + route);
+      assert.match(await opened.text(), /id="published-app"/);
+    }
+    for (const missing of ["pages/missing", "pages/missing.html", "database/schema.json", "data/resources", "%ZZ", "%2Findex.html"]) {
+      assert.equal((await owner.request(base + missing)).status, 404);
+    }
+  }
+});
+
+test("nested indexes preserve their directory, bare deployment links preserve query and HEAD has an empty body", async (t) => {
+  const { owner } = await setup(t);
+  const { id } = await owner.call("/api/projects", "POST", { name: "Folders", template: "blank" }, 201);
+  const route = "/api/projects/" + id;
+  const { project } = await owner.call(route);
+  const files = { ...project.files, "guide/index.html": "<main>Guide</main>",
+    "guide/First visit.html": "<main>First visit</main>", "guide/chapter/index.html": "<main>Chapter</main>" };
+  const { revision } = await owner.call(route, "PATCH", { revision: project.revision, files });
+  const { deployment } = await owner.call(route + "/deployment", "POST", { revision });
+  const base = deployment.path;
+  for (const [legacy, canonical] of [
+    [base.slice(0, -1), base],
+    [base + "guide", base + "guide/"],
+    [base + "guide/index.html", base + "guide/"],
+    [base + "guide/First%20visit.html", base + "guide/First%20visit"],
+    [base + "guide/chapter/index.html", base + "guide/chapter/"],
+  ]) {
+    const old = await owner.request(legacy + "?x=1", "HEAD");
+    assert.equal(old.status, 308);
+    assert.equal(old.headers.get("location"), canonical + "?x=1");
+    const current = await owner.request(canonical, "HEAD");
+    assert.equal(current.status, 200);
+    assert.match(current.headers.get("content-type"), /text\/html/);
+    assert.equal(await current.text(), "");
+  }
+});
+
 test("Six template choices, safe nested source, persistent deployments and private app databases", async (t) => {
   assert.deepEqual(Object.keys(TEMPLATES).sort(), [
     "blank",
@@ -92,7 +145,10 @@ test("Six template choices, safe nested source, persistent deployments and priva
   const p = "/api/projects/" + id,
     dep = (await owner.call(p + "/deployment")).deployment,
     base = dep.path;
-  assert.equal((await owner.request(base + "pages/login.html")).status, 200);
+  assert.equal((await owner.request(base + "pages/login")).status, 200);
+  const oldLogin = await owner.request(base + "pages/login.html?next=account%2Fme");
+  assert.equal(oldLogin.status, 308);
+  assert.equal(oldLogin.headers.get("location"), base + "pages/login?next=account%2Fme");
   assert.equal((await owner.request(base + "data/resources.json")).status, 404);
   const bundle = await owner.call(base + "_bundle");
   assert(!Object.keys(bundle.files).some((k) => k.startsWith("data/")));
@@ -167,7 +223,7 @@ test("Six template choices, safe nested source, persistent deployments and priva
   await owner.call(p + "/deployment", "POST", { revision: 1 }, 409);
   const updated = await owner.call(p + "/deployment", "POST", { revision: 2 });
   assert.equal(updated.deployment.path, base);
-  assert.equal((await reader.request(base + "pages/new.html")).status, 200);
+  assert.equal((await reader.request(base + "pages/new")).status, 200);
   await owner.call(p + "/deployment", "DELETE");
   assert.equal((await reader.request(base)).status, 404);
   await owner.call(p + "/deployment", "POST", { revision: 2 });
@@ -203,7 +259,7 @@ test("A previous membership deployment gains a billing page, real pass benefits 
   const { revision } = await owner.call(route, "PATCH", { revision: project.revision, files });
   const { deployment } = await owner.call(route + "/deployment", "POST", { revision });
   const base = deployment.path;
-  assert.equal((await owner.request(base + "pages/billing-portal.html")).status, 200);
+  assert.equal((await owner.request(base + "pages/billing-portal")).status, 200);
   assert.equal((await owner.call(base + "_bundle")).files["index.html"], files["index.html"]);
   const client = browser();
   assert.equal((await client.action(base, "billing.options")).plans[0].price, 3900);
@@ -283,6 +339,8 @@ test("CHIP checkout calculates prices server-side and verifies payment directly 
       assert.equal(q.purchase.products[0].price, product.price);
       assert.equal(q.purchase.products[0].quantity, 2);
       orderId = q.reference;
+      for (const field of ["success_redirect", "failure_redirect", "cancel_redirect"])
+        assert.equal(q[field], "https://studio.test" + base + "pages/confirmation?id=" + orderId);
       assert.equal(
         q.success_callback,
         "https://studio.test" + base + "_callback/" + orderId,

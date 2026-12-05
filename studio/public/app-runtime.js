@@ -2,6 +2,8 @@ import {
   artworkIn,
   artworkPattern,
   isArtworkPath,
+  pageFile,
+  pageRoute,
   visibleSource,
 } from "./app-files.js";
 // The host owns the session. Editable project scripts execute inside an opaque iframe.
@@ -9,7 +11,75 @@ const projectOrigin = "https://studio-project.invalid";
 const sandboxPolicy =
   "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'";
 
-function startFrame(config, artwork) {
+export function pageLocation(files, route = "") {
+  try {
+    const url = new URL(route, projectOrigin + "/");
+    if (url.origin !== projectOrigin) return null;
+    const file = pageFile(files, decodeURIComponent(url.pathname));
+    if (!file) return null;
+    const path = pageRoute(file).split("/").map(encodeURIComponent).join("/");
+    return {
+      file,
+      path,
+      search: url.search,
+      hash: url.hash,
+      route: path + url.search + url.hash,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function pageLinks(files) {
+  const aliases = new Set();
+  for (const file of Object.keys(files).filter((name) =>
+    name.endsWith(".html"),
+  )) {
+    const clean = pageRoute(file);
+    for (const path of [
+      file,
+      file.slice(0, -5),
+      clean,
+      clean.replace(/\/$/, ""),
+    ])
+      aliases.add(path);
+    if (clean && !clean.endsWith("/")) aliases.add(clean + "/");
+  }
+  const result = Object.create(null);
+  for (const alias of aliases) {
+    const file = pageFile(files, alias);
+    if (file)
+      result[alias] = pageRoute(file)
+        .split("/")
+        .map(encodeURIComponent)
+        .join("/");
+  }
+  return result;
+}
+
+// Also serialized into the isolated document. Only declared public pages are navigation targets.
+function linkRoute(value, config) {
+  if (typeof value !== "string") return null;
+  try {
+    let ref = value.trim();
+    for (const prefix of [config.fullBase, config.publicBase]) {
+      if (prefix && ref.startsWith(prefix)) {
+        ref = "/" + ref.slice(prefix.length);
+        break;
+      }
+    }
+    const url = new URL(ref, config.projectUrl);
+    if (url.origin !== "https://studio-project.invalid") return undefined;
+    const path = decodeURIComponent(url.pathname.slice(1));
+    return Object.hasOwn(config.pages, path)
+      ? config.pages[path] + url.search + url.hash
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function startFrame(config, artwork, resolveLink) {
   const { channel, page, query, hash } = config;
   const waiting = new Map();
   let next = 0;
@@ -45,6 +115,27 @@ function startFrame(config, artwork) {
     },
   };
   Object.defineProperty(window, "StudioApp", { value: Object.freeze(sdk) });
+  function resolveAnchor(link) {
+    const ref = link.getAttribute("href");
+    const route = resolveLink(ref, config);
+    if (typeof route === "string" && ref !== config.publicBase + route)
+      link.setAttribute("href", config.publicBase + route);
+  }
+  function jump(fragment) {
+    if (!fragment) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    let id;
+    try {
+      id = decodeURIComponent(fragment.slice(1));
+    } catch {
+      return;
+    }
+    (
+      document.getElementById(id) || document.getElementsByName(id)[0]
+    )?.scrollIntoView();
+  }
   // Also resolve assets assigned by scripts after the initial document has been constructed.
   function resolveImage(image) {
     const src = image.getAttribute("src");
@@ -54,27 +145,31 @@ function startFrame(config, artwork) {
   }
   new MutationObserver((changes) => {
     for (const change of changes) {
-      if (change.type === "attributes" && change.target.matches("img,source"))
-        resolveImage(change.target);
+      if (change.type === "attributes") {
+        if (change.target.matches("img,source")) resolveImage(change.target);
+        if (change.target.matches("a[href]")) resolveAnchor(change.target);
+      }
       for (const node of change.addedNodes) {
         if (node.nodeType !== 1) continue;
         if (node.matches("img,source")) resolveImage(node);
         node.querySelectorAll("img[src],source[src]").forEach(resolveImage);
+        if (node.matches("a[href]")) resolveAnchor(node);
+        node.querySelectorAll("a[href]").forEach(resolveAnchor);
       }
     }
   }).observe(document, {
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: ["src"],
+    attributeFilter: ["src", "href"],
   });
   addEventListener("message", (event) => {
-    if (
-      event.source !== parent ||
-      event.data?.channel !== channel ||
-      event.data?.kind !== "response"
-    )
+    if (event.source !== parent || event.data?.channel !== channel) return;
+    if (event.data.kind === "fragment" && typeof event.data.hash === "string") {
+      jump(event.data.hash);
       return;
+    }
+    if (event.data.kind !== "response") return;
     const handler = waiting.get(event.data.requestId);
     if (!handler) return;
     waiting.delete(event.data.requestId);
@@ -85,15 +180,8 @@ function startFrame(config, artwork) {
     const link = e.target.closest?.("a[href]");
     if (!link || e.defaultPrevented || e.button !== 0) return;
     const href = link.getAttribute("href");
-    if (href.startsWith("#")) {
-      e.preventDefault();
-      document
-        .getElementById(decodeURIComponent(href.slice(1)))
-        ?.scrollIntoView();
-    } else {
-      e.preventDefault();
-      sdk.navigate(href);
-    }
+    e.preventDefault();
+    sdk.navigate(href);
   });
   for (const kind of ["log", "warn", "info", "error"]) {
     const original = console[kind];
@@ -122,10 +210,7 @@ function startFrame(config, artwork) {
   addEventListener(
     "DOMContentLoaded",
     () => {
-      if (hash)
-        document
-          .getElementById(decodeURIComponent(hash.slice(1)))
-          ?.scrollIntoView();
+      if (hash) jump(hash);
       tell({ kind: "log", level: "ready", text: "Preview ready" });
     },
     { once: true },
@@ -140,6 +225,7 @@ function draw(
   artwork,
   pattern,
   pencilSetup,
+  resolveLink,
 ) {
   if (pencilSetup) {
     // Establish a private capability before parsing or evaluating any project source.
@@ -209,6 +295,11 @@ function draw(
       },
     );
   }
+  for (const link of doc.querySelectorAll("a[href]")) {
+    const route = resolveLink(link.getAttribute("href"), config);
+    if (typeof route === "string")
+      link.setAttribute("href", config.publicBase + route);
+  }
   for (const style of doc.querySelectorAll("style"))
     style.textContent = cssMedia(style.textContent, page);
   for (const link of doc.querySelectorAll('link[rel~="stylesheet"][href]')) {
@@ -268,14 +359,16 @@ function draw(
   const code =
     "(" +
     (pencilSetup
-      ? "function(config,art){(" +
+      ? "function(config,art,link){(" +
         pencilSetup +
         ")(config,art);(" +
         setup +
-        ")(config,art)}"
+        ")(config,art,link)}"
       : setup) +
     ")(..." +
     JSON.stringify([config, artwork]).replace(/</g, "\\u003c") +
+    "," +
+    resolveLink.toString() +
     ")";
   if (config.visual) boot.setAttribute("data-editor-bootstrap", config.nonce);
   else boot.textContent = code;
@@ -315,7 +408,8 @@ export function mountProject(
     files,
     assets = [],
     mediaBase,
-    route = "index.html",
+    route = "",
+    publicBase = "/",
     request,
     navigate,
     checkout,
@@ -324,12 +418,22 @@ export function mountProject(
     log = () => {},
   },
 ) {
-  const url = new URL(route, projectOrigin + "/");
-  const page = decodeURIComponent(url.pathname.slice(1)) || "index.html";
+  const visible = visibleSource(files);
+  const target = pageLocation(visible, route);
+  const page = target?.file;
   const channel = Array.from(crypto.getRandomValues(new Uint32Array(4))).join(
     "-",
   );
-  const config = { channel, page, query: url.search, hash: url.hash };
+  const config = {
+    channel,
+    page,
+    query: target?.search || "",
+    hash: target?.hash || "",
+    projectUrl: projectOrigin + "/" + (target?.route || ""),
+    pages: pageLinks(visible),
+    publicBase,
+    fullBase: new URL(publicBase, location.href).href,
+  };
   if (pencil) config.pencil = pencil.wire;
   if (visual) {
     config.visual = visual.wire;
@@ -338,9 +442,9 @@ export function mountProject(
       (byte) => byte.toString(16).padStart(2, "0"),
     ).join("");
   }
-  const visible = visibleSource(files);
   const payments = new Set();
   let closed = false,
+    renderedHash,
     queue = Promise.resolve(),
     pencilPort;
   async function receive(e) {
@@ -367,21 +471,21 @@ export function mountProject(
       return;
     }
     if (msg.kind === "log") {
+      if (msg.level === "ready" && renderedHash !== config.hash)
+        setFragment(config.hash);
       log(msg.level, String(msg.text).slice(0, 1200));
       return;
     }
     if (msg.kind === "navigate" && typeof msg.href === "string") {
-      let to;
-      try {
-        to = new URL(msg.href, url);
-      } catch {
-        return;
-      }
-      if (to.origin !== projectOrigin) return;
-      const path = decodeURIComponent(to.pathname.slice(1)) || "index.html";
-      if (Object.hasOwn(visible, path) && path.endsWith(".html"))
-        navigate(path + to.search + to.hash);
-      else log("warning", "Page unavailable.");
+      const next = linkRoute(msg.href, config);
+      if (typeof next === "string") {
+        if (
+          navigate?.(next) !== false &&
+          next.split("#")[0] === target.path + target.search
+        ) {
+          setFragment(next.includes("#") ? next.slice(next.indexOf("#")) : "");
+        }
+      } else if (next === null) log("warning", "Page unavailable.");
       return;
     }
     if (msg.kind === "checkout") {
@@ -418,7 +522,7 @@ export function mountProject(
     });
   const escape = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
   async function show() {
-    if (!Object.hasOwn(visible, page)) {
+    if (!page) {
       log("error", "Page unavailable.");
       return;
     }
@@ -480,6 +584,7 @@ export function mountProject(
       : pencil
         ? { ...visible, [page]: pencil.html }
         : visible;
+    renderedHash = config.hash;
     const args = [
       frameFiles,
       page,
@@ -501,31 +606,67 @@ export function mountProject(
       draw.toString().replace(/<\/script/gi, "<\\/script") +
       ")(" +
       args +
+      "," +
+      linkRoute.toString().replace(/<\/script/gi, "<\\/script") +
       ")<\/script>";
   }
   show().catch(() => log("error", "Preview could not start."));
-  return () => {
+  function setFragment(hash) {
+    config.hash = hash;
+    if (!closed)
+      frame.contentWindow?.postMessage(
+        { channel, kind: "fragment", hash },
+        "*",
+      );
+  }
+  function close() {
     closed = true;
     pencilPort?.close();
     removeEventListener("message", receive);
-  };
+  }
+  close.setFragment = setFragment;
+  return close;
 }
 
 async function startPublished(frame) {
   const base = frame.dataset.base;
+  const frameTemplate = frame.cloneNode(false);
   const res = await fetch(base + "_bundle", { credentials: "same-origin" });
   if (!res.ok) throw Error("App unavailable.");
   const bundle = await res.json();
   document.title = bundle.name;
-  let close = () => {};
+  let close, current, fragment;
   const render = () => {
-    close();
-    const route = location.pathname.slice(base.length) || "index.html";
+    const raw =
+      location.pathname.slice(base.length) + location.search + location.hash;
+    const next = pageLocation(bundle.files, raw);
+    if (
+      next &&
+      base + next.route !== location.pathname + location.search + location.hash
+    )
+      history.replaceState(history.state, "", base + next.route);
+    const documentRoute = next && next.path + next.search;
+    if (close && documentRoute === current) {
+      if (fragment !== next?.hash) close.setFragment(next?.hash || "");
+      fragment = next?.hash;
+      return;
+    }
+    if (close) {
+      close();
+      // A new document gets a fresh iframe, so the iframe does not contribute a
+      // duplicate Back/Forward step when the outer application pushes its URL.
+      const replacement = frameTemplate.cloneNode(false);
+      frame.replaceWith(replacement);
+      frame = replacement;
+    }
+    current = documentRoute;
+    fragment = next?.hash;
     close = mountProject(frame, {
       files: bundle.files,
       assets: bundle.assets,
       mediaBase: base + "_media",
-      route: route + location.search + location.hash,
+      publicBase: base,
+      route: next?.route ?? raw,
       request: async (action, payload) => {
         const r = await fetch(base + "_api", {
           method: "POST",
@@ -538,7 +679,8 @@ async function startPublished(frame) {
         return result;
       },
       navigate: (path) => {
-        history.pushState(null, "", base + path);
+        if (base + path !== location.pathname + location.search + location.hash)
+          history.pushState(null, "", base + path);
         render();
       },
       checkout: (url) => location.assign(url),

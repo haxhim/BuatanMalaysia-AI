@@ -121,10 +121,10 @@ test("CHIP membership access is verified against the merchant, scoped, idempoten
   const record = gateway.purchases[0],
     pid = first.payment.id;
   for (const field of ["success_redirect", "cancel_redirect", "failure_redirect"])
-    assert.equal(record.body[field], origin + p.live + "pages/billing-portal.html?id=" + pid);
+    assert.equal(record.body[field], origin + p.live + "pages/billing-portal?id=" + pid);
   assert.equal(record.body.success_callback, origin + p.live + "_callback/" + pid);
   assert.equal(
-    (await anonymous.request(p.live + "pages/billing-portal.html?id=" + pid)).status,
+    (await anonymous.request(p.live + "pages/billing-portal?id=" + pid)).status,
     200,
   );
   const bundle = await anonymous.call(p.live + "_bundle");
@@ -218,7 +218,7 @@ test("Sales checkout preserves its guest, reserved price and initials through CH
   assert.equal(record.body.client.email, request.email);
   assert.equal(
     record.body.success_redirect,
-    origin + p.live + "pages/billing-portal.html?id=" + receipt.id,
+    origin + p.live + "pages/billing-portal?id=" + receipt.id,
   );
   assert.equal(
     (await guest.action(p.live, "billing.checkout", request)).payment.reference,

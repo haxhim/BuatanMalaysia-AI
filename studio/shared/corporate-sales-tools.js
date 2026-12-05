@@ -266,7 +266,7 @@ async function sendRequest(online){
     if(online){
       const payment=await window.StudioApp.request("billing.checkout",{kind:"sale",...details,requestId:attempt});
       if(!payment?.payment?.id)throw Error("Missing payment reference");
-      const path="pages/billing-portal.html?id="+encodeURIComponent(payment.payment.id);
+      const path="pages/billing-portal?id="+encodeURIComponent(payment.payment.id);
       const receipt=document.createElement("a");receipt.textContent=words.receipt;receipt.href=path;feedback.replaceChildren(receipt);
       if(payment.checkoutUrl)window.StudioApp.checkout(payment.checkoutUrl);else window.StudioApp.navigate(path);
       return;

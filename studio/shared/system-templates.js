@@ -1,3 +1,4 @@
+import { pageRoute } from "../public/app-files.js";
 import { larasStyles } from "./system-styles.js";
 import { larasClient } from "./system-client.js";
 
@@ -61,11 +62,9 @@ export function systemTemplate(language = "en") {
   function create(page, content, privatePage = false) {
     const base = page === "home" ? "" : "../",
       url = (key) =>
-        page === "home"
-          ? paths[key]
-          : key === "home"
-            ? "../index.html"
-            : paths[key].slice(6);
+        key === "home"
+          ? (page === "home" ? "./" : "../")
+          : pageRoute(page === "home" ? paths[key] : paths[key].slice(6));
     const link = (key, label = names[key], attrs = "") =>
       `<a href="${url(key)}" ${attrs}>${label}</a>`;
     const nav = `<header class="site-head"><div class="wrap head-inner"><a class="brand" href="${url("home")}">${mark}<b>Laras <em>Studio</em></b></a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="main-nav">${t("Menu", "Menu")} <span aria-hidden="true">☰</span></button><nav id="main-nav" aria-label="${t("Main navigation", "Navigasi utama")}">${privatePage ? `${link("workspace", names.workspace, page === "workspace" ? 'aria-current="page"' : "")}${link("billing", t("Plan & billing", "Pelan dan bil"), page === "billing" ? 'aria-current="page"' : "")}${link("admin", names.admin, "data-admin hidden")}` : `${link("home", t("Overview", "Gambaran umum"))}${link("billing", t("Pricing", "Harga"))}`}<span class="nav-rule" aria-hidden="true"></span>${link("login", names.login, "data-guest")}${link("signup", t("Start writing", "Mula menulis"), 'class="btn nav-primary" data-guest')}${!privatePage ? link("workspace", t("Open workspace", "Buka ruang kerja"), 'class="btn nav-primary" data-member hidden') : ""}<button class="logout" type="button" data-logout hidden>${t("Log out", "Log keluar")}</button></nav></div></header>`;
@@ -135,7 +134,7 @@ export function systemTemplate(language = "en") {
   create(
     "billing",
     () =>
-      `<div class="wrap work"><p class="eyebrow ink">Laras Studio</p><h1>${names.billing}</h1><p class="intro">${t("Choose the tools you need for your next draft.", "Pilih alat yang anda perlukan untuk draf seterusnya.")}</p>${feedback}<div class="plan-grid"><article class="plan"><p class="eyebrow ink">${t("Included", "Disertakan")}</p><h2>${t("Personal", "Peribadi")}</h2><strong class="price">RM 0</strong><ul><li>${t("Private documents", "Dokumen peribadi")}</li><li>${t("Drafting and editing", "Penulisan dan penyuntingan")}</li></ul><a class="btn line" href="workspace.html">${t("Open workspace", "Buka ruang kerja")}</a></article><article class="plan pro"><p class="eyebrow">Laras Studio</p><h2>${t("Pro pass", "Pas Pro")}</h2><strong id="plan-price" class="price">—</strong><span id="plan-term"></span><p>${t("Pay once. Renew manually whenever you choose.", "Bayar sekali sahaja. Perbaharui sendiri apabila anda mahu.")}</p><p id="plan-description"></p><p id="plan-status" role="status"></p><button type="button" id="checkout" class="btn lilac" disabled>${t("Pay with CHIP", "Bayar melalui CHIP")} ${arrow}</button></article></div></div>`,
+      `<div class="wrap work"><p class="eyebrow ink">Laras Studio</p><h1>${names.billing}</h1><p class="intro">${t("Choose the tools you need for your next draft.", "Pilih alat yang anda perlukan untuk draf seterusnya.")}</p>${feedback}<div class="plan-grid"><article class="plan"><p class="eyebrow ink">${t("Included", "Disertakan")}</p><h2>${t("Personal", "Peribadi")}</h2><strong class="price">RM 0</strong><ul><li>${t("Private documents", "Dokumen peribadi")}</li><li>${t("Drafting and editing", "Penulisan dan penyuntingan")}</li></ul><a class="btn line" href="workspace">${t("Open workspace", "Buka ruang kerja")}</a></article><article class="plan pro"><p class="eyebrow">Laras Studio</p><h2>${t("Pro pass", "Pas Pro")}</h2><strong id="plan-price" class="price">—</strong><span id="plan-term"></span><p>${t("Pay once. Renew manually whenever you choose.", "Bayar sekali sahaja. Perbaharui sendiri apabila anda mahu.")}</p><p id="plan-description"></p><p id="plan-status" role="status"></p><button type="button" id="checkout" class="btn lilac" disabled>${t("Pay with CHIP", "Bayar melalui CHIP")} ${arrow}</button></article></div></div>`,
     true,
   );
   create(

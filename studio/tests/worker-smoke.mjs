@@ -148,6 +148,12 @@ try {
     revision: 2,
   });
   const publicBase = "https://studio.test" + published.deployment.path;
+  const contact = await worker.dispatchFetch(publicBase + "pages/contact");
+  assert.equal(contact.status, 200);
+  assert.match(await contact.text(), /published-app/);
+  const bookmark = await worker.dispatchFetch(publicBase + "pages/contact.html?from=bookmark", { redirect: "manual" });
+  assert.equal(bookmark.status, 308);
+  assert.equal(new URL(bookmark.headers.get("location"), publicBase).href, publicBase + "pages/contact?from=bookmark");
   const liveBundle = await (
     await worker.dispatchFetch(publicBase + "_bundle")
   ).json();

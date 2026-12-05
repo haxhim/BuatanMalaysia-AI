@@ -79,7 +79,7 @@ test("Preset creation, one-time reveal, credential changes and deletion respect 
   const [a, b] = await Promise.all([owner.call(base), owner.call(base)]);
   assert.equal(a.stage, "live");
   assert.deepEqual(a.availableStages, ["live", "preview"]);
-  assert.equal(a.loginPath, live + "pages/login.html");
+  assert.equal(a.loginPath, live + "pages/login");
   assert.equal(a.preset.id, b.preset.id);
   assert.equal(a.presets.length, 1);
   const { preset } = a;

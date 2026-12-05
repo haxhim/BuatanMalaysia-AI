@@ -56,8 +56,8 @@ test("The template catalog, Deploy panel and corporate contact inbox work end to
       name: "Energy systems for the places we share.",
     }),
   ).toBeVisible();
-  await frame.locator('a[href="pages/contact.html"]').first().click();
-  await expect(live).toHaveURL(/pages\/contact\.html$/);
+  await frame.locator('a[href$="/pages/contact"]').first().click();
+  await expect(live).toHaveURL(/\/pages\/contact$/);
   await frame.locator('input[name="name"]').fill("Aina");
   await frame.locator('input[name="email"]').fill("aina@example.test");
   await frame

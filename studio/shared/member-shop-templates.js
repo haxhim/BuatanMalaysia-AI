@@ -98,7 +98,7 @@ export function membershipTemplate(language = "en") {
     }
   );
   const pass = `<aside class="member-pass"><p class="eyeline">Ruang Reka · ${t("Member pass", "Pas ahli")}</p><strong data-member-name></strong><small data-member-email></small></aside>`;
-  const back = `<p class="breadcrumb"><a href="dashboard.html">← ${t("Back to dashboard", "Kembali ke papan pemuka")}</a></p>`;
+  const back = `<p class="breadcrumb"><a href="dashboard">← ${t("Back to dashboard", "Kembali ke papan pemuka")}</a></p>`;
   const grid = `<p id="resource-count" class="muted" role="status"></p><div id="resource-list" class="resource-grid"><p data-loading>${loading}</p></div>`;
   const programmes = [
     [
@@ -139,22 +139,22 @@ export function membershipTemplate(language = "en") {
         <h1>${t("Make things <em>together.</em>", "Berkarya <em>bersama.</em>")}</h1>
         <p class="lead-text">${t("A shared workbench for Malaysian makers. Find practical guides, plan a workshop and give your next idea a place to start.", "Meja kerja bersama untuk pengkarya Malaysia. Terokai panduan, rancang bengkel dan mulakan idea baharu anda.")}</p>
         <div class="actions">
-          <a class="button" data-auth="guest" href="pages/signup.html">${t("Become a member", "Daftar sebagai ahli")}</a>
-          <a class="arrow-link" data-auth="guest" href="pages/login.html">${t("Member login", "Log masuk ahli")} <span aria-hidden="true">↗</span></a>
-          <a class="button" data-auth="member" hidden href="pages/dashboard.html">${t("Open my dashboard", "Buka papan pemuka saya")}</a>
+          <a class="button" data-auth="guest" href="pages/signup">${t("Become a member", "Daftar sebagai ahli")}</a>
+          <a class="arrow-link" data-auth="guest" href="pages/login">${t("Member login", "Log masuk ahli")} <span aria-hidden="true">↗</span></a>
+          <a class="button" data-auth="member" hidden href="pages/dashboard">${t("Open my dashboard", "Buka papan pemuka saya")}</a>
         </div>
       </div>
     </section>
     <section class="programme" aria-labelledby="inside-title"><div class="wrap section">
       <div class="section-head"><div><p class="eyeline">${t("Inside the club", "Dalam kelab")}</p><h2 id="inside-title">${t("From the workbench", "Dari meja kerja")}</h2></div>
-        <a class="arrow-link" href="pages/library.html">${t("Browse the guides", "Lihat panduan")} <span aria-hidden="true">↗</span></a></div>
-      <div class="programme-grid">${programmes.map(([id, photo, topic, title]) => `<a class="programme-card" href="pages/guide.html?id=${id}"><img src="${photo}" loading="lazy" alt=""><div class="programme-meta"><span>${topic}</span><span aria-hidden="true">↗</span></div><h3>${title}</h3></a>`).join("\n")}</div>
+        <a class="arrow-link" href="pages/library">${t("Browse the guides", "Lihat panduan")} <span aria-hidden="true">↗</span></a></div>
+      <div class="programme-grid">${programmes.map(([id, photo, topic, title]) => `<a class="programme-card" href="pages/guide?id=${id}"><img src="${photo}" loading="lazy" alt=""><div class="programme-meta"><span>${topic}</span><span aria-hidden="true">↗</span></div><h3>${title}</h3></a>`).join("\n")}</div>
     </div></section>
     <section class="club-band"><div class="wrap"><div><h2>${t("Keep your place", "Simpan bacaan anda")}</h2><p>${t("Save guides to your shelf and pick up where you left off.", "Simpan panduan di rak anda dan sambung dari tempat bacaan terakhir.")}</p></div>
-      <a class="button" href="pages/shelf.html">${t("Visit my reading shelf", "Lihat rak bacaan saya")}</a></div></section>`,
+      <a class="button" href="pages/shelf">${t("Visit my reading shelf", "Lihat rak bacaan saya")}</a></div></section>`,
     ),
     "pages/plans.html": document("plans",t("Workshop access plans","Pelan akses bengkel"),
-      `<div class="wrap section"><p class="eyeline">Ruang Reka</p>${billingSection(language,"plan",{title:t("Workshop access","Akses bengkel"),signup:"signup.html?next=plans",library:"library.html"})}</div>`)
+      `<div class="wrap section"><p class="eyeline">Ruang Reka</p>${billingSection(language,"plan",{title:t("Workshop access","Akses bengkel"),signup:"signup?next=plans",library:"library"})}</div>`)
       .replace("</body>",'<script src="../assets/billing.js"></script></body>'),
     "assets/billing.js":billingScript(language),
     "data/plans.json":JSON.stringify(passPlans,null,2)+"\n",
@@ -167,14 +167,14 @@ export function membershipTemplate(language = "en") {
         <div class="dash-head"><div><p class="eyeline">${t("Your workbench", "Meja kerja anda")}</p><h1>${t("Member dashboard", "Papan pemuka ahli")}</h1>
         <p>${t("Welcome back,", "Selamat kembali,")} <strong data-member-name></strong>.</p></div>${pass}</div>
         <div class="member-stats"><div><strong id="guides-count">…</strong><span>${t("Library guides", "Panduan pustaka")}</span></div><div><strong id="saved-count">…</strong><span>${t("Saved to shelf", "Disimpan di rak")}</span></div><div><strong id="read-count">…</strong><span>${t("Marked as read", "Ditanda sudah dibaca")}</span></div></div>
-        <div class="dash-shortcuts"><a class="button secondary" href="plans.html">${t("Membership plans", "Pelan keahlian")}</a><a class="button" href="library.html">${t("Open library", "Buka pustaka")}</a><a class="button secondary" href="shelf.html">${t("Open my shelf", "Buka rak saya")}</a><a class="arrow-link" href="profile.html">${t("Edit profile", "Sunting profil")}</a></div><div id="dash-feature"></div>`,
+        <div class="dash-shortcuts"><a class="button secondary" href="plans">${t("Membership plans", "Pelan keahlian")}</a><a class="button" href="library">${t("Open library", "Buka pustaka")}</a><a class="button secondary" href="shelf">${t("Open my shelf", "Buka rak saya")}</a><a class="arrow-link" href="profile">${t("Edit profile", "Sunting profil")}</a></div><div id="dash-feature"></div>`,
     ),
     "pages/library.html": memberPage(
       "library",
       t("Members’ library", "Pustaka ahli"),
       `
         ${back}<header class="club-pagehead"><p class="eyeline">Ruang Reka</p><h1>${t("Members’ library", "Pustaka ahli")}</h1><p>${t("Find a workshop guide, preview its notes or add it to your shelf.", "Cari panduan bengkel, baca nota ringkas atau simpan di rak anda.")}</p></header>
-        <p><a class="arrow-link" href="plans.html">${t("Explore Studio Pass guides", "Terokai panduan Pas Studio")} ↗</a></p>
+        <p><a class="arrow-link" href="plans">${t("Explore Studio Pass guides", "Terokai panduan Pas Studio")} ↗</a></p>
         <div class="filters"><label class="field search-field"><span>${t("Search the library", "Cari dalam pustaka")}</span><input type="search" id="resource-search"></label>
         <label class="field"><span id="resource-topic-label">${t("Topic", "Topik")}</span><select id="resource-topic" aria-labelledby="resource-topic-label"><option value="">${t("All topics", "Semua topik")}</option></select></label></div>
         ${grid}`,
@@ -184,12 +184,12 @@ export function membershipTemplate(language = "en") {
       t("My reading shelf", "Rak bacaan saya"),
       `${back}<header class="club-pagehead"><p class="eyeline">Ruang Reka</p><h1>${t("My reading shelf", "Rak bacaan saya")}</h1><p>${t("Your saved guides and the ones you have finished reading.", "Panduan yang anda simpan dan yang sudah selesai dibaca.")}</p></header>
       <div class="reading-filter" role="group" aria-label="${t("Show guides", "Pilih panduan")}"><button class="marker-button" type="button" data-shelf-kind="saved" aria-pressed="true">${t("Saved", "Disimpan")}</button><button class="marker-button" type="button" data-shelf-kind="completed" aria-pressed="false">${t("Read", "Sudah dibaca")}</button></div>${grid}
-      <p class="spaced"><a class="arrow-link" href="library.html">${t("Browse the library", "Lihat pustaka")}</a></p>`,
+      <p class="spaced"><a class="arrow-link" href="library">${t("Browse the library", "Lihat pustaka")}</a></p>`,
     ),
     "pages/guide.html": memberPage(
       "guide",
       t("Workshop guide", "Panduan bengkel"),
-      `<p class="breadcrumb"><a href="library.html">← ${t("Back to library", "Kembali ke pustaka")}</a></p><div id="article"><p data-loading>${loading}</p></div>`,
+      `<p class="breadcrumb"><a href="library">← ${t("Back to library", "Kembali ke pustaka")}</a></p><div id="article"><p data-loading>${loading}</p></div>`,
     ),
     "pages/profile.html": memberPage(
       "profile",
@@ -299,15 +299,15 @@ export function shopTemplate(language = "en") {
     <section class="wrap shop-editorial">
       <div class="shop-intro"><div><p class="eyeline">${t("A Malaysian craft shop", "Kedai kraf Malaysia")}</p>
         <h1>${t("Clay, weave <em>&amp; paper.</em>", "Tanah liat, anyaman <em>&amp; kertas.</em>")}</h1></div>
-        <div class="intro-side"><p>${t("Everyday objects for the table, the market and the things you put to paper.", "Barangan harian untuk meja makan, menemani anda ke pasar dan mencatat idea di atas kertas.")}</p><a class="arrow-link" href="pages/catalog.html">${t("Shop the collection", "Lihat koleksi")} <span aria-hidden="true">↗</span></a></div>
+        <div class="intro-side"><p>${t("Everyday objects for the table, the market and the things you put to paper.", "Barangan harian untuk meja makan, menemani anda ke pasar dan mencatat idea di atas kertas.")}</p><a class="arrow-link" href="pages/catalog">${t("Shop the collection", "Lihat koleksi")} <span aria-hidden="true">↗</span></a></div>
       </div>
       <figure><div class="shop-photo"><img id="collection-art" src="${art}" alt="${artAlt}" fetchpriority="high"><div id="product-pins"></div></div>
       <figcaption class="photo-caption"><span>${t("The everyday collection", "Koleksi harian")}</span><span id="pin-hint" hidden>${t("Select a + to explore an object", "Pilih tanda + untuk melihat barangan")}</span></figcaption></figure>
     </section>
     <section class="wrap section">
-      <div class="section-head"><div><p class="eyeline">${t("Selected objects", "Barangan pilihan")}</p><h2>${t("From our shelves", "Pilihan dari kedai")}</h2></div><a class="arrow-link" href="pages/catalog.html">${t("View all products", "Lihat semua produk")} <span aria-hidden="true">↗</span></a></div>
+      <div class="section-head"><div><p class="eyeline">${t("Selected objects", "Barangan pilihan")}</p><h2>${t("From our shelves", "Pilihan dari kedai")}</h2></div><a class="arrow-link" href="pages/catalog">${t("View all products", "Lihat semua produk")} <span aria-hidden="true">↗</span></a></div>
       <div id="product-list" class="collection-grid"><p data-loading>${loading}</p></div>
-    </section><section class="wrap care-feature"><img src="/art/member-shop/tote.webp" alt="${t("Detail of the pandan weave of the Anyam tote.", "Perincian anyaman pandan pada beg Anyam.")}" loading="lazy"><div><p class="eyeline">${t("Materials & care", "Bahan & penjagaan")}</p><h2>${t("Living with handmade things", "Menjaga barangan buatan tangan")}</h2><p>${t("Simple notes on cleaning glazed clay, storing woven pandan and keeping linen in good condition.", "Panduan ringkas mencuci tembikar berglasir, menyimpan anyaman pandan dan menjaga kain linen.")}</p><a class="arrow-link" href="pages/materials.html">${t("Read the care notes", "Baca nota penjagaan")} <span aria-hidden="true">↗</span></a></div></section>`,
+    </section><section class="wrap care-feature"><img src="/art/member-shop/tote.webp" alt="${t("Detail of the pandan weave of the Anyam tote.", "Perincian anyaman pandan pada beg Anyam.")}" loading="lazy"><div><p class="eyeline">${t("Materials & care", "Bahan & penjagaan")}</p><h2>${t("Living with handmade things", "Menjaga barangan buatan tangan")}</h2><p>${t("Simple notes on cleaning glazed clay, storing woven pandan and keeping linen in good condition.", "Panduan ringkas mencuci tembikar berglasir, menyimpan anyaman pandan dan menjaga kain linen.")}</p><a class="arrow-link" href="pages/materials">${t("Read the care notes", "Baca nota penjagaan")} <span aria-hidden="true">↗</span></a></div></section>`,
     ),
     "pages/catalog.html": document(
       "catalog",
@@ -339,7 +339,7 @@ export function shopTemplate(language = "en") {
             ${note}
             <button type="submit" class="button" disabled>${t("Add to cart", "Tambah ke troli")}</button>
           </form>
-          <p class="spaced"><a id="view-cart" hidden href="cart.html">${t("View cart", "Lihat troli")}</a></p>
+          <p class="spaced"><a id="view-cart" hidden href="cart">${t("View cart", "Lihat troli")}</a></p>
           <dl class="product-specs" id="product-specs"></dl>
         </div>
       </article>`,
@@ -360,7 +360,7 @@ export function shopTemplate(language = "en") {
       <div id="cart-list"><p data-loading>${loading}</p></div>
       <div id="cart-summary" class="cart-summary narrow spaced" hidden>
         <p class="details-row"><strong>${t("Order total", "Jumlah pesanan")}</strong><strong id="cart-total" class="money"></strong></p>
-        <a id="checkout-link" class="button" href="checkout.html">${t("Continue to checkout", "Teruskan pembayaran")}</a>
+        <a id="checkout-link" class="button" href="checkout">${t("Continue to checkout", "Teruskan pembayaran")}</a>
       </div>`,
     ),
     "pages/signup.html": authPage("signup"),
@@ -386,13 +386,13 @@ export function shopTemplate(language = "en") {
         </form>
         <aside class="panel"><h2>${t("Your order", "Pesanan anda")}</h2><ul id="checkout-items" class="summary-list"></ul>
           <p class="details-row"><strong>${t("Order total", "Jumlah pesanan")}</strong><strong id="checkout-total" class="money"></strong></p>
-          <a href="cart.html">${t("Edit cart", "Sunting troli")}</a>
+          <a href="cart">${t("Edit cart", "Sunting troli")}</a>
         </aside>
       </div>
       <div id="saved-order" class="panel narrow" hidden><h2>${t("Your order has been saved.", "Pesanan anda telah disimpan.")}</h2>
-        <a id="saved-order-link" class="button" href="orders.html">${t("View order", "Lihat pesanan")}</a>
+        <a id="saved-order-link" class="button" href="orders">${t("View order", "Lihat pesanan")}</a>
       </div>
-      <p class="spaced"><a href="cart.html">${t("Return to cart", "Kembali ke troli")}</a></p>`,
+      <p class="spaced"><a href="cart">${t("Return to cart", "Kembali ke troli")}</a></p>`,
     ),
     "pages/confirmation.html": shopping(
       "confirmation",
@@ -412,7 +412,7 @@ export function shopTemplate(language = "en") {
           <button class="button secondary" type="button" id="refresh-order">${t("Refresh status", "Muat semula status")}</button>
         </div>
       </div>
-      <p class="spaced"><a href="orders.html">${t("All my orders", "Semua pesanan saya")}</a></p>`,
+      <p class="spaced"><a href="orders">${t("All my orders", "Semua pesanan saya")}</a></p>`,
     ),
     "pages/orders.html": shopping(
       "orders",

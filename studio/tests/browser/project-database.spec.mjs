@@ -52,7 +52,7 @@ test("The workspace manages real membership logins in the selected database", as
   await frame.locator('input[name="email"]').fill(email);
   await frame.locator('input[name="password"]').fill(password);
   await frame.getByRole("button", { name: "Log in", exact: true }).click();
-  await expect(visitor).toHaveURL(/dashboard\.html/);
+  await expect(visitor).toHaveURL(/\/pages\/dashboard$/);
   await visitor.close();
 
   const sections = panel.getByRole("navigation", { name: "Database sections" });

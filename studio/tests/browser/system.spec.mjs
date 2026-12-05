@@ -55,7 +55,7 @@ test("Laras Studio separates admin and user workspaces and persists document edi
       return { tab, frame };
     }
     const { tab, frame } = await login(memberBrowser, member);
-    await expect(tab).toHaveURL(/workspace\.html/);
+    await expect(tab).toHaveURL(/\/pages\/workspace$/);
     await expect(
       frame.getByText("You have not written a document yet.", { exact: true }),
     ).toBeVisible();
@@ -66,7 +66,7 @@ test("Laras Studio separates admin and user workspaces and persists document edi
       .fill("Words saved from the private workspace.");
     await frame.getByLabel("Document status").selectOption("review");
     await button(frame, "Save document").click();
-    await expect(tab).toHaveURL(/editor\.html\?id=/);
+    await expect(tab).toHaveURL(/\/pages\/editor\?id=/);
     const docUrl = tab.url();
     await tab.reload();
     await expect(frame.getByLabel("Document text")).toHaveValue(
@@ -88,7 +88,7 @@ test("Laras Studio separates admin and user workspaces and persists document edi
       adminBrowser,
       administrator,
     );
-    await expect(admin).toHaveURL(/admin\.html/);
+    await expect(admin).toHaveURL(/\/pages\/admin$/);
     await expect(
       adminFrame.locator("#users").getByText(member.email, { exact: true }),
     ).toBeVisible();
@@ -109,7 +109,7 @@ test("Laras Studio separates admin and user workspaces and persists document edi
     ).toBeVisible();
     await button(frame, "Delete document").click();
     await button(frame.getByRole("dialog"), "Delete document").click();
-    await expect(tab).toHaveURL(/workspace\.html/);
+    await expect(tab).toHaveURL(/\/pages\/workspace$/);
     await expect(
       frame.getByText("You have not written a document yet.", { exact: true }),
     ).toBeVisible();

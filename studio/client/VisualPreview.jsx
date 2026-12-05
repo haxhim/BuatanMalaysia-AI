@@ -21,8 +21,9 @@ import {
   X,
 } from "lucide-react";
 import { useStudio, Btn, Icon, Tool } from "./ui";
-import { Preview } from "./Preview";
-import { artworkIn, isArtworkPath } from "../public/app-files.js";
+import { Preview, savedPreviewBase, usePreviewRoute } from "./Preview";
+import { pageLocation } from "../public/app-runtime.js";
+import { artworkIn, isArtworkPath, pageRoute } from "../public/app-files.js";
 import { assetReference, assetType } from "../shared/project-paths.js";
 import {
   applyVisualEdits,
@@ -175,8 +176,7 @@ export function VisualPreview({
   onPendingChange,
 }) {
   const { t } = useStudio();
-  const [route, setRoute] = useState("index.html"),
-    [selection, setSelection] = useState(null),
+  const [selection, setSelection] = useState(null),
     [anchor, setAnchor] = useState(null);
   const [chooser, setChooser] = useState(false),
     [tab, setTab] = useState("text"),
@@ -191,14 +191,12 @@ export function VisualPreview({
     mounted = useRef(true),
     picker = useRef(null);
   const keyboardEntry = useRef(false);
-  const requestedPage = route.split(/[?#]/)[0];
-  const page = Object.hasOwn(files, requestedPage)
-    ? requestedPage
-    : "index.html";
+  const { route, navigate } = usePreviewRoute(projectId, false, files, beforePageChange);
+  const page = pageLocation(files, route)?.file ?? "index.html";
   const pages = useMemo(
     () =>
       Object.keys(files)
-        .filter((path) => path.endsWith(".html"))
+        .filter((path) => path.endsWith(".html") && pageLocation(files, path)?.file === path)
         .sort((a, b) =>
           a === "index.html" ? -1 : b === "index.html" ? 1 : a.localeCompare(b),
         ),
@@ -363,11 +361,11 @@ export function VisualPreview({
         : rect,
     );
   }
-  function pageChange(next) {
-    if (!askDiscard()) return;
+  function beforePageChange() {
+    if (!askDiscard()) return false;
     closeEditor();
     report("");
-    setRoute(next);
+    return true;
   }
   function apply(move) {
     if (!model || (!move && !hasEdits(scratch.current))) return;
@@ -404,7 +402,7 @@ export function VisualPreview({
     try {
       const previous = journal.undo();
       closeEditor();
-      setRoute(previous.page);
+      navigate(previous.page);
       report("Visual change undone.");
     } catch (error) {
       report(error.message, true);
@@ -474,12 +472,12 @@ export function VisualPreview({
             <Files size={15} aria-hidden="true" />
             <select
               aria-label={t("Preview page")}
-              value={page}
-              onChange={(e) => pageChange(e.target.value)}
+              value={pageLocation(files, route)?.path || ""}
+              onChange={(e) => navigate(e.target.value)}
             >
               {pages.map((path) => (
-                <option key={path} value={path}>
-                  {path}
+                <option key={path} value={pageLocation(files, path)?.path}>
+                  {"/" + pageRoute(path)}
                 </option>
               ))}
             </select>
@@ -522,7 +520,7 @@ export function VisualPreview({
           />
           <a
             className="tool"
-            href={"#/preview/" + projectId}
+            href={savedPreviewBase(projectId) + route}
             target="_blank"
             rel="noopener noreferrer"
             aria-label={t("Open saved preview")}
@@ -560,7 +558,7 @@ export function VisualPreview({
           mobile={mobile}
           onLog={onLog}
           route={route}
-          onRouteChange={pageChange}
+          onRouteChange={navigate}
           visual={visual}
         />
         {status && !popup && (

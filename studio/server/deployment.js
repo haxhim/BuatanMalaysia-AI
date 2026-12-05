@@ -12,7 +12,7 @@ import {
 } from "./core.js";
 import { appAction, publicFiles, validateApp } from "./app-data.js";
 import { findCharge, reconcile } from "./chip-payments.js";
-import { artworkIn } from "../public/app-files.js";
+import { artworkIn, pageFile, pageRoute } from "../public/app-files.js";
 import { billingPortalFiles } from "../shared/billing-portal.js";
 import { serveProjectAsset } from "./project-media.js";
 import { guardSchemaChange } from "./project-tables.js";
@@ -20,6 +20,18 @@ import { schemaPath } from "../shared/project-schema.js";
 
 const basePath = (id) => "/apps/" + id + "/";
 const runtimePath = (id) => "/api/projects/" + id + "/runtime";
+export function deploymentPagePath(files, template, base, pathname) {
+  let page;
+  try { page = decodeURIComponent(pathname); }
+  catch { return null; }
+  if (page.startsWith("/")) return null;
+  // Some existing projects receive this receipt page from the host at runtime.
+  const source = page === "pages/billing-portal" || page === "pages/billing-portal.html"
+    ? billingPortalFiles(files, template) : files;
+  const file = pageFile(source, page);
+  if (file === null) return null;
+  return base + pageRoute(file).split("/").map(encodeURIComponent).join("/");
+}
 async function settings(db, pid) {
   return db.one("SELECT * FROM app_payments WHERE project=?", pid);
 }
@@ -181,8 +193,10 @@ export async function publishedApp(req, env) {
   try {
     const url = new URL(req.url),
       [, , appId, ...rest] = url.pathname.split("/");
-    const page = decodeURIComponent(rest.join("/")),
-      base = basePath(appId);
+    const pathname = rest.join("/"), base = basePath(appId);
+    let page;
+    try { page = decodeURIComponent(pathname); }
+    catch { fail(404, "Page unavailable."); }
     const db = dbOps(env.DB);
     const d = await db.one(
       "SELECT d.project,d.id,d.files,p.name,p.template FROM deployments d JOIN projects p ON p.id=d.project WHERE d.id=? AND d.published=1",
@@ -191,8 +205,6 @@ export async function publishedApp(req, env) {
     check(d, 404, "This app is not published.");
     const files = JSON.parse(d.files),
       method = req.method;
-    if (!rest.length && method === "GET")
-      return Response.redirect(new URL(base, url), 302);
     if (page === "_bundle" && method === "GET")
       return json({
         name: d.name,
@@ -268,20 +280,16 @@ export async function publishedApp(req, env) {
       );
       return json({ ok: true });
     }
-    check(
-      method === "GET" &&
-        (!page || page.endsWith(".html")) &&
-        !page.startsWith("data/") &&
-        !page.startsWith("database/") &&
-        (Object.hasOwn(files, page || "index.html") || (page==="pages/billing-portal.html" && Object.hasOwn(billingPortalFiles(files,d.template),page))),
-      404,
-      "Page unavailable.",
-    );
+    check(method === "GET" || method === "HEAD", 404, "Page unavailable.");
+    const canonical = deploymentPagePath(files, d.template, base, pathname);
+    check(canonical !== null, 404, "Page unavailable.");
+    if (url.pathname !== canonical)
+      return new Response(null, { status: 308, headers: { Location: canonical + url.search } });
     const html =
       '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BuatanMalaysia AI</title><style>html,body,iframe{display:block;margin:0;width:100%;height:100%;border:0}</style></head><body><iframe id="published-app" data-base="' +
       base +
       '" title="Application" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer"></iframe><script type="module" src="/app-runtime.js"></script></body></html>';
-    return new Response(html, {
+    return new Response(method === "HEAD" ? null : html, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",

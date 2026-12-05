@@ -10,6 +10,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { unzipSync } from "fflate";
+import { pageRoute } from "../public/app-files.js";
 import { attendanceSchema } from "./attendance-proposal.mjs";
 
 const run = promisify(execFile);
@@ -19,6 +20,21 @@ const archive =
 const scratch = await mkdtemp(path.join(os.tmpdir(), "buatan-docker-smoke-"));
 const runId = "bmtest-" + randomUUID().replaceAll("-", "").slice(0, 16);
 const active = [];
+
+async function verifyPageUrls(visitor, base, files) {
+  for (const file of Object.keys(files).filter((name) => name.endsWith(".html"))) {
+    const path = base + pageRoute(file);
+    const response = await visitor.request(path);
+    assert.equal(response.status, 200, path);
+    assert.equal(new URL(response.url).pathname, path);
+    assert.match(await response.text(), /published-app/);
+    const bookmark = await visitor.request(base + file + "?from=bookmark");
+    const resolved = new URL(bookmark.url);
+    assert.equal(bookmark.status, 200);
+    assert.equal(resolved.pathname + resolved.search, path + "?from=bookmark");
+    await bookmark.arrayBuffer();
+  }
+}
 
 async function extract(bytes, target) {
   for (const [name, content] of Object.entries(unzipSync(bytes))) {
@@ -319,11 +335,7 @@ try {
           (name) => name.startsWith("data/") || name.startsWith("database/"),
         ),
       );
-      const secondary = Object.keys(bundle.files).find((name) =>
-        /^pages\/.+\.html$/.test(name),
-      );
-      if (secondary)
-        assert.equal((await owner.request(base + secondary)).status, 200);
+      await verifyPageUrls(owner, base, bundle.files);
       apps.set(language + "/" + template, {
         base,
         route,
@@ -514,6 +526,7 @@ try {
   const bundle = await standalone.json(base + "_bundle");
   assert.match(bundle.files["index.html"], /lang="ms"/);
   assert(bundle.files["pages/cart.html"]);
+  await verifyPageUrls(standalone, base, bundle.files);
   assert.equal((await standalone.action(base, "session")).user, null);
   await standalone.action(base, "signup", buyer);
   assert.deepEqual((await standalone.action(base, "shop.orders")).orders, []);
@@ -543,6 +556,7 @@ try {
     );
     const visitor = client(exportedApp.origin);
     const { files } = await visitor.json(base + "_bundle");
+    await verifyPageUrls(visitor, base, files);
     assert(files["index.html"].includes('lang="' + language + '"'));
     if (template === "membership") {
       await visitor.action(base, "signup", memberData);

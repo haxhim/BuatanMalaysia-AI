@@ -865,6 +865,7 @@ function mountAuthoring(
     onDismiss,
     scroll: initialScroll,
     route = model.page,
+    publicBase,
     request,
     navigate,
     checkout,
@@ -923,6 +924,7 @@ function mountAuthoring(
   }
   const close = mountProject(frame, {
     route,
+    publicBase,
     files,
     mediaBase,
     assets,
@@ -1044,6 +1046,7 @@ function mountAuthoring(
   });
   return {
     close,
+    setFragment: close.setFragment,
     select,
     preview,
     getScroll() {

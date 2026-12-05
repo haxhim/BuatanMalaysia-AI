@@ -118,9 +118,9 @@ function pageUrl(target, parameters = {}) {
   const base =
     target === "home"
       ? page === "home"
-        ? "index.html"
-        : "../index.html"
-      : (page === "home" ? "pages/" : "") + target + ".html";
+        ? "./"
+        : "../"
+      : (page === "home" ? "pages/" : "") + target;
   const search = new URLSearchParams(parameters).toString();
   return base + (search ? "?" + search : "");
 }

@@ -2,6 +2,9 @@ import { build } from "esbuild";
 import { zipSync, strToU8 } from "fflate";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { projectArchive } from "../server/project-archive.js";
+import { templatesFor } from "../shared/templates.js";
+import { prepareStarterDatabase } from "./export-database.mjs";
 import "./build-local.mjs";
 
 const output = path.resolve(process.argv[2] || "../BuatanMalaysia-AI.zip");
@@ -71,6 +74,23 @@ files["BuatanMalaysia-AI/package.json"] = strToU8(
   ) + "\n",
 );
 await writeFile(output, zipSync(files, { level: 6 }));
+// Preserve the Compose project names from the first public downloads so upgrades reuse their volumes.
+const standaloneTemplates = [
+  ["membership", "Ruang Reka", "5165e3e5-c39f-48ff-84bf-885119656bbd"],
+  ["corporate", "Arus Rantau", "2ded195a-c8c3-4dd7-8f6e-365c1dc2c18b"],
+  ["sales", "Larik Fieldbook", "f924283f-2c1c-4bb4-bea4-474db967a5ef"],
+  ["shop", "Kedai Rona", "f7bb98b4-1523-434e-bd6c-291f3b3f6d38"],
+  ["system", "Laras Studio", "laras-studio"],
+];
+const starters = templatesFor("ms");
+const env = { loadAppKit: () => files["BuatanMalaysia-AI/local-dist/app-kit.zip"], prepareStarterDatabase };
+for (const [template, name, id] of standaloneTemplates) {
+  const starter = starters[template];
+  const archive = await projectArchive(starter.files, {
+    template, name, id, language: "ms", description: starter.description,
+  }, { language: "ms", env });
+  await writeFile("../templates/" + name.replaceAll(" ", "-") + ".zip", new Uint8Array(await archive.arrayBuffer()));
+}
 console.log(
   "Created " + output + " with " + Object.keys(files).length + " files.",
 );

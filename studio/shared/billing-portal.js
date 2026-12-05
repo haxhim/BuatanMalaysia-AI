@@ -131,7 +131,7 @@ async function pay(details, sourceButton){
  try{
   const result=await sdk.request("billing.checkout",{...details,requestId:attempt});
   if(!result?.payment?.id)throw new Error();
-  const url="billing-portal.html?id="+encodeURIComponent(result.payment.id);
+  const url="billing-portal?id="+encodeURIComponent(result.payment.id);
   if(result.checkoutUrl){content.append(link(w.recorded,url));sdk.checkout(result.checkoutUrl);say("");}
   else await sdk.navigate(url);
  }catch{say(w.error,true);const retry=button(w.refresh,load,"bill-secondary");if(!root.querySelector("[data-reload-offers]")){retry.dataset.reloadOffers="";content.append(retry);}}
@@ -240,7 +240,7 @@ export function billingPortalFiles(files, template) {
   } while (Object.hasOwn(files, js) || Object.hasOwn(files, css));
   const page = `<!doctype html>
 <html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · ${brand}</title><link rel="stylesheet" href="../${css}"></head>
-<body><header><a href="../index.html">${brand}</a></header><main>${billingSection(lang, kind, { signup: files["pages/signup.html"] ? "signup.html" : "", library: files["pages/library.html"] ? "library.html" : "" })}<p><a href="../index.html">← ${word("home", lang)}</a></p></main><script src="../${js}"></script></body></html>`;
+<body><header><a href="../">${brand}</a></header><main>${billingSection(lang, kind, { signup: files["pages/signup.html"] ? "signup" : "", library: files["pages/library.html"] ? "library" : "" })}<p><a href="../">← ${word("home", lang)}</a></p></main><script src="../${js}"></script></body></html>`;
   return {
     ...files,
     [virtualPage]: page,

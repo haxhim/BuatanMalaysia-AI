@@ -1,4 +1,5 @@
 import { check, fail, now, protect } from "./core.js";
+import { pageRoute } from "../public/app-files.js";
 
 const CHIP = "https://gate.chip-in.asia/api/v1/purchases/";
 const ledger = (row) => (row.kind ? "app_billing" : "app_orders");
@@ -86,7 +87,7 @@ export async function pay(order, ctx) {
   check(locked.meta.changes, 409, "A checkout is already being prepared.");
   const back =
     liveURL +
-    (order.kind ? "pages/billing-portal.html" : "pages/confirmation.html") +
+    pageRoute(order.kind ? "pages/billing-portal.html" : "pages/confirmation.html") +
     "?id=" +
     encodeURIComponent(order.id);
   try {

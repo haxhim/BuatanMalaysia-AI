@@ -33,8 +33,8 @@ test("Membership offers five free guides and exactly two localized Pro guides sh
     );
     assert.ok(files["pages/plans.html"].includes("assets/billing.js"));
     assert.ok(
-      files["pages/dashboard.html"].includes('href="plans.html"') &&
-        files["pages/library.html"].includes('href="plans.html"'),
+      files["pages/dashboard.html"].includes('href="plans"') &&
+        files["pages/library.html"].includes('href="plans"'),
     );
     const [plan] = JSON.parse(files["data/plans.json"]);
     assert.deepEqual([plan.id, plan.price, plan.days], ["pro", 3900, 30]);

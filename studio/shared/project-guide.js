@@ -54,8 +54,8 @@ const tasks = {
     [
       "Add a page",
       "Tambah halaman",
-      "Create pages/about.html. Link to it from index.html. A nested page loads ../styles.css and ../app.js.",
-      "Cipta pages/about.html. Tambah pautan dalam index.html. Halaman bersarang memuatkan ../styles.css dan ../app.js.",
+      "Create pages/about.html. Link to it as pages/about from index.html. A nested page loads ../styles.css and ../app.js.",
+      "Cipta pages/about.html. Gunakan pautan pages/about di index.html. Halaman bersarang memuatkan ../styles.css dan ../app.js.",
     ],
     [
       "Add a public collection",
@@ -262,8 +262,8 @@ export function projectGuide(key, language, template) {
       ...work.map(([en, bm, a, b]) => "### " + t(en, bm) + "\n\n" + t(a, b)),
       "## " + t("Browser and host boundary", "Pelayar dan hos"),
       t(
-        "Use relative links to HTML pages and classic scripts. Read the saved files and propose focused text edits to the affected sections. window.StudioApp.request(action,payload) returns a Promise. Read a query string using new URLSearchParams(StudioApp.query). Use StudioApp.navigate(relativeURL) for navigation and StudioApp.asset(path) for dynamic images. The iframe obtains data through this SDK.",
-        "Gunakan pautan relatif ke halaman HTML dan skrip klasik. Baca fail yang disimpan dan cadangkan suntingan teks pada bahagian berkaitan. window.StudioApp.request(action,payload) memulangkan Promise. Baca rentetan pertanyaan melalui new URLSearchParams(StudioApp.query). Gunakan StudioApp.navigate(relativeURL) untuk navigasi dan StudioApp.asset(path) untuk imej dinamik. Iframe memperoleh data melalui SDK ini.",
+        "Use extensionless page links and classic scripts. Link to pages/login from the home page or ../ to return home from a nested page. Read the saved files and propose focused text edits to the affected sections. window.StudioApp.request(action,payload) returns a Promise. Read a query string using new URLSearchParams(StudioApp.query). Use StudioApp.navigate(relativeURL) for navigation and StudioApp.asset(path) for dynamic images. The iframe obtains data through this SDK.",
+        "Gunakan URL halaman tanpa .html dan skrip klasik. Pautkan pages/login dari halaman utama atau ../ untuk kembali dari halaman bersarang. Baca fail yang disimpan dan cadangkan suntingan teks pada bahagian berkaitan. window.StudioApp.request(action,payload) memulangkan Promise. Baca rentetan pertanyaan melalui new URLSearchParams(StudioApp.query). Gunakan StudioApp.navigate(relativeURL) untuk navigasi dan StudioApp.asset(path) untuk imej dinamik. Iframe memperoleh data melalui SDK ini.",
       ),
       t(
         "session returns {user}; signup({name,email,password}), login({email,password}), profile({name}) and logout manage an app account. Supported collections use database/collections.json version 1 and data/<collection>.json arrays with unique IDs. New custom rows owned by a member can use records.save({collection,data}), records.list({collection}) and records.remove({collection,id}). Store merchant credentials on the host. Keep private data, agent notes and query files outside the public bundle.",

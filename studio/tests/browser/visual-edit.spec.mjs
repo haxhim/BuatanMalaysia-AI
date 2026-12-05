@@ -171,7 +171,8 @@ test("The Merlimau example supports direct edits, media and reordering through s
     "langkah-seterusnya",
   );
   const pagePicker = page.getByLabel("Preview page", { exact: true });
-  await pagePicker.selectOption("pages/daftar.html");
+  await expect(pagePicker.locator("option", { hasText: "/pages/daftar" })).toHaveText("/pages/daftar");
+  await pagePicker.selectOption("pages/daftar");
   await editElement(frame, frame.locator("h1 em"));
   await text.fill("kelas.");
   await button(inspector, "Apply").click();
@@ -191,6 +192,8 @@ test("The Merlimau example supports direct edits, media and reordering through s
   await live.reload();
   await expect(published.locator("h1 em")).toHaveText("bersama.");
   await page.reload();
+  await expect(pagePicker).toHaveValue("pages/daftar");
+  await pagePicker.selectOption("");
   await expect(frame.locator("#utama h1 em")).toHaveText("di Merlimau.");
   await button(page, "Deploy").click();
   await button(deploy, "Deploy latest revision").click();

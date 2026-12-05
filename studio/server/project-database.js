@@ -9,6 +9,7 @@ import {
   resetMemberPassword,
 } from "./project-presets.js";
 import { billingKind } from "../shared/billing.js";
+import { pageRoute } from "../public/app-files.js";
 import { existingProjectSchema, parseProjectSchema } from "../shared/project-schema.js";
 import { ownerTableCounts, ownerTableMutation, ownerTableRows } from "./project-tables.js";
 
@@ -538,7 +539,7 @@ export async function projectDatabase(p, parts, body, ctx) {
       tables,
       preset,
       presets,
-      loginPath: stage === "live" && file ? "/apps/" + deployment.id + "/" + file : null,
+      loginPath: stage === "live" && file ? "/apps/" + deployment.id + "/" + pageRoute(file) : null,
     });
   }
   check(key && parts.length <= 3, 404, "Database operation unavailable.");

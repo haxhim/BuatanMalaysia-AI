@@ -60,6 +60,10 @@ Dalam mod **Pembangun**, cuba arahan “Tambah rekod kehadiran mengikut tarikh d
 
 ## Bina dan serahkan projek
 
+Alamat halaman projek menggunakan laluan ringkas. Halaman utama dibuka di alamat asas aplikasi. Contohnya, fail `pages/login.html` dibuka melalui `pages/login`. Penanda buku lama diarahkan ke alamat baharu bersama parameter asalnya.
+
+Kemas kini Studio untuk mengaktifkan laluan ini pada projek yang telah diterbitkan di situ. Bagi aplikasi Docker kendiri yang dieksport sebelum ini, eksport semula projek yang sama, salin folder `_host/` baharu ke dalam folder pemasangannya dan jalankan `docker compose up --build -d --wait` di situ. Sumber dan volume pangkalan data sedia ada dikekalkan.
+
 Pilih **Cipta projek** selepas memilih BM atau EN. Katalog menawarkan Projek Kosong, Portal keahlian, Laman web korporat, Halaman pendaratan jualan, Kedai e-dagang dan Sistem (SaaS). Ruang Reka mempunyai sembilan halaman termasuk rak dan panduan ahli. Arus Rantau mempunyai sembilan halaman termasuk perancang perkhidmatan. Kedai Rona mempunyai sepuluh halaman termasuk troli, panduan bahan dan sejarah pesanan. Halaman jualan merangkumi tawaran, harga, soalan lazim dan borang tempahan. [Buka katalog templat](http://127.0.0.1:4173/?lang=ms#/templates)
 
 Semua templat menggunakan HTML, CSS dan JavaScript dengan SQLite pada pelayan. Tambah halaman di **pages/**, kod di **assets/** dan data benih peribadi di **data/**. AI boleh mencadangkan perubahan merentas fail. Anda boleh menyemak dan menggunakan cadangan itu dalam pembina.

@@ -16,7 +16,7 @@ import { localDatabase, root } from "../server/local-db.mjs";
 import { check, dbOps, safeFiles, protect } from "../server/core.js";
 import { guardSchemaChange } from "../server/project-tables.js";
 import { validateApp } from "../server/app-data.js";
-import { publishedApp } from "../server/deployment.js";
+import { deploymentPagePath, publishedApp } from "../server/deployment.js";
 import { validProjectPath, assetType } from "../shared/project-paths.js";
 import { storeAsset } from "../server/project-media.js";
 import { ensurePreset } from "../server/project-presets.js";
@@ -166,11 +166,6 @@ const server = http.createServer(async (req, out) => {
       req.url,
       process.env.PUBLIC_ORIGIN || "http://" + req.headers.host,
     );
-    if (url.pathname === "/") {
-      out.writeHead(302, { location: "/apps/app/" });
-      out.end();
-      return;
-    }
     if (
       url.pathname === "/app-runtime.js" ||
       url.pathname === "/app-files.js" ||
@@ -191,7 +186,11 @@ const server = http.createServer(async (req, out) => {
       return;
     }
     if (!url.pathname.startsWith("/apps/")) {
-      out.writeHead(404);
+      const page = (req.method === "GET" || req.method === "HEAD")
+        ? deploymentPagePath(files, metadata.template, "/apps/app/", url.pathname.slice(1))
+        : null;
+      if (page !== null) out.writeHead(308, { location: page + url.search });
+      else out.writeHead(404);
       out.end();
       return;
     }

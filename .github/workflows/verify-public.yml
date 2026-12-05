@@ -54,6 +54,13 @@ jobs:
           npm run test:portable
           npm run test:docker
           node tests/docker-update-smoke.mjs
+      - name: Verify project links and preview navigation
+        working-directory: studio
+        env:
+          STUDIO_CHROMIUM_CHANNEL: chromium
+        run: |
+          npx --no-install playwright install --with-deps chromium
+          npm run test:browser -- --project=Chrome tests/browser/clean-urls.spec.mjs
       - name: Verify and package the source
         run: |
           mkdir -p release-files
