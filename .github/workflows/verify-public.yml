@@ -1,0 +1,112 @@
+name: Verify public release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: buatan-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: studio/package-lock.json
+      - name: Audit the public checkout
+        run: |
+          python3 scripts/test-release.py
+          python3 scripts/public-release.py --before-build
+      - name: Select the release version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OFFICIAL_PUSH: ${{ github.event_name == 'push' && github.repository == 'haxhim/BuatanMalaysia-AI' && github.ref == 'refs/heads/main' }}
+        run: |
+          if [[ "$OFFICIAL_PUSH" == "true" ]]; then
+            python3 scripts/release-version.py --default-branch-push
+          else
+            python3 scripts/release-version.py
+          fi
+      - name: Build and test the portable Studio
+        working-directory: studio
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run package:portable
+          npm run test:portable
+          npm run test:docker
+          node tests/docker-update-smoke.mjs
+      - name: Verify and package the source
+        run: |
+          mkdir -p release-files
+          python3 scripts/public-release.py --output release-files/BuatanMalaysia-AI-GitHub.zip
+          cp BuatanMalaysia-AI.zip release-files/
+          cd release-files
+          sha256sum BuatanMalaysia-AI.zip BuatanMalaysia-AI-GitHub.zip > SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: public-release
+          path: release-files/
+          if-no-files-found: error
+          compression-level: 0
+
+  windows-launcher:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Windows PowerShell and Command Prompt
+        shell: powershell
+        run: .\studio\tests\installer-windows.ps1
+      - name: PowerShell 7
+        shell: pwsh
+        run: .\studio\tests\installer-windows.ps1
+
+  publish:
+    needs: [verify, windows-launcher]
+    if: needs.verify.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: public-release
+          path: release-files
+      - name: Publish the verified GitHub release
+        working-directory: release-files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -eu
+          sha256sum --check SHA256SUMS.txt
+          tag="v$VERSION"
+          if existing=$(gh release view "$tag" --json isDraft,targetCommitish); then
+            jq -e --arg sha "$GITHUB_SHA" '.isDraft == true and .targetCommitish == $sha' <<<"$existing" > /dev/null
+          else
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "BuatanMalaysia AI by Hex $tag" --generate-notes
+          fi
+          gh release upload "$tag" BuatanMalaysia-AI.zip BuatanMalaysia-AI-GitHub.zip SHA256SUMS.txt --clobber
+          gh release edit "$tag" --draft=false --latest

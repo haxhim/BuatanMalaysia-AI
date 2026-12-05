@@ -1,0 +1,28 @@
+name: buatanmalaysia-studio
+services:
+  studio:
+    build: .
+    init: true
+    restart: on-failure
+    ports:
+      - "127.0.0.1:${STUDIO_PORT:-4173}:4173"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 4173
+      STUDIO_DEPLOY_TARGET: docker
+      STUDIO_DATA_DIR: /app/data
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+      PROVIDER_ORIGINS: ${PROVIDER_ORIGINS:-}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODELS: ${AI_MODELS:-}
+      STUDIO_SECRET: ${STUDIO_SECRET:-}
+    volumes:
+      - studio-state:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4173/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+volumes:
+  studio-state:

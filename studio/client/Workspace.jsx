@@ -1,0 +1,1217 @@
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Database } from "lucide-react";
+import {
+  useStudio,
+  Icon,
+  Brand,
+  LanguageSwitch,
+  Btn,
+  Tool,
+  Busy,
+  LoadError,
+  Modal,
+  Field,
+  Form,
+  Err,
+  Empty,
+  api,
+  nav,
+  modes,
+  modeText,
+} from "./ui";
+import { Preview } from "./Preview";
+import { VisualPreview } from "./VisualPreview";
+import { useVisualDraft } from "./visual-draft";
+import { ThinkingRobot } from "./ThinkingRobot";
+import { SchemaProposal } from "./SchemaProposal";
+import { CodeEditor } from "./CodeEditor";
+import { validProjectPath, assetType } from "../shared/project-paths.js";
+import { DeploymentPanel } from "./DeploymentPanel";
+import { ProjectDatabase } from "./ProjectDatabase";
+import { ConnectionEditor, connectionName } from "./Connections";
+
+const starters = [
+  "Build a membership portal.",
+  "Create a product catalog.",
+  "Help me understand this programming error.",
+];
+export function Workspace({ id, standalone = false, showDeployment = false }) {
+  const { t, data, lang, refresh, guard: guardRef } = useStudio(),
+    path = "projects/" + id;
+  const [p, setP] = useState(null),
+    [files, setFiles] = useState({}),
+    [runs, setRuns] = useState([]),
+    [error, setError] = useState(""),
+    [loadErr, setLoadErr] = useState("");
+  const [view, setView] = useState("build"),
+    [smallPane, setSmall] = useState("chat"),
+    [rail, setRail] = useState(false),
+    [ratio, setRatio] = useState(42),
+    [mobile, setMobile] = useState(false),
+    [reload, setReload] = useState(0);
+  const [file, setFile] = useState("index.html"),
+    [tabs, setTabs] = useState(["index.html"]),
+    [modal, setModal] = useState(showDeployment ? "deploy" : ""),
+    [changeRun, setChangeRun] = useState(null),
+    [institutionModel, setModel] = useState(data.models[0] || ""),
+    [selecting, setSelecting] = useState(false),
+    [mode, setMode] = useState("developer");
+  const [prompt, setPrompt] = useState(""),
+    [attachments, setAttachments] = useState([]),
+    [sending, setSending] = useState(false),
+    [saving, setSaving] = useState(false),
+    [logs, setLogs] = useState([]),
+    [output, setOutput] = useState(false);
+  const editorSearch = useRef(null),
+    draftRef = useRef(null),
+    fileInput = useRef(null),
+    chatEnd = useRef(null),
+    paneRef = useRef(null),
+    savingRef = useRef(false),
+    mounted = useRef(true);
+  const dirty = !!p && JSON.stringify(p.files) !== JSON.stringify(files);
+  const [visualPending, setVisualPending] = useState(false);
+  const visualPendingRef = useRef(false);
+  const trackVisual = useCallback((next) => {
+    visualPendingRef.current = next;
+    setVisualPending(next);
+    if (!next) setError((message) => message === "Apply or discard the current visual edit before saving." ? "" : message);
+  }, []);
+  const visualJournal = useVisualDraft({
+    id, files, setFiles, project: p, setProject: setP, saveLockRef: savingRef, lang,
+  });
+  function leaveVisual() {
+    if (!visualPendingRef.current) return true;
+    if (!window.confirm(t("Discard the unapplied visual edit?"))) return false;
+    trackVisual(false);
+    return true;
+  }
+
+  const lastLang = useRef(lang),
+    draftDirty = useRef(dirty);
+  useLayoutEffect(() => { draftDirty.current = dirty || visualPending; }, [dirty, visualPending]);
+  useEffect(() => {
+    if (lastLang.current === lang) return;
+    lastLang.current = lang;
+    if (!p?.sample || draftDirty.current) return;
+    let live = true;
+    api(path)
+      .then((d) => {
+        if (live && !draftDirty.current) {
+          setP(d.project);
+          setFiles(d.project.files);
+        }
+      })
+      .catch((e) => {
+        if (live) setError(e.message);
+      });
+    return () => {
+      live = false;
+    };
+  }, [lang, path, p?.sample]);
+  const active =
+    runs.findLast?.((r) =>
+      ["queued", "running", "approval"].includes(r.state),
+    ) ||
+    [...runs]
+      .reverse()
+      .find((r) => ["queued", "running", "approval"].includes(r.state));
+  const log = useCallback(
+    (kind, text) =>
+      setLogs((l) => [...l.slice(-99), { kind, text, time: Date.now() }]),
+    [],
+  );
+  const read = useCallback(
+    (replace = false) => api(path).then((result) => {
+      if (!mounted.current) return;
+      setRuns(result.runs);
+      if (replace) {
+        setP(result.project);
+        setFiles(result.project.files);
+        setMode((m) =>
+          result.project.modes.includes(m) ? m : result.project.modes[0] || "",
+        );
+        setFile((f) =>
+          Object.hasOwn(result.project.files, f)
+            ? f
+            : Object.keys(result.project.files)[0],
+        );
+      }
+      setLoadErr("");
+      return result;
+    }),
+    [path],
+  );
+  useEffect(() => {
+    mounted.current = true;
+    read(true).catch((e) => setLoadErr(e.message));
+    return () => {
+      mounted.current = false;
+    };
+  }, [read]);
+  useEffect(() => {
+    if (active?.state !== "running" && active?.state !== "queued") return;
+    const timer = setInterval(
+      () => read().catch((e) => setError(e.message)),
+      900,
+    );
+    return () => clearInterval(timer);
+  }, [active?.id, active?.state, read]);
+  useEffect(() => {
+    guardRef.current = dirty || visualPending
+      ? () => window.confirm(t("Leave with unsaved changes?"))
+      : null;
+    const listener = (e) => {
+      if (dirty || visualPending) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", listener);
+    return () => {
+      guardRef.current = null;
+      window.removeEventListener("beforeunload", listener);
+    };
+  }, [dirty, visualPending, guardRef, t]);
+  useEffect(() => {
+    if (runs.length) chatEnd.current?.scrollIntoView({ block: "nearest" });
+  }, [runs.length, active?.state]);
+  const revision = p?.revision;
+  const save = useCallback(async () => {
+    if (visualPendingRef.current) {
+      setError("Apply or discard the current visual edit before saving.");
+      return false;
+    }
+    if (!dirty) return savingRef.current ? false : revision;
+    if (savingRef.current) return false;
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      const snapshot = files,
+        result = await api(path, "PATCH", {
+          files: snapshot,
+          revision,
+        });
+      setP((old) => ({ ...old, files: snapshot, revision: result.revision }));
+      log("info", "Files saved");
+      setError("");
+      await refresh();
+      return result.revision;
+    } catch (e) {
+      setError(e.message);
+      return false;
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }, [dirty, files, revision, path, refresh, log]);
+  useEffect(() => {
+    const listener = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        save();
+      }
+    };
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, [save]);
+  const take = async (fn) => {
+    setError("");
+    try {
+      await fn();
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+  const execute = async (rid) => {
+    await api(path + "/runs/" + rid + "/execute", "POST");
+    await read();
+    await refresh();
+  };
+  const isGuest = data.user.role === "guest";
+  const allowPersonal = data.personalAI && !p?.assignment;
+  const connection =
+    allowPersonal &&
+    data.connections.find((c) => c.id === data.preferredConnection);
+  const availableModels = connection
+    ? [connection.model]
+    : isGuest
+      ? []
+      : data.models;
+  const model = availableModels.includes(institutionModel)
+    ? institutionModel
+    : availableModels[0] || "";
+  async function selectConnection(connectionId) {
+    setSelecting(true);
+    try {
+      await api("connections/default", "PUT", {
+        connectionId: connectionId || null,
+      });
+      await refresh();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSelecting(false);
+    }
+  }
+  const send = async (text = prompt, attach = attachments) => {
+    if (!text.trim() || active || sending) return;
+    setSending(true);
+    try {
+      if (!(await save())) return;
+      const result = await api(path + "/runs", "POST", {
+        prompt: text,
+        attachments: attach,
+        mode,
+        model,
+        connectionId: connection?.id || null,
+      });
+      setPrompt("");
+      setAttachments([]);
+      await read();
+      await execute(result.id);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSending(false);
+    }
+  };
+  const runAction = (r, action) =>
+    take(async () => {
+      if (action === "approve" && (dirty || visualPendingRef.current))
+        throw Error("Save or revert your edits before applying a proposal.");
+      await api(path + "/runs/" + r.id + "/" + action, "POST");
+      await read(action === "approve");
+      await refresh();
+      setModal("");
+    });
+  function selectFile(n) {
+    if (!leaveVisual()) return;
+    setFile(n);
+    setTabs((old) => (old.includes(n) ? old : [...old, n]));
+    setView("code");
+    setSmall("code");
+  }
+  function switchView(v) {
+    if (v !== view && !leaveVisual()) return;
+    setView(v);
+    setSmall(v === "build" ? "chat" : v);
+  }
+  function switchSmall(v) {
+    if ((v === "code" || v === "database") && v !== view && !leaveVisual()) return;
+    setSmall(v);
+    setView(v === "code" || v === "database" ? v : "build");
+  }
+  function resize(e) {
+    const target = e.currentTarget,
+      rect = paneRef.current.getBoundingClientRect();
+    target.setPointerCapture(e.pointerId);
+    const move = (ev) =>
+      setRatio(
+        Math.max(
+          25,
+          Math.min(65, ((ev.clientX - rect.left) / rect.width) * 100),
+        ),
+      );
+    const up = () => {
+      target.removeEventListener("pointermove", move);
+      target.removeEventListener("pointerup", up);
+      target.removeEventListener("pointercancel", up);
+    };
+    target.addEventListener("pointermove", move);
+    target.addEventListener("pointerup", up);
+    target.addEventListener("pointercancel", up);
+  }
+  if (loadErr)
+    return (
+      <LoadError
+        error={loadErr}
+        reload={() => read(true).catch((e) => setLoadErr(e.message))}
+      />
+    );
+  if (!p) return <Busy />;
+  if (standalone)
+    return (
+      <main className="standalone">
+        <header>
+          <Brand small />
+          <strong>{p.name}</strong>
+          <LanguageSwitch />
+          <Btn icon="refresh" onClick={() => setReload((n) => n + 1)}>
+            {t("Refresh")}
+          </Btn>
+        </header>
+        <Preview projectId={p.id} files={files} refresh={reload} />
+      </main>
+    );
+  const reason = !p.modes.length
+    ? "AI assistance is turned off for this assignment."
+    : !data.enabled
+      ? "AI access is paused by your administrator."
+      : connection
+        ? ""
+        : isGuest
+          ? "Connect your own API key to use the assistant without signing in."
+          : !data.configured || !availableModels.length
+            ? "Your institution needs an AI provider. Contact your administrator."
+            : data.usage.used >= data.usage.limit
+              ? "Your AI allowance is exhausted. Contact your administrator."
+              : "";
+  const blocked = !!reason || selecting;
+  const allowanceText = connection
+    ? connectionName(connection) + " · " + t("Personal API key")
+    : isGuest
+      ? t("Personal API key")
+      : Math.max(0, data.usage.limit - data.usage.used) +
+        " " +
+        t("requests left");
+  const editorFiles = Object.keys(files),
+    opened = tabs.filter((n) => Object.hasOwn(files, n));
+  const fileForm = async (b) => {
+    const name = b.name?.trim();
+    if (
+      modal !== "deletefile" &&
+      (!validProjectPath(name) ||
+        (assetType(name) &&
+          (modal === "newfile" || assetType(name) !== assetType(file))))
+    )
+      throw Error(
+        "Use a supported project path. Store SQL in database/, upload images with the preview pencil, or import media in a template ZIP.",
+      );
+    if (modal !== "deletefile" && Object.hasOwn(files, name))
+      throw Error("A file with that name already exists.");
+    const next = { ...files };
+    if (modal === "newfile") {
+      next[name] = "";
+      selectFile(name);
+    } else if (modal === "renamefile") {
+      next[name] = next[file];
+      delete next[file];
+      setTabs((old) => old.map((f) => (f === file ? name : f)));
+      setFile(name);
+    } else {
+      if (Object.keys(next).length === 1)
+        throw Error("Keep at least one source file.");
+      delete next[file];
+      setFile(Object.keys(next)[0]);
+      setTabs([Object.keys(next)[0]]);
+    }
+    setFiles(next);
+    setModal("");
+  };
+  const chat = (
+    <section className="chat-pane">
+      <div className="workspace-panel-head">
+        <span className="assistant-symbol">
+          <Icon name="ai" size={17} />
+        </span>
+        <h2>{t("AI assistant")}</h2>
+        <span className="mini-mode">
+          {t(modes[mode] || "No AI assistance")}
+        </span>
+      </div>
+      <div className="conversation">
+        {!runs.length ? (
+          <div className="chat-welcome">
+            <div className="big-symbol">
+              <Icon name="ai" size={27} />
+            </div>
+            <h2>{t("What are we building?")}</h2>
+            <p>
+              {(p.sample ? t(p.description) : p.description) ||
+                t("Describe your idea or choose a starting point.")}
+            </p>
+            <div className="prompts">
+              {starters.map((s) => (
+                <button
+                  key={s}
+                  onClick={() => {
+                    setPrompt(t(s));
+                    draftRef.current?.focus();
+                  }}
+                >
+                  <Icon name="chat" size={14} />
+                  {t(s)}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          runs.map((r) => (
+            <article className="turn" key={r.id}>
+              <div className="bubble">
+                <small>{t("You")}</small>
+                <p>{r.prompt}</p>
+                {r.attachments.length > 0 && (
+                  <small>{r.attachments.join(", ")}</small>
+                )}
+              </div>
+              <div className="reply">
+                <b>
+                  {r.state === "queued" || r.state === "running" ? <ThinkingRobot /> : <Icon name="ai" size={15} />}
+                  BuatanMalaysia AI
+                </b>
+                {r.message && <p>{t(r.message)}</p>}
+                <details open={["running", "queued"].includes(r.state)}>
+                  <summary><span aria-live="polite">{t(r.events.at(-1) || r.state)}</span></summary>
+                  <ul>
+                    {r.events.map((ev, i) => (
+                      <li key={i}>{t(ev)}</li>
+                    ))}
+                  </ul>
+                  {r.tokens != null && (
+                    <small>
+                      {t("Provider-reported tokens")} ·{" "}
+                      {r.tokens.toLocaleString(
+                        lang === "ms" ? "ms-MY" : "en-GB",
+                      )}
+                    </small>
+                  )}
+                </details>
+                {Object.keys(r.changes).length > 0 && (
+                  <button
+                    className="text-btn"
+                    onClick={() => {
+                      setChangeRun(r);
+                      setModal("changes");
+                    }}
+                  >
+                    {t("Inspect file changes")} ({Object.keys(r.changes).length}
+                    )
+                  </button>
+                )}
+                {r.state === "approval" && (
+                  <div className="actions">
+                    <Btn
+                      variant="primary"
+                      icon="check"
+                      onClick={() => runAction(r, "approve")}
+                    >
+                      {t("Apply changes")}
+                    </Btn>
+                    <Btn onClick={() => runAction(r, "discard")}>
+                      {t("Discard")}
+                    </Btn>
+                  </div>
+                )}
+                {r.state === "failed" && !active && (
+                  <Btn
+                    icon="refresh"
+                    onClick={() =>
+                      take(async () => {
+                        if (!(await save())) return;
+                        setSending(true);
+                        try {
+                          const next = await api(
+                            path + "/runs/" + r.id + "/retry",
+                            "POST",
+                          );
+                          await read();
+                          await execute(next.id);
+                        } finally {
+                          setSending(false);
+                        }
+                      })
+                    }
+                  >
+                    {t("Retry instruction")}
+                  </Btn>
+                )}
+                {r.state === "queued" && !sending && (
+                  <Btn onClick={() => take(() => execute(r.id))}>
+                    {t("Resume request")}
+                  </Btn>
+                )}
+              </div>
+            </article>
+          ))
+        )}
+        <div ref={chatEnd} />
+      </div>
+      <div className="compose">
+        {reason && (
+          <div className="assist-note">
+            <Icon name="info" size={14} />
+            <span>
+              {t(reason)}{" "}
+              {allowPersonal && data.enabled ? (
+                <button
+                  className="text-btn"
+                  onClick={() =>
+                    setModal(data.connections.length ? "options" : "connect")
+                  }
+                >
+                  {t(
+                    data.connections.length
+                      ? "Choose an AI connection"
+                      : "Use my own API key",
+                  )}
+                </button>
+              ) : data.user.role === "admin" && !data.configured ? (
+                <a href="#/admin">{t("Configure provider")}</a>
+              ) : null}
+            </span>
+          </div>
+        )}
+        {attachments.map((a, i) => (
+          <button
+            key={i}
+            className="pill"
+            onClick={() =>
+              setAttachments((old) => old.filter((_, n) => n !== i))
+            }
+          >
+            {a.name} ×
+          </button>
+        ))}
+        <div className="prompt-box">
+          <textarea
+            aria-label={t("Project instruction")}
+            ref={draftRef}
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            maxLength={8000}
+            placeholder={t("Describe your next change…")}
+            onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !blocked)
+                send();
+            }}
+          />
+          <div className="compose-tools">
+            <input
+              ref={fileInput}
+              hidden
+              multiple
+              type="file"
+              accept=".txt,.md,.html,.css,.js,.json"
+              onChange={(e) => {
+                const selected = Array.from(e.target.files);
+                e.target.value = "";
+                take(async () => {
+                  if (
+                    selected.length + attachments.length > 3 ||
+                    selected.some(
+                      (f) =>
+                        f.size > 16000 ||
+                        !/\.(txt|md|html|js|css|json)$/i.test(f.name),
+                    )
+                  )
+                    throw Error(
+                      "Attach up to three text files under 16 KB each.",
+                    );
+                  const added = await Promise.all(
+                    selected.map(async (f) => ({
+                      name: f.name,
+                      text: await f.text(),
+                    })),
+                  );
+                  setAttachments([...attachments, ...added]);
+                });
+              }}
+            />
+            <Tool
+              icon="attach"
+              label={t("Attach files")}
+              onClick={() => fileInput.current.click()}
+            />
+            {active && ["queued", "running"].includes(active.state) ? (
+              <Btn icon="stop" onClick={() => runAction(active, "stop")}>
+                {t("Stop")}
+              </Btn>
+            ) : (
+              <button
+                className="send"
+                aria-label={t("Send instruction")}
+                title={t("Send instruction")}
+                disabled={blocked || !prompt.trim() || sending || !!active}
+                onClick={() => send()}
+              >
+                <Icon name="send" size={16} />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+  const saveState = t(saving ? "Saving…" : visualPending ? "Unapplied visual edit" : dirty ? "Unsaved changes" : "Saved");
+  return (
+    <div className={"builder small-" + smallPane}>
+      <header className="builder-top">
+        <a
+          className="builder-brand"
+          aria-label={t("Back to dashboard")}
+          href="#/dashboard"
+        >
+          <Brand small />
+        </a>
+        <span className="vline" />
+        <strong className="project-title" title={p.name}>{p.name}</strong>
+        <span className={"save-state " + (dirty || visualPending ? "pending" : "")} role="status" title={saveState}>
+          <Icon name={dirty || visualPending ? "edit" : "check"} size={13} />
+          <span className="save-state-label">{saveState}</span>
+        </span>
+        <div className="segments view-switch">
+          {["build", "code"].map((v) => (
+            <button
+              key={v}
+              className={v === view ? "on" : ""}
+              onClick={() => switchView(v)}
+            >
+              <Icon name={v === "build" ? "blocks" : "code"} size={15} />
+              {t(v === "build" ? "Build" : "Code")}
+            </button>
+          ))}
+        </div>
+        <div className="builder-actions">
+          <LanguageSwitch />
+          <Tool
+            icon="sliders"
+            label={t("Model and mode")}
+            onClick={() => setModal("options")}
+          />
+          {!p.assignment && (
+            <Btn
+              icon="launch"
+              variant="primary"
+              title={t("Deploy")}
+              onClick={() => setModal("deploy")}
+            >
+              <span className="deploy-label">{t("Deploy")}</span>
+            </Btn>
+          )}
+          <Btn
+            icon="download"
+            aria-label={t("Export")}
+            onClick={() =>
+              take(async () => {
+                if (await save()) {
+                  const a = document.createElement("a");
+                  a.href = "/api/" + path + "/export?lang=" + lang;
+                  a.download = "";
+                  a.click();
+                }
+              })
+            }
+          >
+            <span className="export-label">{t("Export")}</span>
+          </Btn>
+          <button
+            className="avatar"
+            aria-label={t("Account settings")}
+            onClick={() => nav("settings")}
+          >
+            {data.user.name[0]}
+          </button>
+        </div>
+      </header>
+      <div className="builder-meta">
+        <button onClick={() => setRail(!rail)}>
+          <Icon name="sidebar" size={15} />
+          {t("Project navigation")}
+        </button>
+        <span className="vline" />
+        <label>
+          <Icon name="layers" size={14} />
+          <select
+            aria-label={t("Operating mode")}
+            value={mode}
+            onChange={(e) => setMode(e.target.value)}
+            disabled={!p.modes.length}
+          >
+            {!p.modes.length && (
+              <option value="">{t("No AI assistance")}</option>
+            )}
+            {p.modes.map((k) => (
+              <option key={k} value={k}>
+                {t(modes[k])}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <Icon name="ai" size={14} />
+          <select
+            aria-label={t("AI model")}
+            value={model}
+            onChange={(e) => setModel(e.target.value)}
+            disabled={!availableModels.length}
+          >
+            {!availableModels.length && (
+              <option value="">{t("No model configured")}</option>
+            )}
+            {availableModels.map((k) => (
+              <option key={k}>{k}</option>
+            ))}
+          </select>
+        </label>
+        <span className="remaining">
+          <Icon name="zap" size={13} />
+          {allowanceText}
+        </span>
+      </div>
+      <div className="mobile-tabs">
+        {["chat", "preview", "code", "database"].map((v) => (
+          <button
+            className={v === smallPane ? "active" : ""}
+            key={v}
+            onClick={() => switchSmall(v)}
+          >
+            {t(
+              {
+                chat: "Chat",
+                preview: "Preview",
+                code: "Code",
+                database: "Database",
+              }[v],
+            )}
+          </button>
+        ))}
+      </div>
+      {error && (
+        <div className="workspace-error">
+          <Err error={error} />
+          <Tool
+            icon="close"
+            label={t("Dismiss")}
+            onClick={() => setError("")}
+          />
+        </div>
+      )}
+      <div className="work-body">
+        <aside className={"file-rail " + (rail ? "expanded" : "")}>
+          <div className="rail-tools">
+            <Tool
+              icon="sidebar"
+              label={t("Toggle project navigation")}
+              onClick={() => setRail(!rail)}
+            />
+            <Tool
+              icon="projects"
+              label={t("Project files")}
+              onClick={() => {
+                setRail(true);
+                switchView("code");
+              }}
+            />
+            <button
+              type="button"
+              className="tool db-rail-button"
+              aria-label={t("Database")}
+              title={t("Database")}
+              aria-pressed={view === "database"}
+              onClick={() => switchView("database")}
+            >
+              <Database size={18} strokeWidth={1.7} aria-hidden="true" />
+            </button>
+            <Tool
+              icon="activity"
+              label={t("AI changes")}
+              onClick={() => setModal("history")}
+            />
+            <Tool
+              icon="sliders"
+              label={t("Model and mode")}
+              onClick={() => setModal("options")}
+            />
+          </div>
+          {rail && (
+            <div className="file-list">
+              <button
+                type="button"
+                className={
+                  "db-file-entry" + (view === "database" ? " active" : "")
+                }
+                onClick={() => switchView("database")}
+                aria-pressed={view === "database"}
+              >
+                <Database size={15} strokeWidth={1.7} aria-hidden="true" />
+                {t("Project database")}
+              </button>
+              <div className="file-list-title">
+                <strong>{t("Project files")}</strong>
+                <Tool
+                  icon="newfile"
+                  label={t("Create file")}
+                  onClick={() => setModal("newfile")}
+                />
+              </div>
+              {editorFiles.map((n) => (
+                <button
+                  key={n}
+                  className={file === n ? "active" : ""}
+                  onClick={() => selectFile(n)}
+                >
+                  <Icon name="file" size={15} />
+                  {n}
+                </button>
+              ))}
+            </div>
+          )}
+        </aside>
+        {view === "database" ? (
+          <ProjectDatabase key={p.id} project={p} />
+        ) : (
+          <div
+            className="split-panes"
+            ref={paneRef}
+            style={{ "--chat-width": ratio + "%" }}
+          >
+            {chat}
+            <div
+              className="split-handle"
+              role="separator"
+              aria-label={t("Resize chat and preview")}
+              aria-orientation="vertical"
+              aria-valuenow={ratio}
+              aria-valuemin={25}
+              aria-valuemax={65}
+              tabIndex={0}
+              onPointerDown={resize}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                  e.preventDefault();
+                  setRatio((n) =>
+                    Math.max(
+                      25,
+                      Math.min(65, n + (e.key === "ArrowRight" ? 2 : -2)),
+                    ),
+                  );
+                }
+              }}
+            />
+            <div className="work-right">
+              {view === "build" ? (
+                <VisualPreview
+                  key={p.id}
+                  projectId={p.id}
+                  files={files}
+                  refresh={reload}
+                  mobile={mobile}
+                  onMobile={setMobile}
+                  onRefresh={() => setReload((n) => n + 1)}
+                  onLog={log}
+                  dirty={dirty}
+                  saving={saving}
+                  onSave={save}
+                  journal={visualJournal}
+                  onPendingChange={trackVisual}
+                />
+              ) : (
+                <>
+                  <div className="workspace-panel-head">
+                    <Icon name="code" />
+                    <h2>{t("Code editor")}</h2>
+                    <div className="preview-tools">
+                      <Tool
+                        icon="projects"
+                        label={t("Manage files")}
+                        onClick={() => setModal("files")}
+                      />
+                      <Tool
+                        icon="search"
+                        label={t("Search file")}
+                        onClick={() => editorSearch.current?.()}
+                      />
+                      <Tool
+                        icon="activity"
+                        label={t("AI changes")}
+                        onClick={() => setModal("history")}
+                      />
+                      <Btn
+                        icon="save"
+                        onClick={save}
+                        disabled={!dirty || saving || visualJournal.uploading}
+                      >
+                        {t("Save")}
+                      </Btn>
+                    </div>
+                  </div>
+                  <div className="file-tabs">
+                    {[...new Set([...opened, file])].map((n) => (
+                      <div key={n} className={file === n ? "selected" : ""}>
+                        <button onClick={() => setFile(n)}>
+                          <Icon name="file" size={14} />
+                          {n}
+                        </button>
+                        {opened.length > 1 && (
+                          <button
+                            aria-label={t("Close file") + " " + n}
+                            onClick={() => {
+                              const left = opened.filter((e) => e !== n);
+                              setTabs(left);
+                              if (file === n) setFile(left[0]);
+                            }}
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    <Tool
+                      icon="plus"
+                      label={t("Create file")}
+                      onClick={() => setModal("newfile")}
+                    />
+                  </div>
+                  {assetType(file) ? (
+                    <div className="source-asset">
+                      {assetType(file).startsWith("image/") && (
+                        <div
+                          role="img"
+                          aria-label={file}
+                          className="source-asset-preview"
+                          style={{ backgroundImage: "url(" + JSON.stringify("/api/projects/" + p.id + "/media?file=" + encodeURIComponent(file)) + ")" }}
+                        />
+                      )}
+                      <a
+                        className="link-btn"
+                        download={file.split("/").at(-1)}
+                        href={
+                          "/api/projects/" +
+                          p.id +
+                          "/media?file=" +
+                          encodeURIComponent(file)
+                        }
+                      >
+                        <Icon name="download" size={16} /> {file}
+                      </a>
+                    </div>
+                  ) : (
+                    <CodeEditor
+                      file={file}
+                      value={files[file] || ""}
+                      onChange={(v) =>
+                        setFiles((old) =>
+                          old[file] === v ? old : { ...old, [file]: v },
+                        )
+                      }
+                      searchRef={editorSearch}
+                    />
+                  )}
+                </>
+              )}
+              <div className="output">
+                <button
+                  onClick={() => setOutput(!output)}
+                  aria-expanded={output}
+                >
+                  <Icon name="terminal" size={15} />
+                  {t("Console and build output")}
+                  <Icon name="down" size={14} />
+                </button>
+                {output && (
+                  <pre>
+                    {[
+                      ...runs.flatMap((r) => r.events.map((ev) => t(ev))),
+                      ...logs.map((l) => l.kind + "  " + t(l.text)),
+                    ]
+                      .slice(-100)
+                      .join("\n") || t("Preview and save events appear here.")}
+                  </pre>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+      {modal === "deploy" && (
+        <DeploymentPanel
+          project={{ ...p, files }}
+          save={save}
+          close={() => {
+            setModal("");
+            if (showDeployment) nav("project/" + id);
+          }}
+          openFile={(name) => {
+            setModal("");
+            if (showDeployment) nav("project/" + id);
+            selectFile(name);
+          }}
+        />
+      )}
+      {modal === "connect" && (
+        <ConnectionEditor
+          close={() => setModal("")}
+          onSaved={() => setModal("")}
+        />
+      )}
+      {modal === "options" && (
+        <Modal title={t("Model and mode")} close={() => setModal("")}>
+          <div className="form">
+            {allowPersonal && (
+              <>
+                <Field label={t("AI connection")}>
+                  <select
+                    value={connection?.id || ""}
+                    disabled={selecting || !data.connections.length}
+                    onChange={(e) => selectConnection(e.target.value)}
+                  >
+                    {(!isGuest || !connection) && (
+                      <option value="" disabled={isGuest}>
+                        {t(
+                          isGuest
+                            ? "Choose an AI connection"
+                            : "Institution connection",
+                        )}
+                      </option>
+                    )}
+                    {data.connections.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {connectionName(c)} · {c.model}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Btn icon="plus" onClick={() => setModal("connect")}>
+                  {t("Add AI connection")}
+                </Btn>
+              </>
+            )}
+            <Field label={t("Operating mode")}>
+              <select
+                value={mode}
+                disabled={!p.modes.length}
+                onChange={(e) => setMode(e.target.value)}
+              >
+                {!p.modes.length && (
+                  <option value="">{t("No AI assistance")}</option>
+                )}
+                {p.modes.map((m) => (
+                  <option value={m} key={m}>
+                    {t(modes[m])}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <p>{t(modeText[mode] || modeText.none)}</p>
+            <Field label={t("AI model")}>
+              <select
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+                disabled={!availableModels.length}
+              >
+                {!availableModels.length && (
+                  <option value="">{t("No model configured")}</option>
+                )}
+                {availableModels.map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </select>
+            </Field>
+            <p>{allowanceText}</p>
+            {p.assignment && (
+              <a href={"#/assignment/" + p.assignment}>
+                {t("View assignment policy")}
+              </a>
+            )}
+          </div>
+        </Modal>
+      )}
+      {modal === "files" && (
+        <Modal title={t("Project files")} close={() => setModal("")}>
+          <div className="action-list">
+            {editorFiles.map((n) => (
+              <button
+                key={n}
+                onClick={() => {
+                  selectFile(n);
+                  setModal("");
+                }}
+              >
+                <Icon name="file" />
+                {n}
+              </button>
+            ))}
+          </div>
+          <div className="actions">
+            <Btn icon="plus" onClick={() => setModal("newfile")}>
+              {t("Create file")}
+            </Btn>
+            <Btn icon="edit" onClick={() => setModal("renamefile")}>
+              {t("Rename file")}
+            </Btn>
+            <Btn icon="delete" onClick={() => setModal("deletefile")}>
+              {t("Delete file")}
+            </Btn>
+          </div>
+        </Modal>
+      )}
+      {["newfile", "renamefile", "deletefile"].includes(modal) && (
+        <Modal
+          title={t(
+            {
+              newfile: "Create file",
+              renamefile: "Rename file",
+              deletefile: "Delete file?",
+            }[modal],
+          )}
+          close={() => setModal("")}
+        >
+          <Form
+            label={modal === "deletefile" ? "Delete file" : "Apply"}
+            onSubmit={fileForm}
+          >
+            {modal === "deletefile" ? (
+              <p>
+                {t("Remove this file from the project?")} <b>{file}</b>
+              </p>
+            ) : (
+              <Field label={t("Filename")}>
+                <input
+                  name="name"
+                  defaultValue={modal === "renamefile" ? file : ""}
+                  required
+                  placeholder="styles.css"
+                />
+              </Field>
+            )}
+          </Form>
+        </Modal>
+      )}
+      {modal === "history" && (
+        <Modal title={t("AI changes")} close={() => setModal("")}>
+          {runs
+            .filter((r) => Object.keys(r.changes).length)
+            .map((r) => (
+              <button
+                className="data-row"
+                key={r.id}
+                onClick={() => {
+                  setChangeRun(r);
+                  setModal("changes");
+                }}
+              >
+                <Icon name="code" />
+                {r.message}
+              </button>
+            ))}
+          {!runs.some((r) => Object.keys(r.changes).length) && (
+            <Empty
+              title={t("No proposed changes yet")}
+              detail={t("File proposals from the assistant will appear here.")}
+            />
+          )}
+        </Modal>
+      )}
+      {modal === "changes" && changeRun && (
+        <Modal title={t("AI file changes")} wide close={() => setModal("")}>
+          <p>{changeRun.message}</p>
+          <SchemaProposal changes={changeRun.changes} previous={changeRun.state === "approval" ? p.files : null} />
+          {Object.entries(changeRun.changes).map(([n, s]) => (
+            <details key={n} open>
+              <summary>{n}</summary>
+              {changeRun.state === "approval" && files[n] && (
+                <details>
+                  <summary>{t("Current version")}</summary>
+                  <pre className="source-read">{files[n]}</pre>
+                </details>
+              )}
+              <pre className="source-read">{s}</pre>
+            </details>
+          ))}
+        </Modal>
+      )}
+    </div>
+  );
+}

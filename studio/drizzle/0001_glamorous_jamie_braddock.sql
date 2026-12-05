@@ -1,0 +1,1 @@
+ALTER TABLE `runs` ADD `language` text DEFAULT 'en' NOT NULL;

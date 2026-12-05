@@ -1,0 +1,11 @@
+{
+  "name": "buatanmalaysia-workspace",
+  "private": true,
+  "scripts": {
+    "setup": "npm --prefix studio ci",
+    "start": "npm --prefix studio start",
+    "dev": "npm --prefix studio start",
+    "system:code": "npm --prefix studio run system:code --silent",
+    "test": "npm --prefix studio test"
+  }
+}

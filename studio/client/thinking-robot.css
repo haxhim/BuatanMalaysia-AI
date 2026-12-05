@@ -1,0 +1,118 @@
+.thinking-robot {
+  display: inline-block;
+  position: relative;
+  width: 34px;
+  height: 32px;
+  margin-inline-end: 2px;
+  flex: none;
+}
+.robot-head {
+  position: absolute;
+  bottom: 6px;
+  left: 5px;
+  width: 24px;
+  height: 18px;
+  border-radius: 8px;
+  background: #f2f6fa;
+  border: 1.5px solid #314961;
+  box-shadow: inset 0 -2px 0 #c8d6e2;
+  animation: robot-hover 2s ease-in-out infinite;
+}
+.robot-head::before,
+.robot-head::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  width: 3px;
+  height: 7px;
+  background: #d95847;
+  border-radius: 2px;
+}
+.robot-head::before {
+  left: -3px;
+}
+.robot-head::after {
+  right: -3px;
+}
+.robot-antenna {
+  position: absolute;
+  bottom: 100%;
+  left: 14px;
+  width: 2px;
+  height: 5px;
+  background: #506883;
+  transform: rotate(14deg);
+  transform-origin: bottom;
+}
+.robot-antenna::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: -1.5px;
+  width: 5px;
+  height: 5px;
+  border: 1px solid #8a6121;
+  border-radius: 50%;
+  background: #ffd25c;
+}
+.robot-face {
+  position: absolute;
+  inset: 3px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 5px;
+  background: #142b44;
+}
+.robot-face i {
+  width: 3px;
+  height: 5px;
+  background: #9debe5;
+  border-radius: 3px;
+  animation: robot-blink 3.7s linear infinite;
+}
+.robot-shadow {
+  position: absolute;
+  left: 10px;
+  bottom: 2px;
+  width: 14px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.25;
+  animation: robot-shadow 2s ease-in-out infinite;
+}
+@keyframes robot-hover {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(3deg);
+  }
+}
+@keyframes robot-blink {
+  0%,
+  44%,
+  50%,
+  100% {
+    transform: scaleY(1);
+  }
+  47% {
+    transform: scaleY(0.25);
+  }
+}
+@keyframes robot-shadow {
+  50% {
+    transform: scaleX(0.75);
+    opacity: 0.15;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thinking-robot *,
+  .thinking-robot *::before,
+  .thinking-robot *::after {
+    animation: none;
+  }
+}

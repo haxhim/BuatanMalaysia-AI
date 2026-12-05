@@ -1,0 +1,24 @@
+services:
+  app:
+    build: .
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_PORT:-4174}:4174"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 4174
+      APP_DATA_DIR: /app/.app-state
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+      CHIP_BRAND_ID: ${CHIP_BRAND_ID:-}
+      CHIP_SECRET_KEY: ${CHIP_SECRET_KEY:-}
+      APP_COD: ${APP_COD:-true}
+    volumes:
+      - app-state:/app/.app-state
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4174/apps/app/_bundle').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+volumes:
+  app-state:

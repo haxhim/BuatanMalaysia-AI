@@ -1,0 +1,45 @@
+@font-face { font-family: "DM Sans"; src: url('/art/fonts/dm-sans-variable.woff2') format('woff2'); font-weight: 100 1000; font-display: swap; }
+@font-face { font-family: "Baskervville"; src: url('/art/fonts/baskervville-400.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: "Baskervville"; src: url('/art/fonts/baskervville-400-italic.woff2') format('woff2'); font-style: italic; font-display: swap; }
+:root { font: 16px/1.5 "DM Sans",system-ui,sans-serif; color: #123a34; background: #faf9f1; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.wrap { width: min(1120px, 88%); margin-inline: auto; }
+header { background: #133f36; color: #fff; }
+nav, .actions, .enrol-inner, footer { display: flex; align-items: center; gap: 1.5rem; }
+nav { min-height: 68px; }
+a { color: inherit; }
+nav a, .button { text-decoration: none; font-weight: 650; }
+.brand { margin-right: auto; letter-spacing: -.035em; font-size: 1.2rem; }
+.mark { color: #efd272; font-size: 1.4em; vertical-align: middle; }
+.nav-enrol { border: 1px solid #c5ce9c; border-radius: 2rem; padding: .35rem .9rem; }
+.hero { display: grid; align-items: end; min-height: clamp(420px,65vw,670px); color: #fffef6; background-color: #173f35; background-image: linear-gradient(92deg,rgba(11,43,34,.95) 0%,rgba(9,42,34,.76) 34%,rgba(9,42,34,.08) 72%),url('images/kelas-merlimau.webp'); background-position: center; background-size: cover; }
+.hero-copy { padding-block: clamp(3.2rem,7vw,6rem); }
+.eyebrow { margin: 0 0 1rem; font-size: .76rem; font-weight: 750; text-transform: uppercase; letter-spacing: .15em; }
+.hero .eyebrow { color: #ead27f; }
+h1,h2 { font-family: Baskervville,Georgia,serif; font-weight: 400; letter-spacing: -.05em; line-height: .99; margin: 0; }
+h1 { font-size: clamp(3.7rem,8vw,6.8rem); }
+.hero em { color: #f2d981; }
+h2 { font-size: clamp(2.2rem,5vw,3.6rem); }
+.intro { max-width: 32rem; margin: 1.3rem 0 1.8rem; font-size: clamp(1rem,1.7vw,1.23rem); }
+.button { display: inline-flex; align-items: center; gap: 1rem; padding: .72rem 1.15rem; border: 0; border-radius: .3rem; font: inherit; font-weight: 700; color: #133f36; background: #f1d778; cursor: pointer; white-space: nowrap; }
+.under { font-weight: 650; text-underline-offset: .25em; }
+.programmes, .enrolment, .form-layout { padding-block: clamp(3.2rem,7vw,6.5rem); }
+.tracks { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 2rem; margin-top: 2.4rem; }
+.tracks article { border-top: 2px solid #a4ac76; padding-top: .8rem; }
+h3 { font-size: 1.25rem; margin: .3rem 0; }
+.tracks p, .enrol-inner p { margin: .4rem 0; max-width: 54ch; }
+.enrolment { background: #e5ead8; }
+.enrol-inner { justify-content: space-between; }
+.enrol-inner h2 { max-width: 16ch; margin-bottom: .8rem; }
+.enrol-inner .eyebrow { margin-bottom: 1rem; }
+.enrol-inner .button, form .button { background: #17473b; color: #fff; }
+footer { font-size: .88rem; justify-content: space-between; padding-block: 1.3rem; }
+.form-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; min-height: 75vh; }
+form { display: grid; gap: 1rem; }
+label { display: grid; gap: .3rem; font-weight: 650; }
+input,select,textarea { width: 100%; padding: .65rem; border: 1px solid #9ea99b; border-radius: 4px; color: inherit; background: #fff; font: inherit; }
+form .button { justify-self: start; }
+#status { margin: 0; }
+:focus-visible { outline: 3px solid #a87c26; outline-offset: 3px; }
+@media(max-width: 640px) { nav { gap: .7rem; min-height: 56px; } .brand { font-size: .95rem; } nav a { font-size: .85rem; } .wrap { width: 90%; } .tracks,.form-layout { grid-template-columns: 1fr; gap: 1.3rem; } .enrol-inner { align-items: start; flex-direction: column; } .hero { min-height: 505px; background-position: 60% center; } .hero-copy { padding-top: 8.5rem; } .intro { max-width: 27ch; } }

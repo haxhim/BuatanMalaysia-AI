@@ -1,0 +1,81 @@
+# BuatanMalaysia AI
+
+BuatanMalaysia AI ialah studio projek dan bilik darjah yang boleh dibuka melalui pelayar pada macOS, Windows dan Linux. Pelajar dan pensyarah boleh menggunakan alamat pelayan yang sama.
+
+## Bahasa paparan
+
+Pilih **BM** untuk Bahasa Melayu atau **EN** untuk English pada bar atas. Pilihan itu turut tersedia dalam ruang pembina. Pelayar mengingati pilihan anda apabila aplikasi dibuka semula. Templat baharu mengikut bahasa yang dipilih semasa projek dicipta.
+
+## Jalankan studio
+
+Selepas mengekstrak pakej atau memuat turun kod daripada GitHub, buka terminal di sebelah fail `compose.yaml`. Jalankan `sh ./install.sh` untuk macOS atau Linux, atau `.\install.cmd` untuk Windows. Pemasang **BuatanMalaysia AI by Hex** memaparkan URL apabila Studio sedia. Tambah `off`, `start` atau `status` di hujung arahan untuk mengawal hos. Dalam pelayar, pemilik hos juga boleh memilih **Tetapan akaun → Tetapan sistem → Matikan Studio**. [Panduan muat turun dan pemasangan](../README.md#muat-turun-dan-pasang)
+
+Dengan Docker dan Compose, ekstrak pakej Studio, masuk ke folder yang mengandungi `compose.yaml` dan jalankan `docker compose up --build -d --wait`. Perintah `docker compose port studio 4173` menunjukkan port yang boleh dibuka. Port lalai ialah 4173. Tetapkan `STUDIO_PORT` dalam `.env` untuk menggunakan port lain. Projek dan pangkalan data disimpan dalam volume `studio-state`.
+
+Untuk menjalankan Studio terus melalui Node, pasang Node.js 24 LTS pada komputer yang akan menjadi pelayan. Buka terminal dalam folder ini dan jalankan
+
+~~~sh
+npm ci
+npm start
+~~~
+
+Buka [studio dalam Bahasa Melayu](http://127.0.0.1:4173/?lang=ms) atau [studio dalam English](http://127.0.0.1:4173/?lang=en). Ruang tetamu menyediakan tiga projek contoh yang boleh disunting. Untuk menyimpan projek di bawah akaun sendiri, pilih **Log masuk** dan cipta akaun. Simpan kod pemulihan yang dipaparkan semasa pendaftaran.
+
+Untuk kelas yang menggunakan beberapa komputer, letakkan pelayan di belakang proksi HTTPS. Tetapkan **PUBLIC_ORIGIN** kepada alamat HTTPS institusi dan berikan alamat tersebut kepada pelajar. Pangkalan data SQLite dan kunci penyulitan tempatan disimpan dalam folder **data**. [Contoh tetapan persekitaran](.env.example)
+
+## Guna kunci API sendiri tanpa log masuk
+
+1. Buka **Sambungan AI**. Pilih OpenAI, DeepSeek, Anthropic (Claude), OpenRouter, Groq, Mistral AI atau **API lain yang serasi dengan OpenAI**. [Buka Sambungan AI](http://127.0.0.1:4173/?lang=ms#/connections)
+2. Masukkan kunci API yang diberikan oleh penyedia anda. Pilih **Muatkan model**, pilih model sembang dan tekan **Simpan sambungan**. Anda juga boleh memasukkan ID model secara manual. Untuk menjana fail dalam mod Pembangun, pilih model yang menyokong panggilan alat.
+3. Pilih **Uji model** untuk menghantar mesej ringkas menggunakan kunci tersebut. Caj tertakluk pada akaun penyedia anda. Buka projek, hantar arahan, semak cadangan dan gunakan butang untuk menerapkan perubahan pada pratonton.
+4. Tambah beberapa sambungan dan tukar penyedia melalui **Model dan mod** dalam projek. Anda juga boleh menukar model, menggantikan kunci atau membuang sambungan pada halaman **Sambungan AI**.
+
+Kunci disulitkan pada pelayan. Apabila anda menghantar arahan, pelayan menghantar arahan, fail projek, lampiran dan sejarah terkini bagi sambungan itu kepada penyedia pilihan anda. Akses tetamu terikat pada kuki pelayar selama 14 hari. Semasa mendaftar atau log masuk, anda boleh memilih untuk memindahkan sambungan tetamu ke dalam akaun tersebut.
+
+Untuk API tersuai, tambahkan asal URL penyedia pada **PROVIDER_ORIGINS** dalam fail **.env** dan mulakan semula pelayan. Enam penyedia terbina dalam boleh digunakan terus. Tugasan kelas menggunakan sambungan dan kuota institusi.
+
+Untuk suntingan menggunakan API DeepSeek V4, Studio meminta jawapan terus dengan had 16,384 token. Model boleh mencadangkan perubahan pada bahagian teks tertentu dalam fail sedia ada. Penyedia boleh merekodkan penggunaan token walaupun jawapan terhenti sebelum lengkap. Buka butiran permintaan untuk melihat jumlah token yang dilaporkan. **Cuba semula arahan** menghantar satu permintaan baharu menggunakan arahan dan sambungan yang disimpan. Semak cadangan sebelum menerapkan perubahan.
+
+## Aktifkan AI untuk institusi
+
+1. Daftar akaun menggunakan alamat e-mel pentadbir. Dalam terminal kedua pada pelayan, gantikan alamat contoh ini dengan e-mel tersebut.
+
+   ~~~sh
+   npm run admin:invite -- pentadbir@example.org
+   ~~~
+
+2. Buka pautan jemputan yang dicetak dan terima jemputan menggunakan akaun berkenaan.
+3. Di bahagian pentadbiran, masukkan URL penyedia, kunci API dan ID model yang diluluskan. Simpan sambungan dan uji senarai model. Pilih model yang menyokong panggilan alat untuk mod Pembangun.
+4. Tetapkan peruntukan permintaan pengguna. Jemput pensyarah melalui bahagian pengguna dan peranan. Pensyarah boleh mencipta kelas, menjemput pelajar dan menyediakan tugasan.
+
+Pelajar menerima model dan peruntukan institusi selepas menerima jemputan. Semasa menggunakan AI, arahan, fail projek, sejarah berkaitan dan lampiran dihantar kepada penyedia yang ditetapkan oleh institusi.
+
+## Sunting pada halaman
+
+Dalam pratonton pembina, letakkan penuding pada tajuk, gambar atau latar dan klik ikon pensel. Taip terus pada teks yang dipilih. **Enter** menerapkan perubahan dan **Esc** membatalkan suntingan. Pilih tab **Imej** untuk menggantikan gambar atau tab **Bahagian** untuk mengalih seksyen. Pada telefon, tekan lama pada elemen. Pilih **Simpan** untuk menyimpan draf dan **Deploy versi terkini** untuk mengemas kini laman terbitan.
+
+## Bina fungsi dengan pangkalan data projek
+
+Dalam mod **Pembangun**, cuba arahan “Tambah rekod kehadiran mengikut tarikh dan halaman tugasan untuk pelajar.” AI menerima senarai fail dan struktur projek yang sedang dibuka. Semak jadual, jenis medan, peraturan akses dan halaman dalam **Cadangan struktur pangkalan data**. Luluskan, uji borang dalam pratonton dan deploy. Rekod daripada URL terbitan boleh diperiksa melalui **Pangkalan data** pada navigasi kiri. Fail `database/schema.json` dan halaman aplikasi disertakan dalam ZIP eksport.
+
+## Bina dan serahkan projek
+
+Pilih **Cipta projek** selepas memilih BM atau EN. Katalog menawarkan Projek Kosong, Portal keahlian, Laman web korporat, Halaman pendaratan jualan, Kedai e-dagang dan Sistem (SaaS). Ruang Reka mempunyai sembilan halaman termasuk rak dan panduan ahli. Arus Rantau mempunyai sembilan halaman termasuk perancang perkhidmatan. Kedai Rona mempunyai sepuluh halaman termasuk troli, panduan bahan dan sejarah pesanan. Halaman jualan merangkumi tawaran, harga, soalan lazim dan borang tempahan. [Buka katalog templat](http://127.0.0.1:4173/?lang=ms#/templates)
+
+Semua templat menggunakan HTML, CSS dan JavaScript dengan SQLite pada pelayan. Tambah halaman di **pages/**, kod di **assets/** dan data benih peribadi di **data/**. AI boleh mencadangkan perubahan merentas fail. Anda boleh menyemak dan menggunakan cadangan itu dalam pembina.
+
+Pada Studio Docker, pilihan Deploy ditandakan secara lalai dan pautan aplikasi muncul sebaik sahaja projek dicipta. Untuk menerbitkan projek secara manual, tandakan **Deploy projek ini semasa dicipta** atau pilih **Deploy → Deploy projek** dalam pembina. Pelayan menyediakan pangkalan data dan memberikan pautan aplikasi. **Deploy versi terkini** mengemas kini halaman pada pautan yang sama. Akaun pelanggan, pesanan dan pertanyaan kekal tersimpan. Pratonton menggunakan ruang data yang berasingan untuk ujian.
+
+Dalam **Deploy → Data aplikasi**, pemilik boleh menyemak pesanan dan pertanyaan. Untuk portal keahlian, SaaS, halaman jualan atau kedai, masukkan Brand ID dan kunci rahsia di **Pembayaran CHIP**. CHIP dihubungi oleh pelayan untuk mengesahkan status, rujukan, mata wang dan jumlah bayaran. Gunakan alamat HTTPS awam untuk menerima panggilan balik CHIP. [Dokumentasi CHIP](https://developer.chip-in.asia/api.html)
+
+Ikon **Pangkalan data** pada bar kiri projek memaparkan struktur jadual, rekod dan akaun pratetap. Pilih data terbitan untuk mengubah pengguna aplikasi langsung. Paparkan kata laluan awal sekali atau jana kata laluan baharu. Laras Studio menyediakan dua akaun berasingan untuk pengguna dan admin.
+
+Di **Tetapan akaun → Tetapan sistem**, anda boleh menyahaktifkan aplikasi sendiri. Hos boleh menggunakan kod daripada `docker compose exec studio npm run --silent system:code` untuk mengurus semua ruang kerja atau menghentikan Studio. Hidupkan semula dengan `docker compose start studio`.
+
+**Projek saya → ⋯ → Simpan sebagai templat** menyimpan versi semasa ke **Templat → Templat saya**. Pilih **Eksport templat** untuk berkongsi ZIP. Pilih **Import templat** untuk menerima pakej Studio atau laman statik dengan `index.html`. Projek baharu membawa fail asal dan asetnya. Akaun pelanggan, sesi, pesanan dan kunci rahsia kekal di pemasangan yang menyimpannya. [Buka Templat saya](http://127.0.0.1:4173/?lang=ms#/templates/mine)
+
+**Muat turun pakej aplikasi** menyediakan ZIP dengan kod, gambar, fon, panduan projek dan ejen, hos Docker, skema SQL dan pangkalan `database/starter.sqlite`. Ekstrak dan jalankan `docker compose up --build -d --wait`. Pilihan Node.js 24 juga menyokong `npm start`. Aplikasi dibuka pada port 4174 dan menyediakan pangkalan datanya sendiri. Untuk kedai yang dieksport, tetapkan **CHIP_BRAND_ID** dan **CHIP_SECRET_KEY** dalam fail **.env**.
+
+Bagi tugasan kelas, pelajar boleh menghantar satu salinan fail yang telah disimpan sebelum tarikh akhir. Pensyarah boleh menyemak salinan itu, melihat ringkasan aktiviti AI tugasan, memberi maklum balas dan merekodkan markah.
+
+[Laporan pengesahan dan tangkapan skrin](docs/VERIFICATION.md) · [English setup guide](README.md)

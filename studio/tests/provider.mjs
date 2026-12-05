@@ -1,0 +1,279 @@
+// A deterministic provider for protocol and UI tests. Only test entry points import it.
+import http from "node:http";
+import {
+  attendancePrompt,
+  attendanceProposal,
+} from "./attendance-proposal.mjs";
+export async function startTestProvider(port = 0) {
+  const calls = [],
+    requests = [];
+  const limitedInstructions = new Set();
+  const server = http.createServer(async (req, res) => {
+    res.setHeader("content-type", "application/json");
+    const url = new URL(req.url, "http://fixture.invalid");
+    const named = url.pathname.match(
+      /^\/(openai|anthropic|openrouter|deepseek|mistral|groq)\//,
+    )?.[1];
+    const claude = named === "anthropic";
+    const expects = named ? "fixture-" + named : "fixture-key";
+    const auth = claude
+      ? req.headers["x-api-key"] === expects &&
+        req.headers["anthropic-version"] === "2023-06-01" &&
+        !req.headers.authorization
+      : req.headers.authorization === "Bearer " + expects &&
+        !req.headers["x-api-key"];
+    requests.push({
+      path: url.pathname,
+      method: req.method,
+      authenticated: auth,
+    });
+    if (
+      !auth &&
+      !(named === "openrouter" && url.pathname.endsWith("/models"))
+    ) {
+      res.writeHead(401);
+      res.end('{"error":{"message":"Test key required"}}');
+      return;
+    }
+    if (url.pathname.endsWith("/key")) {
+      res.end('{"data":{"label":"fixture"}}');
+      return;
+    }
+    if (url.pathname.endsWith("/models")) {
+      const id =
+        named === "openai"
+          ? "gpt-5.1"
+          : named === "anthropic"
+            ? "claude-fixture"
+            : "fixture-model";
+      res.end(JSON.stringify({ data: [{ id }], has_more: false }));
+      return;
+    }
+    if (
+      !(named === "openai" && url.pathname.endsWith("/responses")) &&
+      !(claude
+        ? url.pathname.endsWith("/messages")
+        : url.pathname.endsWith("/chat/completions"))
+    ) {
+      res.writeHead(404);
+      res.end("{}");
+      return;
+    }
+    const chunks = [];
+    for await (const ch of req) chunks.push(ch);
+    const b = JSON.parse(Buffer.concat(chunks).toString());
+    calls.push(b);
+    if (b.model === "fixture-limited-editor" && b.tools?.length) {
+      const instruction = b.messages.at(-1).content;
+      const retry = limitedInstructions.has(instruction);
+      limitedInstructions.add(instruction);
+      const message = retry
+        ? {
+            role: "assistant",
+            content: null,
+            tool_calls: [
+              {
+                id: "edit",
+                type: "function",
+                function: {
+                  name: "propose_files",
+                  arguments: JSON.stringify({
+                    summary: "Updated the portal name.",
+                    edits: [
+                      {
+                        name: "index.html",
+                        find: "Ruang Reka",
+                        replace: "Kelas Mengaji Merlimau",
+                        all: true,
+                      },
+                    ],
+                  }),
+                },
+              },
+            ],
+          }
+        : {
+            role: "assistant",
+            content: null,
+            reasoning_content: "Test-only reasoning",
+          };
+      res.end(
+        JSON.stringify({
+          id: "limited-editor",
+          model: b.model,
+          object: "chat.completion",
+          created: 1,
+          choices: [
+            {
+              index: 0,
+              finish_reason: retry ? "tool_calls" : "length",
+              message,
+            },
+          ],
+          usage: {
+            prompt_tokens: 23925,
+            completion_tokens: 4096,
+            total_tokens: 28021,
+          },
+        }),
+      );
+      return;
+    }
+    const input =
+      b.messages?.at(-1)?.content ??
+      (Array.isArray(b.input) ? b.input.at(-1) : b.input);
+    const attendance =
+      b.tools?.length && JSON.stringify(input || "").includes(attendancePrompt)
+        ? attendanceProposal()
+        : null;
+    if (url.pathname.endsWith("/responses")) {
+      const hasTool = b.tools?.some((t) => t.name === "propose_files");
+      res.end(
+        JSON.stringify({
+          id: "resp_fixture",
+          object: "response",
+          created_at: 1740000000,
+          status: "completed",
+          model: b.model,
+          usage: { input_tokens: 43, output_tokens: 21, total_tokens: 64 },
+          output: hasTool
+            ? [
+                {
+                  type: "function_call",
+                  id: "fc_fixture",
+                  call_id: "call_fixture",
+                  name: "propose_files",
+                  arguments: JSON.stringify(
+                    attendance || {
+                      summary: "Added a working counter.",
+                      files: [
+                        {
+                          name: "index.html",
+                          content: "<h1>Project counter</h1>",
+                        },
+                      ],
+                    },
+                  ),
+                },
+              ]
+            : [
+                {
+                  type: "message",
+                  id: "msg_fixture",
+                  role: "assistant",
+                  content: [
+                    { type: "output_text", text: "OK", annotations: [] },
+                  ],
+                },
+              ],
+        }),
+      );
+      return;
+    }
+    if (claude) {
+      const tool = b.tools?.find((t) => t.name === "propose_files");
+      res.end(
+        JSON.stringify({
+          id: "msg_fixture",
+          type: "message",
+          role: "assistant",
+          model: b.model,
+          stop_reason: tool ? "tool_use" : "end_turn",
+          stop_sequence: null,
+          usage: { input_tokens: 43, output_tokens: 21 },
+          content: tool
+            ? [
+                {
+                  type: "tool_use",
+                  id: "toolu_fixture",
+                  name: "propose_files",
+                  input: attendance || {
+                    summary: "Added a working counter.",
+                    files: [
+                      {
+                        name: "index.html",
+                        content: "<h1>Project counter</h1>",
+                      },
+                    ],
+                  },
+                },
+              ]
+            : [{ type: "text", text: "OK" }],
+        }),
+      );
+      return;
+    }
+    if (b.messages.at(-1).content.includes("fixture-failure")) {
+      res.writeHead(503);
+      res.end('{"error":{"message":"Fixture unavailable"}}');
+      return;
+    }
+    if (b.messages.at(-1).content.includes("fixture-slow"))
+      await new Promise((r) => setTimeout(r, 500));
+    const message = b.tools?.length
+      ? {
+          role: "assistant",
+          content: null,
+          tool_calls: [
+            {
+              id: "proposal",
+              type: "function",
+              function: {
+                name: "propose_files",
+                arguments: JSON.stringify(
+                  attendance || {
+                    summary: "Added a working counter.",
+                    files: [
+                      {
+                        name: "index.html",
+                        content:
+                          '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Counter</title></head><body><h1>Project counter</h1><button id="count">0</button><script src="app.js"></script></body></html>',
+                      },
+                      {
+                        name: "app.js",
+                        content:
+                          'document.querySelector("#count").onclick = e => { e.target.textContent = Number(e.target.textContent) + 1; };',
+                      },
+                    ],
+                  },
+                ),
+              },
+            },
+          ],
+        }
+      : {
+          role: "assistant",
+          content: "Try tracing how the click handler updates the value.",
+        };
+    res.end(
+      JSON.stringify({
+        id: "fixture-completion",
+        created: Math.floor(Date.now() / 1000),
+        object: "chat.completion",
+        model: "fixture-model",
+        choices: [
+          {
+            index: 0,
+            finish_reason: b.tools?.length ? "tool_calls" : "stop",
+            message,
+          },
+        ],
+        usage: { prompt_tokens: 43, completion_tokens: 21, total_tokens: 64 },
+      }),
+    );
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", resolve);
+  });
+  return {
+    origin: "http://127.0.0.1:" + server.address().port,
+    calls,
+    requests,
+    close: () =>
+      new Promise((r) => {
+        server.close(r);
+        server.closeAllConnections();
+      }),
+  };
+}
