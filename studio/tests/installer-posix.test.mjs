@@ -3,6 +3,7 @@ import { execFile, execFileSync } from "node:child_process";
 import { constants } from "node:fs";
 import {
   access,
+  copyFile,
   mkdir,
   mkdtemp,
   readFile,
@@ -90,6 +91,7 @@ async function fixture(t, overrides = {}) {
   await writeFile(path.join(folder, "trace"), "");
   for (const util of [
     "awk",
+    "base64",
     "cat",
     "chmod",
     "date",
@@ -153,7 +155,7 @@ async function fixture(t, overrides = {}) {
     command,
     project,
     state,
-    async run(action, extra = {}) {
+    async run(action, extra = {}, tty = false) {
       const env = {
         PATH: bin,
         INSTALL_FIXTURE: folder,
@@ -166,11 +168,33 @@ async function fixture(t, overrides = {}) {
         ...extra,
       };
       try {
-        const { stdout, stderr } = await execute(
-          "/bin/sh",
-          [link, ...(action ? [action] : [])],
-          { env, cwd: folder, timeout: 20000 },
-        );
+        const args = [link, ...(action ? [action] : [])];
+        let flags = args;
+        if (tty) {
+          const recorderArgs =
+            process.platform === "linux"
+              ? [
+                  "-q",
+                  "-e",
+                  "-c",
+                  "exec /bin/sh " + args.map(quote).join(" "),
+                  "/dev/null",
+                ]
+              : ["-q", "/dev/null", "/bin/sh", ...args];
+          // BSD script cannot configure the socket used by Node for piped stdin.
+          flags = [
+            "-c",
+            'exec /usr/bin/script "$@" </dev/null',
+            "terminal-test",
+            ...recorderArgs,
+          ];
+        }
+        const { stdout, stderr } = await execute("/bin/sh", flags, {
+          env,
+          cwd: folder,
+          timeout: 20000,
+          maxBuffer: 4 * 1024 * 1024,
+        });
         return { code: 0, out: stdout + stderr };
       } catch (e) {
         if (e.killed)
@@ -208,6 +232,124 @@ function invoked(trace, tool, ...parts) {
     (op) => op.tool === tool && parts.every((arg) => op.args.includes(arg)),
   );
 }
+
+const brand = new URL("../public/brand/", import.meta.url);
+async function copyMascot(project, layout) {
+  const destination = path.join(project, layout);
+  await mkdir(destination, { recursive: true });
+  for (const name of ["mascot-cli.txt", "mascot-pixel.png"])
+    await copyFile(new URL(name, brand), path.join(destination, name));
+  return destination;
+}
+
+posix(
+  "install shows the supplied mascot before Docker in both source and portable paths",
+  async (t) => {
+    const art = (
+      await readFile(new URL("mascot-cli.txt", brand), "utf8")
+    ).trimEnd();
+    const terminal = {
+      TERM: "xterm-256color",
+      TERM_PROGRAM: "iTerm.app",
+      TERM_PROGRAM_VERSION: "3.5",
+    };
+    for (const [folder, action] of [
+      ["studio/public/brand", undefined],
+      ["local-dist/brand", "install"],
+    ]) {
+      const f = await fixture(t);
+      await copyMascot(f.project, folder);
+      const output = success(await f.run(action, terminal));
+      assert.ok(output.includes(art));
+      assert.ok(
+        output.indexOf(art) < output.indexOf("Building and starting Studio."),
+      );
+      assert.doesNotMatch(output, /\x1b|iVBORw0KGgo/);
+      for (const short of ["status", "off", "help"])
+        assert.ok(!success(await f.run(short, terminal)).includes(art));
+    }
+    const missing = await fixture(t);
+    assert.match(success(await missing.run()), /Studio is ready/);
+  },
+);
+
+posix(
+  "interactive terminals render the mascot in colour or transfer the original PNG in bounded frames",
+  async (t) => {
+    try {
+      await access("/usr/bin/script", constants.X_OK);
+    } catch {
+      t.skip("The optional terminal test requires the system script utility");
+      return;
+    }
+    const f = await fixture(t);
+    const destination = await copyMascot(f.project, "local-dist/brand");
+    const png = await readFile(path.join(destination, "mascot-pixel.png"));
+    const art = (
+      await readFile(path.join(destination, "mascot-cli.txt"), "utf8")
+    ).trimEnd();
+    const terminal = {
+      TERM: "xterm-256color",
+      TERM_PROGRAM: "iTerm.app",
+      TERM_PROGRAM_VERSION: "3.5",
+      LANG: "C.UTF-8",
+    };
+    const native = await f.run("install", terminal, true);
+    assert.equal(
+      native.code,
+      0,
+      "The simulated graphical installation must finish",
+    );
+    assert.ok(native.out.includes("\x1b]1337;MultipartFile=inline=1;"));
+    assert.ok(native.out.includes("\x1b]1337;FileEnd\x07"));
+    const chunks = [
+      ...native.out.matchAll(/\x1b\]1337;FilePart=([A-Za-z0-9+/=]+)\x07/g),
+    ].map((match) => match[1]);
+    assert.ok(chunks.length > 1 && chunks.every((v) => v.length <= 32768));
+    assert.ok(
+      Buffer.from(chunks.join(""), "base64").equals(png),
+      "The terminal must receive the supplied PNG unchanged",
+    );
+    const monochrome = await f.run(
+      "install",
+      { ...terminal, NO_COLOR: "" },
+      true,
+    );
+    assert.ok(monochrome.out.replaceAll("\r", "").includes(art));
+    assert.ok(
+      !monochrome.out.includes("\x1b") &&
+        !monochrome.out.includes("iVBORw0KGgo"),
+    );
+    const dumb = await f.run("install", { ...terminal, TERM: "dumb" }, true);
+    assert.ok(dumb.out.replaceAll("\r", "").includes(art));
+    const text = await f.run(
+      "install",
+      { ...terminal, TERM_PROGRAM: "Apple_Terminal" },
+      true,
+    );
+    assert.ok(text.out.includes("\x1b[33m") && text.out.includes("█"));
+    assert.ok(!text.out.includes("FilePart="));
+    await writeFile(
+      path.join(f.folder, "bin/wezterm"),
+      '#!/bin/sh\nprintf "Native WezTerm <%s>\\n" "$@"\n',
+      { mode: 0o755 },
+    );
+    const wez = await f.run(
+      "install",
+      { ...terminal, TERM_PROGRAM: "WezTerm" },
+      true,
+    );
+    assert.ok(
+      wez.out.includes("Native WezTerm <imgcat>") &&
+        wez.out.includes(path.join(destination, "mascot-pixel.png")),
+    );
+    const pipe = await f.run("install", {
+      ...terminal,
+      TERM_PROGRAM: "WezTerm",
+    });
+    assert.ok(pipe.out.includes(art) && !pipe.out.includes("Native WezTerm"));
+  },
+);
 
 posix(
   "POSIX help, syntax and unknown commands require no Docker or escalation",

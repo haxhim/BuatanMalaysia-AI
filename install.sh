@@ -15,6 +15,42 @@ printf '%s\n' '----------------------------------------'
 fail() { printf '\nError: %s\n' "$*" >&2; exit 1; }
 say() { printf '  %s\n' "$*"; }
 has() { command -v "$1" >/dev/null 2>&1; }
+show_mascot() {
+  mascot_png= mascot_text=
+  for brand in "$root/studio/public/brand" "$root/local-dist/brand"; do
+    if [ -z "$mascot_png" ] && [ -f "$brand/mascot-pixel.png" ] && [ -s "$brand/mascot-pixel.png" ]; then mascot_png=$brand/mascot-pixel.png; fi
+    if [ -z "$mascot_text" ] && [ -f "$brand/mascot-cli.txt" ] && [ -r "$brand/mascot-cli.txt" ]; then mascot_text=$brand/mascot-cli.txt; fi
+  done
+  # Only known graphical terminals receive image data. Multiplexers and redirected
+  # output use the same text artwork as plain terminals.
+  terminal=
+  if [ -n "$accent" ] && [ -n "$mascot_png" ] && [ -r "$mascot_png" ] && [ -z "${TMUX:-}${STY:-}${CI:-}" ]; then
+    case "$TERM" in screen*|tmux*) ;; *) terminal=${TERM_PROGRAM:-} ;; esac
+  fi
+  case "$terminal" in
+    WezTerm)
+      if has wezterm && wezterm imgcat --width 22 --height 11 "$mascot_png" 2>/dev/null; then printf '\n'; return; fi ;;
+    iTerm.app)
+      # A full PNG can exceed a terminal control sequence. iTerm2 3.5+ accepts
+      # chunks; the image bytes travel via stdin, never in a command argument.
+      if has base64 && awk -v v="${TERM_PROGRAM_VERSION:-}" 'BEGIN {split(v,a,"."); exit !(a[1]+0>3 || (a[1]+0==3 && a[2]+0>=5))}'; then
+        if base64 < "$mascot_png" 2>/dev/null | LC_ALL=C awk '
+          NR==1 {printf "\033]1337;MultipartFile=inline=1;width=22;height=11;preserveAspectRatio=1\007"}
+          {sub(/\r$/,""); buf=buf $0; while(length(buf)>=32768) {printf "\033]1337;FilePart=%s\007",substr(buf,1,32768); buf=substr(buf,32769)}}
+          END {if (!NR) exit 1; if (length(buf)) printf "\033]1337;FilePart=%s\007",buf; printf "\033]1337;FileEnd\007\n"}'
+        then return; fi
+      fi ;;
+  esac
+  if [ -n "$mascot_text" ]; then
+    gold= pixel='#'
+    if [ -n "$accent" ]; then
+      gold=$(printf '\033[33m')
+      case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in *UTF-8*|*UTF8*|*utf-8*|*utf8*) pixel='█' ;; esac
+    fi
+    LC_ALL=C awk -v gold="$gold" -v reset="$normal" -v pixel="$pixel" '{sub(/\r$/,""); if ($0 ~ /^[ #]*$/) {gsub(/#/,pixel); print gold $0 reset}}' "$mascot_text" || :
+  fi
+  return 0
+}
 help() {
   cat <<'HELP'
   Local Studio for macOS and Linux
@@ -50,6 +86,7 @@ while [ -L "$script" ]; do
 done
 root=$(CDPATH= cd -P "$(dirname "$script")" && pwd) || fail 'Cannot locate the installation folder.'
 cd "$root"
+if [ "$action" = install ]; then show_mascot; fi
 [ -f compose.yaml ] || fail 'Place install.sh beside the Studio compose.yaml in the extracted folder.'
 wait_seconds=${BMAI_WAIT_SECONDS:-120}
 case "$wait_seconds" in ''|0*|*[!0-9]*|????*) fail 'Use 1–999 for BMAI_WAIT_SECONDS.' ;; esac

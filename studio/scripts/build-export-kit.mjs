@@ -17,6 +17,7 @@ const buildResult = await build({
   platform: "node",
   target: "node24",
   format: "esm",
+  banner: { js: "/*!\n" + (await readFile("../LICENSE", "utf8")).trimEnd() + "\n*/" },
   write: false,
 });
 const kit = {

@@ -21,7 +21,7 @@ PRIVATE_DIRS = {".git", ".ssh", ".aws", ".openai", ".wrangler", ".codex", ".agen
 PRIVATE_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".db", ".sqlite-wal", ".sqlite-shm", ".log", ".bak")
 SENSITIVE_NAME = re.compile(r"(?:^|_)(?:API_KEY|SECRET(?:_KEY)?|PRIVATE_KEY|TOKEN|PASSWORD|ENCRYPTION_KEY)$", re.I)
 SEED = re.compile(r"(?:^|/)(?:database/starter|starters/(?:blank|membership|corporate|sales|shop|system)-(?:en|ms))\.sqlite$")
-STUDIO_TOP = {"scripts", "local-dist", "docs", "drizzle", "AGENTS.md", "README.md", ".env.example", "release.json",
+STUDIO_TOP = {"scripts", "local-dist", "docs", "drizzle", "AGENTS.md", "README.md", "LICENSE", ".env.example", "release.json",
               "compose.yaml", "Dockerfile", ".dockerignore", "package.json", "install.sh", "install.ps1", "install.cmd"}
 TEMPLATE_TOP = {"_host", "source", "database", "drizzle", "starters", "app.json", ".env.example",
                 "compose.yaml", "Dockerfile", ".dockerignore", "package.json", "AGENTS.md", "README.md"}

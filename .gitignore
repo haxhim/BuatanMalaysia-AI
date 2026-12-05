@@ -4,6 +4,7 @@
 !/.gitattributes
 !/.github/
 !/README.md
+!/LICENSE
 !/AGENTS.md
 !/package.json
 !/Dockerfile

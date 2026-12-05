@@ -1,5 +1,6 @@
 **
 !Dockerfile
+!LICENSE
 !package.json
 !release.json
 !app.json

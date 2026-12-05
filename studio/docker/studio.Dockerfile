@@ -3,7 +3,7 @@ WORKDIR /app
 COPY --chown=node:node scripts/ scripts/
 COPY --chown=node:node local-dist/ local-dist/
 COPY --chown=node:node drizzle/ drizzle/
-COPY --chown=node:node package.json .
+COPY --chown=node:node package.json LICENSE ./
 COPY --chown=node:node release.json .
 RUN mkdir -p /app/data && chown node:node /app/data
 USER node

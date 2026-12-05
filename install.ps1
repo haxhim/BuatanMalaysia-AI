@@ -1,8 +1,27 @@
 #requires -Version 5.1
 
+function Write-StudioAccent([string]$Text, [ConsoleColor]$Color) {
+    if (-not [Console]::IsOutputRedirected -and $null -eq $env:NO_COLOR -and $env:TERM -ne 'dumb') {
+        Write-Host $Text -ForegroundColor $Color
+    } else {
+        Write-Host $Text
+    }
+}
+
+function Show-StudioMascot([string]$Root) {
+    foreach ($relative in @('studio/public/brand/mascot-cli.txt', 'local-dist/brand/mascot-cli.txt')) {
+        $file = Join-Path $Root $relative
+        $art = Get-Content -LiteralPath $file -Raw -Encoding ASCII -ErrorAction SilentlyContinue
+        if ($art -and $art.Contains('#') -and $art -notmatch '[^# \r\n]') {
+            Write-StudioAccent ($art.TrimEnd([char[]]"`r`n")) Yellow
+            return
+        }
+    }
+}
+
 function Show-StudioHelp {
     Write-Host 'BuatanMalaysia AI by Hex'
-    Write-Host '-----------------------' -ForegroundColor DarkCyan
+    Write-StudioAccent '-----------------------' DarkCyan
     Write-Host 'Usage / Cara guna: .\install.cmd [install|start|stop|off|restart|status|logs|help]'
     Write-Host '  install   Install prerequisites if needed, build and open Studio (default).'
     Write-Host '  start     Start Studio and open its browser address.'
@@ -267,6 +286,7 @@ function Invoke-StudioInstaller([string]$Action, [string]$Root) {
         Stop-StudioWithError 'Unknown command. Run .\install.cmd help for usage.' 2
     }
     Write-Host 'BuatanMalaysia AI by Hex'
+    if ($Action -eq 'install') { Show-StudioMascot $Root }
     if (-not (Test-Path -LiteralPath (Join-Path $Root 'compose.yaml') -PathType Leaf)) {
         throw 'Place install.cmd and install.ps1 beside compose.yaml in the extracted Studio folder, then retry.'
     }

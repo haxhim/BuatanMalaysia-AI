@@ -105,6 +105,56 @@ try {
         Expect-Failure { Invoke-StudioInstaller remove $fixture } 'Unknown command' 2
         Expect-Failure { Invoke-StudioInstaller status $elsewhere } 'beside compose.yaml'
     }
+    Test-Case 'installation displays the shared pixel mascot from source and portable folders before Docker' {
+        $asset = Join-Path $repository 'studio/public/brand/mascot-cli.txt'
+        $expected = [IO.File]::ReadAllText($asset).TrimEnd([char[]]"`r`n")
+        $savedNoColor = $env:NO_COLOR
+        try {
+            $env:NO_COLOR = '1'
+            foreach ($layout in @('studio/public/brand', 'local-dist/brand')) {
+                $folder = Join-Path $fixture $layout
+                [void][IO.Directory]::CreateDirectory($folder)
+                $file = Join-Path $folder 'mascot-cli.txt'
+                [IO.File]::Copy($asset, $file)
+                Test-Machine {
+                    function Get-StudioDocker { Write-Host 'Fixture engine probe'; 'mock-docker' }
+                    $log = Invoke-StudioInstaller install $fixture 6>&1 | Out-String
+                    Check ($log.Contains($expected)) ('Mascot not found for ' + $layout)
+                    Check ($log.IndexOf($expected) -lt $log.IndexOf('Fixture engine probe')) 'Mascot appeared after Docker access'
+                    Check (-not $log.Contains([char]27)) 'NO_COLOR output contained terminal controls'
+                    foreach ($mode in @('help','start','stop','off','restart','status','logs')) {
+                        $log = Invoke-StudioInstaller $mode $fixture 6>&1 | Out-String
+                        Check (-not $log.Contains($expected)) ('Unexpected setup art for ' + $mode)
+                    }
+                }
+                [IO.File]::Delete($file)
+            }
+        } finally {
+            $env:NO_COLOR = $savedNoColor
+        }
+    }
+    Test-Case 'the default installer prints the silhouette as plain text when stdout is redirected' {
+        $partial = Join-Path $temporary 'Partial portable !'
+        $brand = Join-Path $partial 'local-dist/brand'
+        [void][IO.Directory]::CreateDirectory($brand)
+        $asset = Join-Path $repository 'studio/public/brand/mascot-cli.txt'
+        [IO.File]::Copy($asset, (Join-Path $brand 'mascot-cli.txt'))
+        Copy-Item -LiteralPath (Join-Path $repository 'install.ps1') -Destination $partial
+        $savedNoColor = $env:NO_COLOR
+        Push-Location -LiteralPath $partial
+        try {
+            $env:NO_COLOR = $null
+            # An absent Compose file stops this real invocation before any OS changes.
+            $shell = (Get-Process -Id $PID).Path
+            $result = Invoke-StudioProbe $shell @('-NoProfile','-File','install.ps1') 20
+            $expected = 'BuatanMalaysia AI by Hex' + [Environment]::NewLine + [IO.File]::ReadAllText($asset).TrimEnd([char[]]"`r`n")
+            Check ($result.Code -eq 1) 'Partial default install unexpectedly succeeded'
+            Check ($result.Text.Replace("`r`n","`n") -ceq $expected.Replace("`r`n","`n")) 'Redirected default output did not match the original ASCII asset'
+        } finally {
+            $env:NO_COLOR = $savedNoColor
+            Pop-Location
+        }
+    }
     Test-Case 'source and portable lifecycle keep the project directory, environment and volume' {
         Test-Machine {
             foreach ($action in @('install','start','restart','status','logs','stop','off')) {

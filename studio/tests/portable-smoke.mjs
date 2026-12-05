@@ -45,6 +45,11 @@ try {
       AI_API_KEY: "",
       AI_MODELS: "",
     };
+  const readme = readFileSync(path.join(cwd, "README.md"), "utf8");
+  assert.match(readme, /src="local-dist\/brand\/mascot-3d\.png"/);
+  assert.match(readme, /\[MIT License\]\(LICENSE\)/);
+  assert.deepEqual(readFileSync(path.join(cwd, "LICENSE")), readFileSync(new URL("../../LICENSE", import.meta.url)));
+  assert.match(readFileSync(path.join(cwd, "local-dist/brand/mascot-cli.txt"), "ascii"), /#{3,}/);
   child = spawn(process.execPath, ["scripts/local-server.mjs"], {
     cwd,
     env,
@@ -67,6 +72,8 @@ try {
     "mark-light.webp",
     "mark-dark.webp",
     "icon.png",
+    "mascot-pixel.png",
+    "mascot-3d.png",
   ]) {
     const response = await fetch(origin + "/brand/" + asset);
     assert.equal(response.status, 200);

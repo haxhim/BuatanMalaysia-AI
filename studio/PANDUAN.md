@@ -8,7 +8,7 @@ Pilih **BM** untuk Bahasa Melayu atau **EN** untuk English pada bar atas. Piliha
 
 ## Jalankan studio
 
-Selepas mengekstrak pakej atau memuat turun kod daripada GitHub, buka terminal di sebelah fail `compose.yaml`. Jalankan `sh ./install.sh` untuk macOS atau Linux, atau `.\install.cmd` untuk Windows. Pemasang **BuatanMalaysia AI by Hex** memaparkan URL apabila Studio sedia. Tambah `off`, `start` atau `status` di hujung arahan untuk mengawal hos. Dalam pelayar, pemilik hos juga boleh memilih **Tetapan akaun → Tetapan sistem → Matikan Studio**. [Panduan muat turun dan pemasangan](../README.md#muat-turun-dan-pasang)
+Selepas mengekstrak pakej atau memuat turun kod daripada GitHub, buka terminal di sebelah fail `compose.yaml`. Jalankan `sh ./install.sh` untuk macOS atau Linux, atau `.\install.cmd` untuk Windows. Pemasang **BuatanMalaysia AI by Hex** memaparkan URL apabila Studio sedia. Tambah `off`, `start` atau `status` di hujung arahan untuk mengawal hos. Dalam pelayar, pemilik hos juga boleh memilih **Tetapan akaun → Tetapan sistem → Matikan Studio**. [Panduan muat turun dan pemasangan](../README.md#install-on-your-computer)
 
 Dengan Docker dan Compose, ekstrak pakej Studio, masuk ke folder yang mengandungi `compose.yaml` dan jalankan `docker compose up --build -d --wait`. Perintah `docker compose port studio 4173` menunjukkan port yang boleh dibuka. Port lalai ialah 4173. Tetapkan `STUDIO_PORT` dalam `.env` untuk menggunakan port lain. Projek dan pangkalan data disimpan dalam volume `studio-state`.
 

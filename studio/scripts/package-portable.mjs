@@ -36,7 +36,9 @@ for (const name of publicPaths) {
   if (name.startsWith("docs/screenshots/")) await add(name);
 }
 await add(".env.example");
-await add("PORTABLE.md", "README.md");
+const readme = await readFile("../README.md", "utf8");
+files["BuatanMalaysia-AI/README.md"] = strToU8(readme.replaceAll("studio/public/", "local-dist/"));
+await add("../LICENSE", "LICENSE");
 await add("release.json");
 await add("docker/AGENTS.md", "AGENTS.md");
 await add("../compose.yaml", "compose.yaml");
@@ -53,6 +55,7 @@ files["BuatanMalaysia-AI/package.json"] = strToU8(
   JSON.stringify(
     {
       name: "buatanmalaysia-ai-portable",
+      license: "MIT",
       private: true,
       type: "module",
       engines: { node: ">=24" },

@@ -5,6 +5,7 @@
 AGENTS.md
 BuatanMalaysia-AI.zip
 Dockerfile
+LICENSE
 README.md
 compose.yaml
 install.cmd
@@ -19,7 +20,6 @@ studio/.env.example
 studio/.gitignore
 studio/.npmrc
 studio/PANDUAN.md
-studio/PORTABLE.md
 studio/README.md
 studio/app/chatgpt-auth.ts
 studio/app/globals.css
@@ -252,6 +252,9 @@ studio/public/brand/logo-dark.webp
 studio/public/brand/logo-light.webp
 studio/public/brand/mark-dark.webp
 studio/public/brand/mark-light.webp
+studio/public/brand/mascot-3d.png
+studio/public/brand/mascot-cli.txt
+studio/public/brand/mascot-pixel.png
 studio/public/examples/Kelas-Mengaji-Merlimau.zip
 studio/public/favicon.svg
 studio/public/notices.txt
