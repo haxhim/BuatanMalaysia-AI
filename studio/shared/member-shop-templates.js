@@ -134,6 +134,16 @@ export function membershipTemplate(language = "en") {
       `
     <section class="club-hero">
       <img src="${art}" alt="${artAlt}" fetchpriority="high">
+      <svg class="print-flower" aria-hidden="true" viewBox="-60 -60 120 120" fill="none">
+        <path stroke="#ff966e" stroke-width="28" stroke-linecap="round" d="M0-43V43M-43 0H43M-30-30L30 30M-30 30L30-30"/>
+        <circle r="25" fill="#fff6b5"/>
+        <g stroke="#182140" stroke-width="3.5" stroke-linecap="round">
+          <path d="M-8-10v6M8-10v6M-12 5Q0 20 12 5"/>
+        </g>
+      </svg>
+      <svg class="print-arrow" aria-hidden="true" viewBox="0 0 104 90" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round">
+        <path d="M4 78C54 83 89 48 57 40C30 34 35 93 96 13M68 16L97 10 94 38"/>
+      </svg>
       <div class="wrap hero-words">
         <p class="eyeline">${t("Kuala Lumpur makers’ club", "Kelab reka cipta Kuala Lumpur")}</p>
         <h1>${t("Make things <em>together.</em>", "Berkarya <em>bersama.</em>")}</h1>
@@ -301,7 +311,12 @@ export function shopTemplate(language = "en") {
         <h1>${t("Clay, weave <em>&amp; paper.</em>", "Tanah liat, anyaman <em>&amp; kertas.</em>")}</h1></div>
         <div class="intro-side"><p>${t("Everyday objects for the table, the market and the things you put to paper.", "Barangan harian untuk meja makan, menemani anda ke pasar dan mencatat idea di atas kertas.")}</p><a class="arrow-link" href="pages/catalog">${t("Shop the collection", "Lihat koleksi")} <span aria-hidden="true">↗</span></a></div>
       </div>
-      <figure><div class="shop-photo"><img id="collection-art" src="${art}" alt="${artAlt}" fetchpriority="high"><div id="product-pins"></div></div>
+      <figure>
+        <svg class="botanical" aria-hidden="true" viewBox="0 0 100 130" fill="currentColor">
+          <path d="M51 126Q40 78 57 28M45 86Q41 70 25 57M50 68Q62 50 80 44" fill="none" stroke="currentColor" stroke-width="2.5"/>
+          <path d="M56 45Q39 14 68 2Q69 33 56 45M47 85Q10 78 7 43Q40 51 47 85M47 105Q64 68 94 66Q78 100 47 105M54 62Q61 33 93 26Q81 57 54 62"/>
+        </svg>
+        <div class="shop-photo"><img id="collection-art" src="${art}" alt="${artAlt}" fetchpriority="high"><div id="product-pins"></div></div>
       <figcaption class="photo-caption"><span>${t("The everyday collection", "Koleksi harian")}</span><span id="pin-hint" hidden>${t("Select a + to explore an object", "Pilih tanda + untuk melihat barangan")}</span></figcaption></figure>
     </section>
     <section class="wrap section">

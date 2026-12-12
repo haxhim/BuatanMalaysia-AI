@@ -278,6 +278,40 @@ function Open-StudioBrowser([string]$Url) {
     }
 }
 
+function Write-BumaProgress([string]$Directory, [string]$Step, [string]$Url = '') {
+    if (-not $Directory) { return }
+    try {
+        $next = Join-Path $Directory 'next.css'
+        $target = Join-Path $Directory 'status.css'
+        [IO.File]::WriteAllText($next, (':root{--stage:' + $Step + ';--studio:"' + $Url + '"}'), [Text.Encoding]::ASCII)
+        if ([IO.File]::Exists($target)) { [IO.File]::Replace($next, $target, ($target + '.bak')) }
+        else { [IO.File]::Move($next, $target) }
+    } catch { Write-Warning 'Use the terminal to check progress.' }
+}
+
+function Start-BumaProgress([string]$Root) {
+    if (-not [Environment]::UserInteractive -or [Diagnostics.Process]::GetCurrentProcess().SessionId -eq 0 -or
+        $env:CI -or $env:SSH_CONNECTION -or $env:BMAI_NO_BROWSER -eq '1' -or
+        [Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { return }
+    try {
+        $page = Join-Path $Root 'studio/scripts/buma-setup.html'
+        $png = Join-Path $Root 'studio/public/brand/mascot-3d.png'
+        if (-not [IO.File]::Exists($page)) {
+            $page = Join-Path $Root 'scripts/buma-setup.html'
+            $png = Join-Path $Root 'local-dist/brand/mascot-3d.png'
+        }
+        if (-not [IO.File]::Exists($page) -or -not [IO.File]::Exists($png)) { return }
+        $dir = Join-Path ([IO.Path]::GetTempPath()) ('buma-setup-' + [Guid]::NewGuid().ToString('N'))
+        [void][IO.Directory]::CreateDirectory($dir)
+        $index = Join-Path $dir 'index.html'
+        [IO.File]::Copy($page, $index)
+        [IO.File]::Copy($png, (Join-Path $dir 'buma.png'))
+        Write-BumaProgress $dir 'docker'
+        Start-Process -FilePath $index -ErrorAction Stop
+        return $dir
+    } catch { Write-Warning 'Use the terminal to check progress.' }
+}
+
 function Invoke-StudioInstaller([string]$Action, [string]$Root) {
     $ErrorActionPreference = 'Stop'
     if ($Action -in @('help','--help','-h','/?')) { Show-StudioHelp; return }
@@ -287,8 +321,10 @@ function Invoke-StudioInstaller([string]$Action, [string]$Root) {
     Write-Host 'BuatanMalaysia AI by Hex'
     if ($Action -eq 'install') { Show-StudioMascot $Root }
     if (-not (Test-Path -LiteralPath (Join-Path $Root 'compose.yaml') -PathType Leaf)) {
-        throw 'Place install.cmd and install.ps1 beside compose.yaml in the extracted Studio folder, then retry.'
+        throw 'Place install.cmd and install.ps1 beside compose.yaml in the Studio folder, then retry.'
     }
+    $progressDir = $null
+    if ($Action -eq 'install') { $progressDir = Start-BumaProgress $Root }
     Push-Location -LiteralPath $Root
     try {
         $docker = Start-StudioEngine $Action
@@ -314,14 +350,20 @@ function Invoke-StudioInstaller([string]$Action, [string]$Root) {
             if ($Action -eq 'logs') { return }
             if ($Action -ne 'restart') { Write-Host 'Studio stopped. Project data is retained. / Studio dihentikan. Data projek disimpan.'; return }
         }
+        Write-BumaProgress $progressDir 'build'
         $up = @('up','-d','--wait','--wait-timeout','150')
         if ($Action -eq 'install') { $up += '--build' }
         Write-Host 'Memulakan Studio / Starting Studio and waiting for its health check...'
         $code = Invoke-StudioNative $docker ($compose + $up + 'studio') 1800
         if ($code -ne 0) { Stop-StudioWithError ('Studio did not start (Docker Compose exit ' + $code + '). Run .\install.cmd logs. For a port conflict, set STUDIO_PORT in the .env beside compose.yaml and rerun .\install.cmd.') $code }
+        Write-BumaProgress $progressDir 'health'
         $url = Get-StudioUrl $docker $compose
         Write-Host ('Studio is ready / Studio sedia: ' + $url)
-        if ($Action -in @('install','start')) { Open-StudioBrowser $url }
+        if ($progressDir) { Write-BumaProgress $progressDir 'ready' $url }
+        elseif ($Action -in @('install','start')) { Open-StudioBrowser $url }
+    } catch {
+        Write-BumaProgress $progressDir 'failed'
+        throw
     } finally {
         Pop-Location
     }

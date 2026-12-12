@@ -105,6 +105,17 @@ try {
         Expect-Failure { Invoke-StudioInstaller remove $fixture } 'Unknown command' 2
         Expect-Failure { Invoke-StudioInstaller status $elsewhere } 'beside compose.yaml'
     }
+    Test-Case 'the browser status follows each step and clears the address on failure' {
+        $progress = Join-Path $temporary 'Buma progress'
+        [void][IO.Directory]::CreateDirectory($progress)
+        $status = Join-Path $progress 'status.css'
+        foreach ($step in @('docker', 'build', 'health', 'ready', 'failed')) {
+            $address = if ($step -eq 'ready') { 'http://127.0.0.1:55479/' } else { '' }
+            Write-BumaProgress $progress $step $address
+            $expected = ':root{--stage:' + $step + ';--studio:"' + $address + '"}'
+            Check ([IO.File]::ReadAllText($status) -eq $expected) ('Wrong browser status at ' + $step)
+        }
+    }
     Test-Case 'installation displays the shared pixel mascot from source and portable folders before Docker' {
         $asset = Join-Path $repository 'studio/public/brand/mascot-cli.txt'
         $rows = [IO.File]::ReadAllLines($asset)

@@ -87,7 +87,7 @@ done
 root=$(CDPATH= cd -P "$(dirname "$script")" && pwd) || fail 'Cannot locate the installation folder.'
 cd "$root"
 if [ "$action" = install ]; then show_mascot; fi
-[ -f compose.yaml ] || fail 'Place install.sh beside the Studio compose.yaml in the extracted folder.'
+[ -f compose.yaml ] || fail 'Place install.sh beside the Studio compose.yaml in the Studio folder.'
 wait_seconds=${BMAI_WAIT_SECONDS:-120}
 case "$wait_seconds" in ''|0*|*[!0-9]*|????*) fail 'Use 1–999 for BMAI_WAIT_SECONDS.' ;; esac
 
@@ -97,7 +97,41 @@ engine= endpoint= desktop= standalone= elevated=no work= volume= engine_deadline
 docker_docs=https://docs.docker.com/engine/install/
 mac_docs=https://docs.docker.com/desktop/setup/install/mac-install/
 
+progress_dir= progress_stage=
+write_progress() {
+  [ -n "$progress_dir" ] || return 0
+  progress_stage=$1
+  # Nothing from Docker logs, the host environment or the user's projects enters the page.
+  if ! (umask 077; printf ':root{--stage:%s;--studio:"%s"}\n' "$1" "${2:-}" > "$progress_dir/next.css" &&
+    mv "$progress_dir/next.css" "$progress_dir/status.css"); then progress_dir=; fi
+}
+show_progress() {
+  [ "$action" = install ] && [ -t 1 ] && [ "${BMAI_NO_BROWSER:-}" != 1 ] &&
+    [ -z "${CI:-}${SSH_CONNECTION:-}" ] || return 0
+  case "$os" in
+    Darwin) has open || return 0 ;;
+    Linux) [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && has xdg-open || return 0 ;;
+    *) return 0 ;;
+  esac
+  for base in "$root/studio" "$root"; do
+    if [ -r "$base/scripts/buma-setup.html" ]; then
+      brand=$base/public/brand
+      if [ "$base" = "$root" ]; then brand=$base/local-dist/brand; fi
+      [ -f "$brand/mascot-3d.png" ] || return 0
+      progress_dir=$(mktemp -d "${TMPDIR:-/tmp}/buma-setup.XXXXXXXX") || return 0
+      if ! cp "$base/scripts/buma-setup.html" "$progress_dir/index.html" ||
+         ! cp "$brand/mascot-3d.png" "$progress_dir/buma.png"; then progress_dir=; return 0; fi
+      write_progress docker
+      if [ -n "$progress_dir" ]; then
+        if [ "$os" = Darwin ]; then open "$progress_dir/index.html" >/dev/null 2>&1 || progress_dir=
+        else xdg-open "$progress_dir/index.html" </dev/null >/dev/null 2>&1 & fi
+      fi
+      return 0
+    fi
+  done
+}
 cleanup() {
+  if [ "$progress_stage" != ready ]; then write_progress failed; fi
   [ -n "$work" ] || return 0
   if [ -n "$volume" ] && ! hdiutil detach "$volume" >/dev/null 2>&1; then
     printf '%s\n' 'The temporary Docker installer disk is still mounted. Eject it in Finder.' >&2
@@ -454,18 +488,22 @@ open_browser() {
     Linux) if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && has xdg-open; then xdg-open "$1" </dev/null >/dev/null 2>&1 & fi ;;
   esac
 }
+show_progress
 prepare
 case "$action" in
   install|start|restart)
     if [ "$action" = restart ]; then say 'Memulakan semula Studio / Restarting Studio.'; compose stop studio; fi
+    write_progress build
     if [ "$action" = install ]; then say 'Membina dan memulakan Studio / Building and starting Studio.'; compose up --build -d studio
     else say 'Memulakan Studio / Starting Studio.'; compose up -d studio; fi
+    write_progress health
     say "Checking Studio health for up to $wait_seconds seconds."
     url=$(ready_url) || exit 1
     printf '\n%sStudio sedia / Studio is ready%s\n  %s\n\n' "$accent" "$normal" "$url"
     say 'Hentikan / Stop    sh install.sh stop'
     say 'Mulakan / Start    sh install.sh start'
-    open_browser "$url" ;;
+    write_progress ready "$url"
+    if [ -z "$progress_dir" ]; then open_browser "$url"; fi ;;
   stop) compose stop studio; say 'Studio telah dihentikan / Studio is stopped.'; say 'Data projek disimpan. / Project data remains in the existing Docker volume.' ;;
   logs) compose logs --tail 100 studio ;;
   status)

@@ -2,19 +2,24 @@
   <img src="studio/public/brand/mascot-3d.png" width="192" height="192" alt="The BuatanMalaysia AI robot waving">
 </p>
 
-<h1 align="center">BuatanMalaysia AI by Hax</h1>
+<h1 align="center">Buma AI Studio · Buatan Malaysia AI</h1>
 
 Build and edit websites in your browser, in English or Malay. Your projects and their databases stay on your laptop.
 
 ## What you need
 
-A Mac, Windows or Linux laptop, a web browser and an internet connection for setup. Studio uses Docker and Docker Compose. The installer sets them up on supported systems. Node.js and SQLite are included.
+A Mac, Windows or Linux laptop, Git, a web browser and an internet connection for setup. Studio uses Docker and Docker Compose. The installer sets them up on supported systems. Node.js and SQLite are included.
 
 ## Install on your computer
 
-1. [Download the Studio ZIP](https://github.com/haxhim/BuatanMalaysia-AI/releases/latest/download/BuatanMalaysia-AI.zip), extract it and open the **BuatanMalaysia-AI** folder.
-2. Open a terminal in that folder. On Windows, type `cmd` in the folder’s address bar and press Enter. On Mac or Linux, open Terminal, type `cd` followed by a space, drag the folder into Terminal and press Enter.
-3. Run the **Install** command for your laptop. Follow any Docker setup prompts. If Windows asks you to restart, run the same command after restarting.
+Clone the official Studio repository from Terminal or PowerShell.
+
+~~~sh
+git clone https://github.com/haxhim/BuatanMalaysia-AI.git
+cd BuatanMalaysia-AI
+~~~
+
+If you already have a checkout, open that folder. Run the install command below for your operating system. Buma shows progress in your browser during interactive setup. Leave the terminal open for Docker prompts. On Windows, run the command again after a requested restart. Set `BMAI_NO_BROWSER=1` to use terminal output only.
 
 | Laptop | Install | Stop | Start again |
 | --- | --- | --- | --- |

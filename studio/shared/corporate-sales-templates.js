@@ -342,9 +342,22 @@ ${reach}
   create(
     "home",
     (href, link) => `
-<section class="hero">${imageFor("solar", "hero-media")}<div class="wrap"><div class="hero-copy"><h1>${t("Energy systems for the places we share.", "Sistem tenaga untuk ruang bersama.")}</h1>
+<section class="hero">${imageFor("solar", "hero-media")}<div class="wrap"><svg class="solar-map" viewBox="0 0 450 440" aria-hidden="true" fill="none" stroke="currentColor">
+  <circle cx="251" cy="218" r="183" stroke-dasharray="2 8"/>
+  <ellipse cx="251" cy="218" rx="267" ry="105" transform="rotate(-30 251 218)"/>
+  <circle cx="157" cy="332" r="6" fill="currentColor"/><circle cx="353" cy="98" r="4" fill="currentColor"/>
+  <path d="M84 188h22m-11-11v22m201 178h19m-9-10v20" stroke-width="2"/>
+</svg>
+<div class="hero-copy"><div class="hero-label">${t("Clean energy in Malaysia", "Tenaga bersih di Malaysia")}</div><h1>${t("Energy systems for the places we share.", "Sistem tenaga untuk ruang bersama.")}</h1>
 <p>${t("We design solar, storage and operations programmes around the buildings and communities they serve in Malaysia.", "Kami merancang program solar, penyimpanan tenaga dan operasi mengikut keperluan bangunan serta komuniti di Malaysia.")}</p>
-<div class="hero-actions">${link("services", t("Explore our services", "Terokai perkhidmatan kami"), "action")}${link("about", t("Our company", "Kenali syarikat kami"))}</div></div></div></section>
+<div class="hero-actions">${link("services", t("Explore our services", "Terokai perkhidmatan kami"), "action")}${link("about", t("Our company", "Kenali syarikat kami"))}</div></div>
+<a href="#planner" class="planner-jump">
+  <svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 14a6 6 0 0 1 12 0M24 2v2M12 5l2 2m22-2-2 2M9 13h3m24 0h3"/>
+    <path d="M9 20h30l5 16H4l5-16ZM20 20l-2 16m10-16 2 16M7 28h34M24 36v7m-10 0h20"/>
+  </svg>
+  <span>${t("Project planner","Perancang projek")}</span><b aria-hidden="true">↓</b>
+</a></div></section>
 ${planner(href)}
 <section class="edit-feature"><div class="wrap"><article class="story"><p class="genre">${t("Field notes", "Catatan lapangan")}</p><h2>${pages.storage[1]}</h2><p>${notes[1].summary}</p>${link("storage", t("Read the field note", "Baca catatan lapangan"))}</article>${imageFor("storage")}</div></section>`,
   );
@@ -628,9 +641,11 @@ export function salesTemplate(language = "en") {
 <header id="top" class="mast"><div class="wrap"><a class="wordmark" href="#top" aria-label="${t("Larik Paper home", "Laman utama Larik Paper")}">Larik Paper</a>
 <nav class="desktop-nav" aria-label="${navLabel}">${links}</nav><details class="mobile-menu"><summary>${t("Menu", "Menu")}</summary><nav aria-label="${navLabel}">${links}</nav></details></div></header>
 <main id="main">
-<section class="product-hero"><div class="hero-words wrap"><p class="product-name">${product}</p><h1>${t("Catch the thought before it slips away.", "Catat idea sebelum ia berlalu.")}</h1><p class="summary">${t("A linen-bound notebook for sketches, meeting notes and the good idea you have on the way home.", "Buku nota berjilid linen untuk lakaran, nota mesyuarat dan idea yang muncul dalam perjalanan pulang.")}</p>
+<section class="product-hero"><div class="hero-words wrap"><p class="product-name">${product}</p><h1>${t("Catch the thought <em>before it slips away.</em>", "Catat idea <em>sebelum ia berlalu.</em>")}</h1><p class="summary">${t("A linen-bound notebook for sketches, meeting notes and the good idea you have on the way home.", "Buku nota berjilid linen untuk lakaran, nota mesyuarat dan idea yang muncul dalam perjalanan pulang.")}</p>
 <div class="offerline"><strong class="hero-price" data-starting-price>—</strong><a class="button" href="#reserve">${t("Choose your fieldbook", "Pilih buku nota anda")} <span aria-hidden="true">↓</span></a></div></div>
-<div class="cover-gallery wrap"><figure class="hero-photo"><img src="/art/sales.webp" width="960" height="640" alt="${t("The sandstone Larik Fieldbook on a timber desk", "Larik Fieldbook warna batu pasir di atas meja kayu")}"></figure><figure class="hero-detail"><img src="/art/corporate-sales/linen-detail.webp" width="1100" height="733" alt="${t("Close-up of the woven linen cover and green elastic", "Tekstur dekat kulit linen dan tali getah hijau")}"></figure></div></section>
+<div class="cover-gallery wrap"><figure class="hero-photo"><img src="/art/sales.webp" width="960" height="640" alt="${t("The sandstone Larik Fieldbook on a timber desk", "Larik Fieldbook warna batu pasir di atas meja kayu")}"></figure><figure class="hero-detail"><img src="/art/corporate-sales/linen-detail.webp" width="1100" height="733" alt="${t("Close-up of the woven linen cover and green elastic", "Tekstur dekat kulit linen dan tali getah hijau")}"></figure></div>
+<div class="book-spec"><span>A5</span><span>${t("144 pages", "144 halaman")}</span><span>100 gsm</span></div>
+</section>
 <section id="inside" class="wrap section"><div class="material-intro"><h2>${t("Inside the fieldbook.", "Di sebalik buku nota.")}</h2><a href="#specs">${t("View specifications", "Lihat spesifikasi")} ↓</a></div>
 <div class="material-layout"><figure class="inside-photo"><img src="/art/corporate-sales/open-fieldbook.webp" width="1100" height="733" alt="${t("Open cream pages of the Larik Fieldbook beside a pencil", "Halaman krim Larik Fieldbook yang terbuka di sebelah sebatang pensel")}"><figcaption>${t("A5 format · 144 cream pages", "Format A5 · 144 halaman krim")}</figcaption></figure>
 <div class="features">${features.map(([h, p]) => `<article class="feature"><h3>${h}</h3><p>${p}</p></article>`).join("\n")}</div></div></section>

@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="ms">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src file:; style-src 'unsafe-inline' file:; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Buma AI · Studio</title>
+    <link rel="icon" href="buma.png" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        color: #121f43;
+        background: #f3f6ff;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background:
+          radial-gradient(ellipse at 12% 70%, #fff8db, transparent 51%),
+          radial-gradient(ellipse at 80% 0, #cedfff, transparent 60%);
+      }
+      main {
+        width: min(880px, 100%);
+        min-width: 0;
+        display: grid;
+        grid-template-columns: 0.85fr 1.15fr;
+        overflow: hidden;
+        background: #fff;
+        box-shadow: 0 24px 95px #101e4324;
+        border: 1px solid #13285814;
+        border-radius: 32px;
+      }
+      aside {
+        position: relative;
+        overflow: hidden;
+        isolation: isolate;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        align-items: center;
+        background:
+          radial-gradient(#fff3 1px, transparent 1.45px) 0 0/20px 20px,
+          #214edb;
+        padding: 38px 20px;
+        color: white;
+      }
+      aside::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 74%;
+        aspect-ratio: 1;
+        transform: translate(-50%, -50%);
+        background: #ffcf51;
+        border-radius: 50%;
+        outline: 2px dashed #fff8;
+        outline-offset: 15px;
+        z-index: -1;
+        animation: orbit 50s linear infinite;
+      }
+      aside strong {
+        font-size: 27px;
+        letter-spacing: -0.05em;
+        font-weight: 850;
+      }
+      strong b {
+        color: #ffdd62;
+      }
+      aside img {
+        width: min(90%, 296px);
+        height: auto;
+        filter: drop-shadow(0 14px 12px #0a183536);
+        animation: wave 3s ease-in-out infinite;
+        margin: 16px 0;
+      }
+      aside a {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 13px;
+        color: white;
+        text-underline-offset: 4px;
+        font-weight: 600;
+      }
+      section {
+        padding: clamp(25px, 4.5vw, 55px);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+      .hd {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .hd span {
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        font-size: 11px;
+        font-weight: 800;
+        color: #2751c8;
+      }
+      button {
+        font: inherit;
+        font-weight: 700;
+        font-size: 13px;
+        cursor: pointer;
+        border: 1px solid #d8e0ed;
+        padding: 6px 11px;
+        border-radius: 10px;
+        background: #f8faff;
+        color: #203b77;
+      }
+      h1 {
+        font-size: clamp(29px, 3.1vw, 38px);
+        line-height: 1.12;
+        letter-spacing: -0.05em;
+        margin: 20px 0 12px;
+        text-wrap: balance;
+      }
+      p {
+        font-size: 15px;
+        color: #52607a;
+        margin: 0;
+      }
+      ol {
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 13px;
+        margin: 28px 0 22px;
+      }
+      li {
+        font-size: 15px;
+        font-weight: 650;
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        color: #657591;
+      }
+      li:before {
+        display: grid;
+        place-items: center;
+        content: "";
+        width: 21px;
+        height: 21px;
+        border: 2px solid #e1e7f1;
+        border-radius: 50%;
+        background: #f8faff;
+      }
+      li.done,
+      li.active {
+        color: #122047;
+      }
+      li.done:before {
+        content: "✓";
+        background: #ddf9ed;
+        color: #086445;
+        font-weight: 900;
+        border-color: #ddf9ed;
+        line-height: 1;
+      }
+      li.active:before {
+        border: 3px solid #dee7ff;
+        border-top-color: #2353d4;
+        background: #fff;
+        animation: spin 1s infinite linear;
+        width: 19px;
+        height: 19px;
+      }
+      .failed li.active:before {
+        content: "!";
+        color: #9b3110;
+        animation: none;
+        background: #ffede5;
+        border-color: #ffede5;
+      }
+      .track {
+        height: 7px;
+        background: #eef2f8;
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      #progress {
+        height: 100%;
+        width: 0;
+        background: #2857dc;
+        border-radius: inherit;
+        transition: width 0.45s;
+      }
+      .failed #progress {
+        background: #cc4921;
+      }
+      #open {
+        background: #204fdb;
+        text-align: center;
+        font-weight: 700;
+        padding: 13px 18px;
+        color: white;
+        border-radius: 12px;
+        margin-top: 22px;
+        text-decoration: none;
+      }
+      #tip {
+        font-size: 13px;
+        margin-top: 16px;
+      }
+      .failed img,
+      .ready img {
+        animation: none;
+      }
+      @keyframes wave {
+        50% {
+          transform: translateY(-9px) rotate(-3deg);
+        }
+      }
+      @keyframes orbit {
+        to {
+          transform: translate(-50%, -50%) rotate(360deg);
+        }
+      }
+      @keyframes spin {
+        to {
+          rotate: 360deg;
+        }
+      }
+      @media (max-width: 690px) {
+        body {
+          padding: 14px;
+        }
+        main {
+          width: min(445px, 100%);
+          grid-template-columns: 1fr;
+          border-radius: 22px;
+        }
+        aside {
+          padding: 18px;
+          display: grid;
+          grid-template-columns: auto auto;
+          grid-template-rows: auto auto;
+          justify-content: center;
+          gap: 0 18px;
+        }
+        aside::before {
+          display: none;
+        }
+        aside img {
+          grid-column: 1;
+          grid-row: 1/3;
+          margin: 0;
+          width: 76px;
+        }
+        aside strong {
+          align-self: end;
+        }
+        aside a {
+          align-self: start;
+          font-size: 11px;
+        }
+        section {
+          padding: 24px;
+        }
+        ol {
+          margin-block: 21px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        :before {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <aside>
+        <strong>Buma <b>AI</b></strong>
+        <img src="buma.png" alt="Buma" width="296" height="296" />
+        <a href="https://github.com/haxhim/BuatanMalaysia-AI" target="_blank" rel="noopener"
+          >haxhim/BuatanMalaysia-AI ↗</a
+        >
+      </aside>
+      <section>
+        <div class="hd">
+          <span>Buatan Malaysia AI</span><button id="lang" type="button">English</button>
+        </div>
+        <div aria-live="polite" aria-atomic="true">
+          <h1 id="title">Buma sedang bersedia</h1>
+          <p id="description"></p>
+        </div>
+        <ol>
+          <li></li>
+          <li></li>
+          <li></li>
+          <li></li>
+        </ol>
+        <div class="track"><div id="progress"></div></div>
+        <p id="tip"></p>
+        <a hidden id="open"></a>
+      </section>
+    </main>
+    <script>
+      const phases = ["source", "docker", "build", "health", "ready"];
+      let en = false,
+        stage = "docker",
+        address = "",
+        stopped = false,
+        updated = Date.now();
+      const $ = (id) => document.getElementById(id);
+      const t = (ms, english) => (en ? english : ms);
+      function render() {
+        document.documentElement.lang = t("ms", "en");
+        $("lang").textContent = t("English", "Bahasa Melayu");
+        const ready = stage === "ready",
+          position = phases.indexOf(stage);
+        document.body.className = stopped ? "failed" : ready ? "ready" : "working";
+        const steps = t(
+          [
+            "Fail Studio tersedia",
+            "Semak Docker dan Compose",
+            "Bina dan mulakan Studio",
+            "Semak sambungan lokal",
+          ],
+          [
+            "Studio files available",
+            "Check Docker and Compose",
+            "Build and start Studio",
+            "Check the local connection",
+          ],
+        );
+        $("title").textContent = stopped
+          ? t("Semak terminal anda", "Check your terminal")
+          : ready
+            ? t("Studio dah sedia!", "Studio is ready!")
+            : t("Buma sedang memasang Studio", "Buma is setting up Studio");
+        $("description").textContent = stopped
+          ? t(
+              "Pemasangan terhenti. Baca mesej dalam terminal dan cuba semula.",
+              "Setup stopped. Read the terminal message and try again.",
+            )
+          : ready
+            ? address
+            : t(
+                "Biarkan terminal terbuka. Jika Docker meminta kebenaran, ikut arahan di sana.",
+                "Leave the terminal open and follow any Docker prompts there.",
+              );
+        document.querySelectorAll("li").forEach((el, i) => {
+          el.textContent = steps[i];
+          el.className = i < position ? "done" : i === position ? "active" : "";
+          if (i === position) el.setAttribute("aria-current", "step");
+          else el.removeAttribute("aria-current");
+        });
+        $("progress").style.width = 25 * position + "%";
+        $("tip").textContent = stopped
+          ? t(
+              "Buka folder BuatanMalaysia-AI dan jalankan pemasang semula.",
+              "Run the installer again from the BuatanMalaysia-AI folder.",
+            )
+          : ready
+            ? t("Studio akan dibuka dalam pelayar ini.", "Studio will open in this browser.")
+            : t(
+                "Status ini datang terus daripada pemasang di komputer anda.",
+                "Progress comes from the installer on your computer.",
+              );
+        $("open").hidden = !ready;
+        if (ready) {
+          $("open").href = address;
+          $("open").textContent = t("Buka Studio →", "Open Studio →");
+        }
+      }
+      $("lang").onclick = () => {
+        en = !en;
+        render();
+      };
+      render();
+      // Local installer writes just a step and a validated Docker loopback mapping. No web server or command bridge.
+      function poll() {
+        const status = document.createElement("link");
+        status.rel = "stylesheet";
+        status.href = "status.css?" + Date.now();
+        status.onload = () => {
+          const previous = stage;
+          const value = getComputedStyle(document.documentElement);
+          const next = value.getPropertyValue("--stage").trim();
+          const url = value.getPropertyValue("--studio").trim().replace(/^"|"$/g, "");
+          if (next === "failed") stopped = true;
+          if (phases.includes(next) && next !== "ready" && stage !== next) {
+            stage = next;
+            updated = Date.now();
+          }
+          if (
+            next === "ready" &&
+            /^http:\/\/(127\.0\.0\.1|\[::1\]):[1-9]\d{0,4}\/$/.test(url) &&
+            Number(url.split(":").at(-1).slice(0, -1)) <= 65535
+          ) {
+            address = url;
+            stage = next;
+          }
+          status.remove();
+          if (Date.now() - updated > 3600000) stopped = true;
+          if (previous !== stage || stopped) render();
+          if (stage === "ready") setTimeout(() => location.replace(address), 2600);
+          else if (!stopped) setTimeout(poll, 850);
+        };
+        status.onerror = () => {
+          status.remove();
+          if (Date.now() - updated > 30000) {
+            stopped = true;
+            render();
+          } else setTimeout(poll, 1500);
+        };
+        document.head.append(status);
+      }
+      if (location.protocol === "file:") poll();
+    </script>
+  </body>
+</html>

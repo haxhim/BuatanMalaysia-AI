@@ -339,9 +339,9 @@ async function catalog() {
   if (page === "home") {
     const pins = byId("product-pins");
     for (const [id, x, y] of [
-      ["temu-cup", 28, 73],
+      ["temu-cup", 14, 71],
       ["anyam-tote", 50, 39],
-      ["garis-notebook", 69, 83],
+      ["garis-notebook", 81, 81],
     ]) {
       const product = products.find((item) => item.id === id);
       if (!product) continue;
