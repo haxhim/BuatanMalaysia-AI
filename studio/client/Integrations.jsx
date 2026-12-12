@@ -276,6 +276,20 @@ function InstallReview({ pack, current, close, submit }) {
     </Modal>
   );
 }
+function ModuleListError({ error, reload }) {
+  const missingRoute =
+    error.status === 404 && error.message === "Page unavailable.";
+  return (
+    <LoadError
+      error={
+        missingRoute
+          ? "Restart or update the Studio server, then try again."
+          : error
+      }
+      reload={reload}
+    />
+  );
+}
 export function Integrations({ mine }) {
   const { t, lang, refresh, data, notify } = useStudio();
   const installed = useLoad("integrations", data.user.id);
@@ -296,6 +310,11 @@ export function Integrations({ mine }) {
   const owned = installed.data?.installed || [];
   const source = custom || official.data;
   const showMine = mine && !custom;
+  const loadError = installed.error || (!mine && !custom && official.error);
+  function reloadLists() {
+    installed.reload();
+    if (!mine && !custom) setTick((n) => n + 1);
+  }
   const display = showMine ? owned : source?.modules || [];
   const list = display
     .filter((p) => matches(p.manifest, query))
@@ -380,7 +399,7 @@ export function Integrations({ mine }) {
             <button
               type="button"
               className="mx-plain"
-              onClick={() => setTick((n) => n + 1)}
+              onClick={reloadLists}
             >
               <RefreshCw size={15} />
               {t("Refresh")}
@@ -392,13 +411,9 @@ export function Integrations({ mine }) {
         <p role="status">{t("Some entries could not be loaded.")}</p>
       )}
       <Err error={error} />
-      {installed.error ? (
-        <LoadError {...installed} />
-      ) : !installed.data ? (
-        <Busy />
-      ) : !showMine && !source && official.error ? (
-        <LoadError {...official} />
-      ) : !showMine && !source ? (
+      {loadError ? (
+        <ModuleListError error={loadError} reload={reloadLists} />
+      ) : !installed.data || (!showMine && !source) ? (
         <Busy />
       ) : list.length === 0 ? (
         <Empty
@@ -940,7 +955,7 @@ function ModuleState({ pack, section }) {
 export function ModulePage({ id, section }) {
   const { t } = useStudio();
   const loaded = useLoad("integrations");
-  if (loaded.error) return <LoadError {...loaded} />;
+  if (loaded.error) return <ModuleListError {...loaded} />;
   if (!loaded.data) return <Busy />;
   const pack = loaded.data.installed.find((p) => p.id === id && p.enabled);
   if (!pack)

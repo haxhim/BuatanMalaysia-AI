@@ -29,6 +29,109 @@ const button = (scope, name) =>
 const heading = (scope, name) =>
   scope.getByRole("heading", { name, exact: true });
 
+function catalog(listed) {
+  return {
+    modules: [
+      {
+        source: "haxhim/Buma-Marketplace",
+        digest: createHash("sha256")
+          .update(JSON.stringify(listed))
+          .digest("hex"),
+        manifest: listed,
+      },
+    ],
+    skipped: 0,
+  };
+}
+
+async function mockLists(page, baseURL) {
+  const calls = { installed: 0, catalog: 0 };
+  const external = [];
+  const errors = {};
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== baseURL) {
+      external.push(url.href);
+      return route.abort();
+    }
+    const key = {
+      "/api/integrations": "installed",
+      "/api/integrations/catalog": "catalog",
+    }[url.pathname];
+    if (!key) return route.continue();
+    calls[key]++;
+    if (errors[key]) {
+      const { status, error } = errors[key];
+      return route.fulfill({ status, json: { error } });
+    }
+    return route.fulfill({
+      json: key === "installed" ? { installed: [] } : catalog(manifest),
+    });
+  });
+  return { errors, calls, external };
+}
+
+const missingRoute = { status: 404, error: "Page unavailable." };
+const restartMessage = "Restart or update the Studio server, then try again.";
+
+for (const [lang, action, message] of [
+  ["en", "Refresh", restartMessage],
+  [
+    "ms",
+    "Cuba lagi",
+    "Mulakan semula atau kemas kini pelayan Studio, kemudian cuba lagi.",
+  ],
+]) {
+  test(`${action} recovers both module lists after the Studio server restarts`, async ({
+    page,
+    baseURL,
+  }) => {
+    const { errors, calls, external } = await mockLists(page, baseURL);
+    errors.installed = errors.catalog = missingRoute;
+    await page.goto("/?lang=" + lang + "#/integrations");
+    await expect(page.getByRole("alert")).toHaveText(message);
+    await expect.poll(() => calls).toEqual({ installed: 1, catalog: 1 });
+    delete errors.installed;
+    delete errors.catalog;
+    await button(page, action).click();
+    await expect(heading(page, manifest.name)).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect(calls).toEqual({ installed: 2, catalog: 2 });
+    expect(external).toEqual([]);
+  });
+}
+
+test("Only a missing Studio route gets restart advice, and Installed stays offline", async ({
+  page,
+  baseURL,
+}) => {
+  const { errors, calls, external } = await mockLists(page, baseURL);
+  const alert = page.getByRole("alert");
+  errors.catalog = missingRoute;
+  await page.goto("/?lang=en#/integrations");
+  await expect(alert).toHaveText(restartMessage);
+
+  const specific = "No Buma modules were found in this repository.";
+  errors.catalog = { status: 404, error: specific };
+  await button(page, "Try again").click();
+  await expect(alert).toHaveText(specific);
+  errors.installed = { status: 503, error: "Page unavailable." };
+  delete errors.catalog;
+  await button(page, "Refresh").click();
+  await expect(alert).toHaveText("Page unavailable.");
+
+  await page.getByRole("link", { name: /^Installed\b/ }).click();
+  await expect(page).toHaveURL(/#\/integrations\/installed$/);
+  const catalogCalls = calls.catalog;
+  delete errors.installed;
+  await button(page, "Try again").click();
+  await expect(
+    page.getByText("No installed modules", { exact: true }),
+  ).toBeVisible();
+  expect(calls.catalog).toBe(catalogCalls);
+  expect(external).toEqual([]);
+});
+
 test("A local module saves its dashboard and progress, creates a project and can be disabled or removed", async ({
   page,
   baseURL,
@@ -48,20 +151,7 @@ test("A local module saves its dashboard and progress, creates a project and can
   // Studio's actual guest session, module API and project database.
   const listed = { ...manifest, id: "sky-lab", name: "Sky Lab" };
   await page.route(/\/api\/integrations\/catalog(?:\?.*)?$/, (route) =>
-    route.fulfill({
-      json: {
-        modules: [
-          {
-            source: "haxhim/Buma-Marketplace",
-            digest: createHash("sha256")
-              .update(JSON.stringify(listed))
-              .digest("hex"),
-            manifest: listed,
-          },
-        ],
-        skipped: 0,
-      },
-    }),
+    route.fulfill({ json: catalog(listed) }),
   );
   const sidebar = page.locator(".sidebar");
   const integrations = sidebar.getByRole("link", {
