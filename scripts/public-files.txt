@@ -264,10 +264,15 @@ studio/scripts/app-activity.mjs
 studio/scripts/app-host.mjs
 studio/scripts/app-members.mjs
 studio/scripts/build-export-kit.mjs
+studio/scripts/build-launcher-icons.mjs
 studio/scripts/build-local.mjs
 studio/scripts/build-starter-databases.mjs
 studio/scripts/build-verified.sh
 studio/scripts/buma-setup.html
+studio/scripts/buma-shortcut.sh
+studio/scripts/buma.icns
+studio/scripts/buma.ico
+studio/scripts/buma.png
 studio/scripts/build-visual-example.mjs
 studio/scripts/connector-preview/connector-preview-session.mjs
 studio/scripts/connector-preview/host-binding.mjs

@@ -2,20 +2,22 @@ import { expect, test } from "@playwright/test";
 import { copyFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
-async function openInstaller(page, info) {
-  const index = info.outputPath("index.html");
+async function openInstaller(page, info, filename = "index.html") {
+  const index = info.outputPath(filename);
   const update = (step, url = "") =>
     writeFile(
       info.outputPath("status.css"),
       `:root{--stage:${step};--studio:"${url}"}`,
     );
   await copyFile("scripts/buma-setup.html", index);
-  await copyFile("public/brand/mascot-3d.png", info.outputPath("buma.png"));
+  await copyFile("scripts/buma.png", info.outputPath("buma.png"));
   await update("docker");
   await page.goto(pathToFileURL(index).href);
   await expect(page.locator("li.active")).toContainText("Docker");
   await expect(page.locator("aside img")).toHaveJSProperty("complete", true);
-  expect(await page.locator("aside img").evaluate((el) => el.naturalWidth)).toBeGreaterThan(0);
+  expect(
+    await page.locator("aside img").evaluate((el) => el.naturalWidth),
+  ).toBeGreaterThan(0);
   return update;
 }
 
@@ -35,6 +37,21 @@ test("Buma follows the installer and opens the ready local Studio", async ({
   await page.waitForURL(baseURL + "/", { waitUntil: "commit" });
 });
 
+test("Desktop launch opens a healthy Studio and explains startup failures", async ({
+  page,
+  baseURL,
+}, info) => {
+  let update = await openInstaller(page, info, "launch.html");
+  await expect(page.locator("#title")).toHaveText("Buma sedang membuka Studio");
+  await update("failed");
+  await expect(page.locator("body")).toHaveClass("failed");
+  await expect(page.locator("#tip")).toContainText("start");
+  await page.goto("about:blank");
+  update = await openInstaller(page, info, "launch.html");
+  await update("ready", baseURL + "/");
+  await page.waitForURL(baseURL + "/", { waitUntil: "commit" });
+});
+
 test("Buma ignores remote redirects and shows a stopped installation", async ({
   page,
 }, info) => {
@@ -48,5 +65,7 @@ test("Buma ignores remote redirects and shows a stopped installation", async ({
   await update("failed");
   await expect(page.locator("body")).toHaveClass("failed");
   await expect(page.locator("#title")).toHaveText("Semak terminal anda");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
 });

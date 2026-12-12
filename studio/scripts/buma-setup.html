@@ -293,13 +293,17 @@
       <aside>
         <strong>Buma <b>AI</b></strong>
         <img src="buma.png" alt="Buma" width="296" height="296" />
-        <a href="https://github.com/haxhim/BuatanMalaysia-AI" target="_blank" rel="noopener"
+        <a
+          href="https://github.com/haxhim/BuatanMalaysia-AI"
+          target="_blank"
+          rel="noopener"
           >haxhim/BuatanMalaysia-AI ↗</a
         >
       </aside>
       <section>
         <div class="hd">
-          <span>Buatan Malaysia AI</span><button id="lang" type="button">English</button>
+          <span>Buatan Malaysia AI</span
+          ><button id="lang" type="button">English</button>
         </div>
         <div aria-live="polite" aria-atomic="true">
           <h1 id="title">Buma sedang bersedia</h1>
@@ -318,6 +322,7 @@
     </main>
     <script>
       const phases = ["source", "docker", "build", "health", "ready"];
+      const launching = location.pathname.endsWith("/launch.html");
       let en = false,
         stage = "docker",
         address = "",
@@ -330,18 +335,22 @@
         $("lang").textContent = t("English", "Bahasa Melayu");
         const ready = stage === "ready",
           position = phases.indexOf(stage);
-        document.body.className = stopped ? "failed" : ready ? "ready" : "working";
+        document.body.className = stopped
+          ? "failed"
+          : ready
+            ? "ready"
+            : "working";
         const steps = t(
           [
             "Fail Studio tersedia",
             "Semak Docker dan Compose",
-            "Bina dan mulakan Studio",
+            launching ? "Mulakan Studio" : "Bina dan mulakan Studio",
             "Semak sambungan lokal",
           ],
           [
             "Studio files available",
             "Check Docker and Compose",
-            "Build and start Studio",
+            launching ? "Start Studio" : "Build and start Studio",
             "Check the local connection",
           ],
         );
@@ -361,6 +370,20 @@
                 "Biarkan terminal terbuka. Jika Docker meminta kebenaran, ikut arahan di sana.",
                 "Leave the terminal open and follow any Docker prompts there.",
               );
+        if (launching && !ready) {
+          $("title").textContent = stopped
+            ? t("Studio belum dapat dibuka", "Studio couldn’t start")
+            : t("Buma sedang membuka Studio", "Buma is opening Studio");
+          $("description").textContent = stopped
+            ? t(
+                "Pastikan Docker berjalan. Buka terminal dalam folder Studio dan jalankan arahan di bawah untuk semak ralat.",
+                "Check that Docker is running. In the Studio folder, run the command below in a terminal to see the error.",
+              )
+            : t(
+                "Projek anda kekal di komputer ini. Studio akan dibuka sebaik sahaja sambungan tersedia.",
+                "Your projects stay on this computer. Studio will open as soon as it’s ready.",
+              );
+        }
         document.querySelectorAll("li").forEach((el, i) => {
           el.textContent = steps[i];
           el.className = i < position ? "done" : i === position ? "active" : "";
@@ -374,11 +397,19 @@
               "Run the installer again from the BuatanMalaysia-AI folder.",
             )
           : ready
-            ? t("Studio akan dibuka dalam pelayar ini.", "Studio will open in this browser.")
+            ? t(
+                "Studio akan dibuka dalam pelayar ini.",
+                "Studio will open in this browser.",
+              )
             : t(
                 "Status ini datang terus daripada pemasang di komputer anda.",
                 "Progress comes from the installer on your computer.",
               );
+        if (launching && stopped) {
+          $("tip").textContent = /Win/.test(navigator.platform)
+            ? ".\\install.cmd start"
+            : "sh ./install.sh start";
+        }
         $("open").hidden = !ready;
         if (ready) {
           $("open").href = address;
@@ -399,7 +430,10 @@
           const previous = stage;
           const value = getComputedStyle(document.documentElement);
           const next = value.getPropertyValue("--stage").trim();
-          const url = value.getPropertyValue("--studio").trim().replace(/^"|"$/g, "");
+          const url = value
+            .getPropertyValue("--studio")
+            .trim()
+            .replace(/^"|"$/g, "");
           if (next === "failed") stopped = true;
           if (phases.includes(next) && next !== "ready" && stage !== next) {
             stage = next;
@@ -416,7 +450,11 @@
           status.remove();
           if (Date.now() - updated > 3600000) stopped = true;
           if (previous !== stage || stopped) render();
-          if (stage === "ready") setTimeout(() => location.replace(address), 2600);
+          if (stage === "ready")
+            setTimeout(
+              () => location.replace(address),
+              launching ? 1400 : 2600,
+            );
           else if (!stopped) setTimeout(poll, 850);
         };
         status.onerror = () => {

@@ -4,7 +4,7 @@ set -eu
 
 action=${1:-install}
 case "$action" in -h|--help) action=help ;; off) action=stop ;; esac
-if [ "$#" -gt 1 ]; then printf '%s\n' 'Usage: sh install.sh [install|start|stop|off|restart|status|logs|help]' >&2; exit 2; fi
+if [ "$#" -gt 1 ]; then printf '%s\n' 'Usage: sh install.sh [install|start|stop|off|restart|status|logs|shortcut|launch|help]' >&2; exit 2; fi
 accent= normal=
 if [ -t 1 ] && [ -z "${NO_COLOR+x}" ] && [ "${TERM:-dumb}" != dumb ]; then
   accent=$(printf '\033[1;36m'); normal=$(printf '\033[0m')
@@ -57,6 +57,8 @@ help() {
 
   sh install.sh             Install Docker if needed, build Studio and open it
   sh install.sh start       Start Studio with the existing data
+  sh install.sh shortcut    Create a Buma AI desktop launcher for this folder
+  sh install.sh launch      Start from the desktop launcher with Buma progress
   sh install.sh stop        Stop Studio and keep its data (also: off)
   sh install.sh restart     Restart Studio
   sh install.sh status      Show service health and its local address
@@ -65,12 +67,14 @@ help() {
 
   Set STUDIO_PORT in .env beside compose.yaml to choose a host port.
   BMAI_NO_BROWSER=1 prints the URL without opening a browser.
+  BMAI_NO_SHORTCUT=1 skips the automatic desktop shortcut.
   BMAI_WAIT_SECONDS sets the readiness timeout in seconds (default 120).
 HELP
 }
 case "$action" in
   help) help; exit 0 ;;
-  install|start|restart) can_start=yes ;;
+  install|start|restart|launch) can_start=yes ;;
+  shortcut) can_start=no ;;
   stop|status|logs) can_start=no ;;
   *) printf 'Unknown command. Run sh install.sh help.\n' >&2; exit 2 ;;
 esac
@@ -87,12 +91,24 @@ done
 root=$(CDPATH= cd -P "$(dirname "$script")" && pwd) || fail 'Cannot locate the installation folder.'
 cd "$root"
 if [ "$action" = install ]; then show_mascot; fi
-[ -f compose.yaml ] || fail 'Place install.sh beside the Studio compose.yaml in the Studio folder.'
+app_project= app_container=
+if [ "$action" = launch ] && [ -f studio-project ] && [ ! -f compose.yaml ]; then
+  IFS= read -r app_project < studio-project
+  case "$app_project" in ""|*[!a-z0-9_.-]*) fail 'Invalid desktop shortcut.' ;; esac
+else
+  [ -f compose.yaml ] || fail 'Place install.sh beside the Studio compose.yaml in the Studio folder.'
+fi
 wait_seconds=${BMAI_WAIT_SECONDS:-120}
 case "$wait_seconds" in ''|0*|*[!0-9]*|????*) fail 'Use 1–999 for BMAI_WAIT_SECONDS.' ;; esac
 
 os=$(uname -s)
 uid=$(id -u)
+assets=$root/studio/scripts
+if [ ! -f "$assets/buma-setup.html" ]; then assets=$root/scripts; fi
+make_shortcut() { /bin/sh "$assets/buma-shortcut.sh" "$root"; }
+if [ "$action" = shortcut ]; then make_shortcut; exit 0; fi
+progress_page=index.html
+if [ "$action" = launch ]; then progress_page=launch.html; fi
 engine= endpoint= desktop= standalone= elevated=no work= volume= engine_deadline= read_deadline=
 docker_docs=https://docs.docker.com/engine/install/
 mac_docs=https://docs.docker.com/desktop/setup/install/mac-install/
@@ -106,29 +122,23 @@ write_progress() {
     mv "$progress_dir/next.css" "$progress_dir/status.css"); then progress_dir=; fi
 }
 show_progress() {
-  [ "$action" = install ] && [ -t 1 ] && [ "${BMAI_NO_BROWSER:-}" != 1 ] &&
+  { [ "$action" = launch ] || { [ "$action" = install ] && [ -t 1 ]; }; } &&
+    [ "${BMAI_NO_BROWSER:-}" != 1 ] &&
     [ -z "${CI:-}${SSH_CONNECTION:-}" ] || return 0
   case "$os" in
     Darwin) has open || return 0 ;;
     Linux) [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && has xdg-open || return 0 ;;
     *) return 0 ;;
   esac
-  for base in "$root/studio" "$root"; do
-    if [ -r "$base/scripts/buma-setup.html" ]; then
-      brand=$base/public/brand
-      if [ "$base" = "$root" ]; then brand=$base/local-dist/brand; fi
-      [ -f "$brand/mascot-3d.png" ] || return 0
-      progress_dir=$(mktemp -d "${TMPDIR:-/tmp}/buma-setup.XXXXXXXX") || return 0
-      if ! cp "$base/scripts/buma-setup.html" "$progress_dir/index.html" ||
-         ! cp "$brand/mascot-3d.png" "$progress_dir/buma.png"; then progress_dir=; return 0; fi
-      write_progress docker
-      if [ -n "$progress_dir" ]; then
-        if [ "$os" = Darwin ]; then open "$progress_dir/index.html" >/dev/null 2>&1 || progress_dir=
-        else xdg-open "$progress_dir/index.html" </dev/null >/dev/null 2>&1 & fi
-      fi
-      return 0
-    fi
-  done
+  [ -r "$assets/buma-setup.html" ] && [ -f "$assets/buma.png" ] || return 0
+  progress_dir=$(mktemp -d "${TMPDIR:-/tmp}/buma-setup.XXXXXXXX") || return 0
+  if ! cp "$assets/buma-setup.html" "$progress_dir/$progress_page" ||
+     ! cp "$assets/buma.png" "$progress_dir/buma.png"; then progress_dir=; return 0; fi
+  write_progress docker
+  if [ -n "$progress_dir" ]; then
+    if [ "$os" = Darwin ]; then open "$progress_dir/$progress_page" >/dev/null 2>&1 || progress_dir=
+    else xdg-open "$progress_dir/$progress_page" </dev/null >/dev/null 2>&1 & fi
+  fi
 }
 cleanup() {
   if [ "$progress_stage" != ready ]; then write_progress failed; fi
@@ -149,6 +159,7 @@ temporary() {
   fi
 }
 admin() {
+  [ "$action" != launch ] || fail 'Docker requires administrator permission. Run sh ./install.sh start from Terminal.'
   if [ "$uid" = 0 ]; then "$@"; else
     has sudo || fail 'Ask a system administrator to install or start Docker, then run sh install.sh start.'
     sudo -- "$@"
@@ -173,6 +184,7 @@ find_engine() {
   fi
 }
 install_mac() {
+  [ "$action" != launch ] || fail 'Run sh ./install.sh from Terminal to install Docker.'
   [ "$uid" != 0 ] || fail "Run this installer as the signed-in Mac user so Docker Desktop can show its setup window. $mac_docs"
   brew_bin=$(command -v brew 2>/dev/null || :)
   if [ -z "$brew_bin" ]; then
@@ -266,6 +278,7 @@ rpm_install() {
   else admin dnf -y --setopt=gpgcheck=1 install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin; fi
 }
 install_linux() {
+  [ "$action" != launch ] || fail 'Run sh ./install.sh from Terminal to install Docker.'
   distribution=$(release_field ID)
   say 'Memasang komponen Docker / Installing the missing Docker components with the system package manager.'
   say 'Kebenaran pentadbir mungkin diperlukan. / It may request administrator permission.'
@@ -339,6 +352,7 @@ authorize_socket() {
   case "$endpoint" in unix:///var/run/docker.sock|unix:///run/docker.sock) ;; *) return 0 ;; esac
   socket=${endpoint#unix://}
   if [ "$uid" != 0 ] && [ -S "$socket" ] && [ ! -w "$socket" ] && has sudo; then
+    [ "$action" != launch ] || fail 'Run sh ./install.sh start from Terminal to request Docker access.'
     say 'Docker’s system socket needs administrator permission for this account.'
     sudo -v || fail 'Docker permission was declined. Ask your administrator for Docker access and rerun this command.'
     allow_root_probe=yes
@@ -442,6 +456,7 @@ prepare() {
       if printenv "$var" >/dev/null; then preserve=${preserve:+$preserve,}$var; fi
     done
   fi
+  if [ -n "$app_project" ]; then return 0; fi
   if ! find_compose; then
     [ "$can_start" = yes ] || fail 'Docker Compose v2 or newer is required. Run sh install.sh install.'
     case "$os" in Linux) install_linux compose ;; Darwin) if [ -z "$desktop" ]; then install_mac; fi ;;
@@ -450,7 +465,8 @@ prepare() {
   fi
 }
 published_url() {
-  binding=$(compose port studio 4173) || return 1
+  if [ -n "$app_container" ]; then binding=$(docker_cmd port "$app_container" 4173/tcp) || return 1
+  else binding=$(compose port studio 4173) || return 1; fi
   printf '%s\n' "$binding" | awk '
     /^(127\.0\.0\.1|0\.0\.0\.0|\[::1\]|\[::\]):[0-9]+$/ {
       port=$0; sub(/^.*:/,"",port)
@@ -458,7 +474,8 @@ published_url() {
     } END {if(!found)exit 1}'
 }
 container_state() {
-  container=$(compose ps --all --quiet studio) || return 1
+  container=$app_container
+  if [ -z "$container" ]; then container=$(compose ps --all --quiet studio) || return 1; fi
   if [ -z "$container" ]; then printf 'absent\n'; return 0; fi
   docker_cmd inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$container"
 }
@@ -481,7 +498,7 @@ ready_url() {
   done
 }
 open_browser() {
-  [ "$action" != restart ] && [ -t 1 ] && [ "${BMAI_NO_BROWSER:-}" != 1 ] &&
+  [ "$action" != restart ] && { [ -t 1 ] || [ "$action" = launch ]; } && [ "${BMAI_NO_BROWSER:-}" != 1 ] &&
     [ -z "${CI:-}" ] && [ -z "${SSH_CONNECTION:-}" ] || return 0
   case "$os" in
     Darwin) open "$1" >/dev/null 2>&1 || : ;;
@@ -491,10 +508,16 @@ open_browser() {
 show_progress
 prepare
 case "$action" in
-  install|start|restart)
+  install|start|restart|launch)
     if [ "$action" = restart ]; then say 'Memulakan semula Studio / Restarting Studio.'; compose stop studio; fi
     write_progress build
     if [ "$action" = install ]; then say 'Membina dan memulakan Studio / Building and starting Studio.'; compose up --build -d studio
+    elif [ -n "$app_project" ]; then
+      app_container=$(docker_cmd ps -aq --filter "label=com.docker.compose.project=$app_project" \
+        --filter "label=com.docker.compose.service=studio" --filter "label=com.docker.compose.oneoff=False")
+      case "$app_container" in ""|*[!a-f0-9]*) fail 'No unique installed Studio. Run sh ./install.sh start in its folder.' ;; esac
+      docker_cmd start "$app_container"
+    elif [ "$action" = launch ]; then compose up -d --no-recreate studio
     else say 'Memulakan Studio / Starting Studio.'; compose up -d studio; fi
     write_progress health
     say "Checking Studio health for up to $wait_seconds seconds."
@@ -502,6 +525,9 @@ case "$action" in
     printf '\n%sStudio sedia / Studio is ready%s\n  %s\n\n' "$accent" "$normal" "$url"
     say 'Hentikan / Stop    sh install.sh stop'
     say 'Mulakan / Start    sh install.sh start'
+    if [ "$action" = install ] && [ -n "$progress_dir" ] && [ "${BMAI_NO_SHORTCUT:-}" != 1 ]; then
+      make_shortcut || say 'Studio is ready. To add a desktop launcher later, run sh ./install.sh shortcut.'
+    fi
     write_progress ready "$url"
     if [ -z "$progress_dir" ]; then open_browser "$url"; fi ;;
   stop) compose stop studio; say 'Studio telah dihentikan / Studio is stopped.'; say 'Data projek disimpan. / Project data remains in the existing Docker volume.' ;;

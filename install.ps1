@@ -21,9 +21,11 @@ function Show-StudioMascot([string]$Root) {
 function Show-StudioHelp {
     Write-Host 'BuatanMalaysia AI by Hex'
     Write-StudioAccent '-----------------------' DarkCyan
-    Write-Host 'Usage / Cara guna: .\install.cmd [install|start|stop|off|restart|status|logs|help]'
+    Write-Host 'Usage / Cara guna: .\install.cmd [install|start|stop|off|restart|status|logs|shortcut|launch|help]'
     Write-Host '  install   Install prerequisites if needed, build and open Studio (default).'
     Write-Host '  start     Start Studio and open its browser address.'
+    Write-Host '  shortcut  Create a Buma AI desktop shortcut for this folder.'
+    Write-Host '  launch    Start from the shortcut with Buma progress.'
     Write-Host '  stop/off  Stop Studio and retain its projects, settings and database.'
     Write-Host '  restart   Restart Studio with its existing data.'
     Write-Host '  status    Show the service state and its published address.'
@@ -271,9 +273,9 @@ function Get-StudioUrl([string]$Docker, [string[]]$Compose) {
     throw 'Docker did not report a local browser binding for Studio. Inspect docker compose port studio 4173.'
 }
 
-function Open-StudioBrowser([string]$Url) {
+function Open-StudioBrowser([string]$Url, [bool]$Launch = $false) {
     if ([Environment]::UserInteractive -and [Diagnostics.Process]::GetCurrentProcess().SessionId -gt 0 -and -not $env:CI -and
-        $env:BMAI_NO_BROWSER -ne '1' -and -not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected) {
+        $env:BMAI_NO_BROWSER -ne '1' -and ($Launch -or (-not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected))) {
         try { Start-Process -FilePath $Url -ErrorAction Stop } catch { Write-Host 'Open the address above in your browser.' }
     }
 }
@@ -289,21 +291,47 @@ function Write-BumaProgress([string]$Directory, [string]$Step, [string]$Url = ''
     } catch { Write-Warning 'Use the terminal to check progress.' }
 }
 
-function Start-BumaProgress([string]$Root) {
+function Get-BumaAssets([string]$Root) {
+    $assets = Join-Path $Root 'studio/scripts'
+    if (-not [IO.File]::Exists((Join-Path $assets 'buma-setup.html'))) { $assets = Join-Path $Root 'scripts' }
+    return $assets
+}
+
+function New-BumaShortcut([string]$Root, [string]$Desktop = [Environment]::GetFolderPath('DesktopDirectory')) {
+    if (-not [IO.Directory]::Exists($Desktop)) { throw 'Desktop folder unavailable.' }
+    $file = Join-Path $Desktop 'Buma AI.lnk'
+    if (Test-Path -LiteralPath $file) { Write-Host ('Already exists, kept unchanged: ' + $file); return }
+    $cmd = Join-Path $Root 'install.cmd'
+    $icon = Join-Path (Get-BumaAssets $Root) 'buma.ico'
+    if (-not [IO.File]::Exists($cmd) -or -not [IO.File]::Exists($icon)) { throw 'Missing Studio launcher files.' }
+    # Windows resolves the target path separately from the fixed action.
+    $shell = New-Object -ComObject WScript.Shell
+    $temporaryLink = Join-Path $Desktop ('Buma-' + [Guid]::NewGuid().ToString('N') + '.lnk')
+    $link = $shell.CreateShortcut($temporaryLink)
+    $link.TargetPath = $cmd
+    $link.Arguments = 'launch'
+    $link.WorkingDirectory = $Root
+    $link.IconLocation = $icon + ',0'
+    $link.WindowStyle = 7
+    $link.Description = 'Open Buma AI Studio'
+    $link.Save()
+    [IO.File]::Move($temporaryLink, $file)
+    Write-Host ('Pintasan / Shortcut: ' + $file)
+}
+
+function Start-BumaProgress([string]$Root, [bool]$Launch = $false) {
     if (-not [Environment]::UserInteractive -or [Diagnostics.Process]::GetCurrentProcess().SessionId -eq 0 -or
         $env:CI -or $env:SSH_CONNECTION -or $env:BMAI_NO_BROWSER -eq '1' -or
-        [Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { return }
+        (-not $Launch -and ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected))) { return }
     try {
-        $page = Join-Path $Root 'studio/scripts/buma-setup.html'
-        $png = Join-Path $Root 'studio/public/brand/mascot-3d.png'
-        if (-not [IO.File]::Exists($page)) {
-            $page = Join-Path $Root 'scripts/buma-setup.html'
-            $png = Join-Path $Root 'local-dist/brand/mascot-3d.png'
-        }
+        $assets = Get-BumaAssets $Root
+        $page = Join-Path $assets 'buma-setup.html'
+        $png = Join-Path $assets 'buma.png'
         if (-not [IO.File]::Exists($page) -or -not [IO.File]::Exists($png)) { return }
         $dir = Join-Path ([IO.Path]::GetTempPath()) ('buma-setup-' + [Guid]::NewGuid().ToString('N'))
         [void][IO.Directory]::CreateDirectory($dir)
-        $index = Join-Path $dir 'index.html'
+        $name = if ($Launch) { 'launch.html' } else { 'index.html' }
+        $index = Join-Path $dir $name
         [IO.File]::Copy($page, $index)
         [IO.File]::Copy($png, (Join-Path $dir 'buma.png'))
         Write-BumaProgress $dir 'docker'
@@ -315,7 +343,7 @@ function Start-BumaProgress([string]$Root) {
 function Invoke-StudioInstaller([string]$Action, [string]$Root) {
     $ErrorActionPreference = 'Stop'
     if ($Action -in @('help','--help','-h','/?')) { Show-StudioHelp; return }
-    if ($Action -notin @('install','start','stop','off','restart','status','logs')) {
+    if ($Action -notin @('install','start','stop','off','restart','status','logs','shortcut','launch')) {
         Stop-StudioWithError 'Unknown command. Run .\install.cmd help for usage.' 2
     }
     Write-Host 'BuatanMalaysia AI by Hex'
@@ -323,8 +351,11 @@ function Invoke-StudioInstaller([string]$Action, [string]$Root) {
     if (-not (Test-Path -LiteralPath (Join-Path $Root 'compose.yaml') -PathType Leaf)) {
         throw 'Place install.cmd and install.ps1 beside compose.yaml in the Studio folder, then retry.'
     }
+    if ($Action -eq 'shortcut') { New-BumaShortcut $Root; return }
+    $launch = $Action -eq 'launch'
+    if ($launch) { $Action = 'start' }
     $progressDir = $null
-    if ($Action -eq 'install') { $progressDir = Start-BumaProgress $Root }
+    if ($Action -eq 'install' -or $launch) { $progressDir = Start-BumaProgress $Root $launch }
     Push-Location -LiteralPath $Root
     try {
         $docker = Start-StudioEngine $Action
@@ -353,14 +384,19 @@ function Invoke-StudioInstaller([string]$Action, [string]$Root) {
         Write-BumaProgress $progressDir 'build'
         $up = @('up','-d','--wait','--wait-timeout','150')
         if ($Action -eq 'install') { $up += '--build' }
+        if ($launch) { $up += '--no-recreate' }
         Write-Host 'Memulakan Studio / Starting Studio and waiting for its health check...'
         $code = Invoke-StudioNative $docker ($compose + $up + 'studio') 1800
         if ($code -ne 0) { Stop-StudioWithError ('Studio did not start (Docker Compose exit ' + $code + '). Run .\install.cmd logs. For a port conflict, set STUDIO_PORT in the .env beside compose.yaml and rerun .\install.cmd.') $code }
         Write-BumaProgress $progressDir 'health'
         $url = Get-StudioUrl $docker $compose
         Write-Host ('Studio is ready / Studio sedia: ' + $url)
+        if ($Action -eq 'install' -and $progressDir -and $env:BMAI_NO_SHORTCUT -ne '1') {
+            try { New-BumaShortcut $Root }
+            catch { Write-Warning 'Studio is ready. To add a shortcut later, run .\install.cmd shortcut.' }
+        }
         if ($progressDir) { Write-BumaProgress $progressDir 'ready' $url }
-        elseif ($Action -in @('install','start')) { Open-StudioBrowser $url }
+        elseif ($Action -in @('install','start')) { Open-StudioBrowser $url $launch }
     } catch {
         Write-BumaProgress $progressDir 'failed'
         throw

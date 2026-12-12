@@ -28,6 +28,18 @@ If you already have a checkout, open that folder. Run the install command below 
 
 When Studio is ready, open the address printed in the terminal. It is usually [http://127.0.0.1:4173](http://127.0.0.1:4173/). Choose a template to create your first project. To edit with AI, add your provider key under **AI connections**.
 
+## Open Buma AI again
+
+Interactive setup adds a **Buma AI** shortcut after Studio is ready. Double-click it to see Buma in your default browser while Docker and Studio start. The page opens the verified local address automatically, reusing the existing container and data. You can close the tab without stopping Studio. Use the stop command above to shut it down.
+
+| System | Where to find Buma AI | Add a shortcut to an existing installation |
+| --- | --- | --- |
+| macOS | Desktop, as a small app with the Buma icon | `sh ./install.sh shortcut` |
+| Windows | Desktop | `.\install.cmd shortcut` |
+| Linux | Applications menu and the desktop when available | `sh ./install.sh shortcut` |
+
+Keep your Studio folder in place. If you move it, remove the old shortcut and run the command in the new folder. Existing shortcuts are left untouched. On Linux the desktop may ask you to allow launching. Docker must be accessible to your signed-in user. If administrator permission is needed, run the start command in a terminal. Set `BMAI_NO_SHORTCUT=1` before installation to skip shortcut creation. Headless, remote and terminal-only installations also skip it.
+
 ## License
 
 Copyright © 2026 Hex. [MIT License](LICENSE) · [Third-party notices](studio/public/notices.txt)

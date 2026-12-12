@@ -116,6 +116,25 @@ try {
             Check ([IO.File]::ReadAllText($status) -eq $expected) ('Wrong browser status at ' + $step)
         }
     }
+    Test-Case 'the desktop link uses the Buma icon and the existing installation' {
+        $fakeDesktop = Join-Path $temporary 'Test desktop'
+        [void][IO.Directory]::CreateDirectory($fakeDesktop)
+        New-BumaShortcut $repository $fakeDesktop
+        $shortcut = Join-Path $fakeDesktop 'Buma AI.lnk'
+        $shell = New-Object -ComObject WScript.Shell
+        $link = $shell.CreateShortcut($shortcut)
+        Check ($link.TargetPath -eq (Join-Path $repository 'install.cmd')) 'Wrong Windows launcher target'
+        Check ($link.Arguments -eq 'launch') 'Unexpected Windows shortcut command'
+        Check ($link.IconLocation -match 'buma\.ico') 'Missing Buma icon'
+        $hash = (Get-FileHash -LiteralPath $shortcut).Hash
+        New-BumaShortcut $fixture $fakeDesktop
+        Check ((Get-FileHash -LiteralPath $shortcut).Hash -eq $hash) 'Overwrote existing shortcut'
+        Test-Machine {
+            $output = Invoke-StudioInstaller launch $fixture 6>&1 | Out-String
+            Check ($output.Contains('http://127.0.0.1:55479/')) 'Shortcut missed Studio address'
+            Check (@($machine.Calls | Where-Object { $_ -like '*--no-recreate studio*' }).Count -eq 1) 'Shortcut must preserve service'
+        }
+    }
     Test-Case 'installation displays the shared pixel mascot from source and portable folders before Docker' {
         $asset = Join-Path $repository 'studio/public/brand/mascot-cli.txt'
         $rows = [IO.File]::ReadAllLines($asset)

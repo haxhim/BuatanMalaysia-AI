@@ -84,6 +84,9 @@ function compose(commands) {
     exit(36);
   const [cmd, ...flags] = commands.slice(2);
   switch (cmd) {
+    case "config":
+      print("name: test-isolated");
+      return;
     case "up":
       if (state.failUp) exit(45);
       state.service = "running";
@@ -129,6 +132,24 @@ switch (tool) {
         break;
       case "compose":
         compose(a.slice(1));
+        break;
+      case "ps":
+        if (
+          !a.includes("label=com.docker.compose.project=test-isolated") ||
+          !a.includes("label=com.docker.compose.service=studio") ||
+          !a.includes("label=com.docker.compose.oneoff=False")
+        )
+          exit(38);
+        print(state.matchingContainers ?? "832a595b");
+        break;
+      case "start":
+        if (a[1] !== "832a595b") exit(38);
+        state.service = "running";
+        save();
+        break;
+      case "port":
+        if (a[1] !== "832a595b" || a[2] !== "4173/tcp") exit(38);
+        print(state.binding);
         break;
       case "inspect":
         if (state.hangInspect) setInterval(() => {}, 60000);

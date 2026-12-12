@@ -43,7 +43,8 @@ const readme = await readFile("../README.md", "utf8");
 files["BuatanMalaysia-AI/README.md"] = strToU8(readme.replaceAll("studio/public/", "local-dist/"));
 await add("../LICENSE", "LICENSE");
 await add("release.json");
-await add("scripts/buma-setup.html");
+for (const name of ["buma-setup.html", "buma-shortcut.sh", "buma.icns", "buma.ico", "buma.png"])
+  await add("scripts/" + name);
 await add("docker/AGENTS.md", "AGENTS.md");
 await add("../compose.yaml", "compose.yaml");
 for (const name of ["install.sh", "install.cmd", "install.ps1"]) {

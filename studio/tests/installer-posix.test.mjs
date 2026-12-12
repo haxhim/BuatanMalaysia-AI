@@ -94,11 +94,13 @@ async function fixture(t, overrides = {}) {
     "base64",
     "cat",
     "chmod",
+    "cp",
     "date",
     "dirname",
     "grep",
     "mkdir",
     "mktemp",
+    "mv",
     "printenv",
     "readlink",
     "rm",
@@ -155,7 +157,7 @@ async function fixture(t, overrides = {}) {
     command,
     project,
     state,
-    async run(action, extra = {}, tty = false) {
+    async run(action, extra = {}, tty = false, entry = link) {
       const env = {
         PATH: bin,
         INSTALL_FIXTURE: folder,
@@ -168,7 +170,7 @@ async function fixture(t, overrides = {}) {
         ...extra,
       };
       try {
-        const args = [link, ...(action ? [action] : [])];
+        const args = [entry, ...(action ? [action] : [])];
         let flags = args;
         if (tty) {
           const recorderArgs =
@@ -234,6 +236,93 @@ function invoked(trace, tool, ...parts) {
 }
 
 const brand = new URL("../public/brand/", import.meta.url);
+async function launcherFiles(f, layout) {
+  const assets = path.join(f.project, layout);
+  await mkdir(assets, { recursive: true });
+  for (const name of [
+    "buma-setup.html",
+    "buma-shortcut.sh",
+    "buma.png",
+    "buma.icns",
+  ])
+    await copyFile(
+      new URL("../scripts/" + name, import.meta.url),
+      path.join(assets, name),
+    );
+  await mkdir(path.join(f.folder, "Desktop"));
+  return { HOME: f.folder, XDG_DATA_HOME: path.join(f.folder, "User data") };
+}
+
+posix(
+  "Linux installs both shortcuts without overwriting a user's desktop file",
+  async (t) => {
+    const f = await fixture(t);
+    const env = await launcherFiles(f, "scripts");
+    const desktop = path.join(f.folder, "Desktop/buma-ai.desktop");
+    const menu = path.join(env.XDG_DATA_HOME, "applications/buma-ai.desktop");
+    success(await f.run("shortcut", env));
+    const entry = await readFile(menu, "utf8");
+    assert.ok(entry.includes('Exec=/bin/sh "' + f.command + '" launch'));
+    assert.ok(entry.includes("Icon=" + f.project + "/scripts/buma.png"));
+    assert.equal(await readFile(desktop, "utf8"), entry);
+    await access(menu, constants.X_OK);
+    await writeFile(desktop, "custom");
+    success(await f.run("shortcut", env));
+    assert.equal(await readFile(desktop, "utf8"), "custom");
+    assert.ok(!invoked(await f.trace(), "docker"));
+    success(await f.run("launch", env));
+    assert.ok(invoked(await f.trace(), "docker", "up", "--no-recreate"));
+  },
+);
+
+posix(
+  "macOS launches without a terminal and keeps the existing service",
+  async (t) => {
+    const f = await fixture(t, { os: "Darwin" });
+    const env = await launcherFiles(f, "studio/scripts");
+    success(await f.run("shortcut", env));
+    const contents = path.join(f.folder, "Desktop/Buma AI.app/Contents");
+    await access(path.join(contents, "MacOS/Buma"), constants.X_OK);
+    assert.equal(
+      await readFile(path.join(contents, "Resources/studio-project"), "utf8"),
+      "test-isolated\n",
+    );
+    const entry = path.join(contents, "Resources/install.sh");
+    success(
+      await f.run("launch", { ...env, BMAI_NO_BROWSER: "0" }, false, entry),
+    );
+    const trace = await f.trace();
+    assert.ok(invoked(trace, "docker", "start", "832a595b"));
+    assert.ok(!invoked(trace, "docker", "--build"));
+    const page = trace.find(
+      (call) => call.tool === "open" && call.args[0].endsWith("/launch.html"),
+    );
+    assert.ok(page);
+    const css = await readFile(
+      path.join(path.dirname(page.args[0]), "status.css"),
+      "utf8",
+    );
+    assert.match(css, /--stage:ready/);
+    assert.ok(css.includes("http://127.0.0.1:43179/"));
+    await f.change({ matchingContainers: "832a595b\nabc672df" });
+    failed(await f.run("launch", env, false, entry));
+    assert.equal(
+      (await f.trace()).filter(
+        (op) => op.tool === "docker" && op.args[0] === "start",
+      ).length,
+      1,
+    );
+  },
+);
+
+posix("a desktop click cannot install missing system software", async (t) => {
+  const f = await fixture(t, { engine: false });
+  failed(await f.run("launch"));
+  const trace = await f.trace();
+  for (const name of ["sudo", "apt-get", "brew", "curl"])
+    assert.ok(!invoked(trace, name));
+});
+
 async function copyMascot(project, layout) {
   const destination = path.join(project, layout);
   await mkdir(destination, { recursive: true });
