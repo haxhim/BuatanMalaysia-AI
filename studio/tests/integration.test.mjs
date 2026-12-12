@@ -896,3 +896,220 @@ test("Malay templates, ZIP source and provider language agree", async (t) => {
   await student.call(url + "/runs/" + run.id + "/execute", "POST");
   assert.match(f.upstream.calls.at(-1).messages[0].content, /Bahasa Melayu/);
 });
+
+// Exercise the complete editor HTTP workflow without opening a provider socket.
+// Each queued response is either final text or [toolName, toolArguments].
+async function editorFixture(t, files) {
+  const f = await fixture(t), owner = f.client(), other = f.client();
+  const model = "deepseek-v4-pro", calls = [], replies = [];
+  t.mock.method(globalThis, "fetch", async (_url, init) => {
+    calls.push(JSON.parse(init.body));
+    const next = replies.shift();
+    const message = { role: "assistant", content: null };
+    if (typeof next === "string") message.content = next;
+    else {
+      const [name, args] = next;
+      message.tool_calls = [{
+        id: "step" + calls.length, type: "function",
+        function: { name, arguments: JSON.stringify(args) },
+      }];
+    }
+    return Response.json({
+      id: "fixture", created: 1, object: "chat.completion", model,
+      choices: [{ index: 0, finish_reason: message.tool_calls ? "tool_calls" : "stop", message }],
+      usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
+    });
+  });
+  for (const client of [owner, other]) await client.call("auth/guest", "POST", {}, 201);
+  const { id } = await owner.call("projects", "POST", {
+    name: "Editor", template: "blank", deploy: false,
+  }, 201);
+  const url = "projects/" + id;
+  const { revision } = await owner.call(url, "PATCH", { revision: 1, files });
+  const { id: connectionId } = await owner.call("connections", "POST", {
+    kind: "deepseek", model, apiKey: "fixture-only-editor",
+  }, 201);
+  const request = { mode: "developer", prompt: "Inspect this project.", model, connectionId };
+  async function execute(body, ...steps) {
+    const { id } = await owner.call(url + "/runs", "POST", { ...request, ...body }, 201);
+    replies.push(...steps);
+    const run = url + "/runs/" + id;
+    await owner.call(run + "/execute", "POST");
+    const state = await owner.call(url);
+    const result = state.runs.find(r => r.id === id);
+    assert.notEqual(result.state, "failed", result.message);
+    assert.equal(replies.length, 0, "The run must consume every scripted response");
+    return { run, result, project: state.project };
+  }
+  return { owner, other, url, revision, request, calls, execute };
+}
+
+test("Editor workflows keep plan and review read-only across search, static checks and a final answer", async (t) => {
+  const files = { "index.html": "<h1>Studio</h1>", "assets/main.js": "const n = 0;\nrender(n);" };
+  const { owner, url, revision, calls, execute } = await editorFixture(t, files);
+  for (const workflow of ["plan", "review"]) {
+    const first = calls.length;
+    const answer = "Review render in assets/main.js at line 2.";
+    const { run, result, project } = await execute(
+      { workflow }, ["search_project", { query: "render" }], ["check_project", {}], answer,
+    );
+    assert.equal(result.workflow, workflow);
+    assert.equal(result.state, "completed");
+    assert.equal(result.message, answer);
+    assert.equal(result.tokens, 60);
+    assert.deepEqual(result.changes, {});
+    assert.ok(result.events.includes("Static checks passed"));
+    assert.equal(project.revision, revision);
+    assert.deepEqual(project.files, files);
+    assert.equal(calls.length, first + 3);
+    const [search, check, final] = calls.slice(first);
+    for (const call of [search, check, final])
+      assert.deepEqual(call.tools.map(tool => tool.function.name).sort(),
+        ["check_project", "read_project_file", "search_project"]);
+    assert.match(search.messages[0].content, workflow === "plan" ? /Plan only/ : /Review only/);
+    const hits = JSON.parse(check.messages.at(-1).content);
+    assert.equal(hits.matches[0].path, "assets/main.js");
+    assert.equal(hits.matches[0].line, 2);
+    assert.equal(JSON.parse(final.messages.at(-1).content).ok, true);
+    await owner.call(run + "/approve", "POST", {}, 409);
+    await owner.call(run + "/undo", "POST", {}, 409);
+  }
+  assert.equal((await owner.call(url)).project.revision, revision);
+});
+
+test("Editor inline replacement respects CRLF, Unicode, duplicate selections, ownership and revision", async (t) => {
+  const path = "notes.txt", text = "😀 badge\r\nbadge\r\nkeep";
+  const files = { "index.html": "<h1>Example</h1>", [path]: text };
+  const { owner, other, url, revision, request, calls, execute } = await editorFixture(t, files);
+  const { id } = await other.call("projects", "POST", {
+    name: "Foreign", template: "blank", deploy: false,
+  }, 201);
+  await other.call("projects/" + id, "PATCH", {
+    revision: 1, files: { "index.html": "Other", "private.txt": "other-user-source" },
+  });
+  const doc = text.replaceAll("\r\n", "\n");
+  const from = doc.lastIndexOf("badge"), to = from + "badge".length;
+  const target = { path, from, to };
+  const submit = { ...request, workflow: "inline", target, revision };
+  await other.call(url + "/runs", "POST", submit, 404);
+  await owner.call(url + "/runs", "POST", { ...submit, revision: revision - 1 }, 409);
+  await owner.call(url + "/runs", "POST", { ...submit, mode: "learning" }, 400);
+  for (const invalid of [
+    null, { ...target, path: "private.txt" }, { ...target, path: "constructor" },
+    { ...target, from: -1 }, { ...target, from: 0.5 }, { ...target, to: from - 1 },
+    { ...target, to: doc.length + 1 }, { path, from: 1, to: 2 }, { path, from: 0, to: 1 },
+  ]) await owner.call(url + "/runs", "POST", { ...submit, target: invalid }, 400);
+  assert.equal(calls.length, 0);
+  assert.deepEqual((await owner.call(url)).runs, []);
+
+  const { run, result, project } = await execute(
+    submit, ["replace_selection", { summary: "Update label", replacement: "new\nlabel" }],
+  );
+  const expected = "😀 badge\r\nnew\r\nlabel\r\nkeep";
+  assert.equal(result.workflow, "inline");
+  assert.equal(result.state, "approval");
+  assert.deepEqual(result.changes, { [path]: expected });
+  assert.equal(project.revision, revision);
+  assert.deepEqual(project.files, files);
+  assert.equal(calls.length, 1);
+  const tools = calls[0].tools.map(t => t.function.name);
+  assert.ok(tools.includes("replace_selection") && !tools.includes("propose_files"));
+  const { selection } = JSON.parse(calls[0].messages.at(-1).content);
+  assert.equal(selection.selected, "badge");
+  assert.equal(selection.line, 2);
+  assert.equal(selection.before, "😀 badge\r\n");
+  assert.equal(selection.after, "\r\nkeep");
+  assert.doesNotMatch(JSON.stringify(calls), /other-user-source|fixture-only-editor/);
+  await other.call(run + "/approve", "POST", {}, 404);
+  await owner.call(run + "/approve", "POST");
+  const approved = await owner.call(url);
+  assert.equal(approved.project.revision, revision + 1);
+  assert.deepEqual(approved.project.files, { ...files, [path]: expected });
+  await owner.call(url + "/runs", "POST", submit, 409);
+  await owner.call(run + "/undo", "POST");
+  assert.deepEqual((await owner.call(url)).project.files, files);
+});
+
+test("Editor approvals apply only selected paths and undo restores the private checkpoint once", async (t) => {
+  const files = { "index.html": "<h1>original-before-edit</h1>", "a.css": "body{}" };
+  const { owner, other, url, revision, execute } = await editorFixture(t, files);
+  const changes = { "index.html": "<h1>New</h1>", "new.txt": "New note" };
+  const offered = { ...changes, "a.css": "body{color:red}" };
+  const { run, result } = await execute({}, ["propose_files", {
+    summary: "Update three files",
+    files: Object.entries(offered).map(([name, content]) => ({ name, content })),
+  }]);
+  assert.deepEqual(result.changes, offered);
+  const selected = Object.keys(changes);
+  for (const paths of [[], null, "new.txt", ["new.txt", "new.txt"], ["unknown.js"], ["constructor"], [...selected, "../path"]])
+    await owner.call(run + "/approve", "POST", { paths }, 400);
+  const pending = await owner.call(url);
+  assert.equal(pending.project.revision, revision);
+  assert.deepEqual(pending.project.files, files);
+  assert.equal(pending.runs[0].state, "approval");
+  await owner.call(run + "/approve", "POST", {
+    paths: selected, changes: { "index.html": "client-supplied" },
+  });
+  const approved = await owner.call(url);
+  assert.equal(approved.project.revision, revision + 1);
+  assert.deepEqual(approved.project.files, { ...files, ...changes });
+  assert.equal(approved.runs[0].state, "completed");
+  assert.deepEqual(approved.runs[0].changes, changes);
+  assert.ok(approved.runs[0].canUndo);
+  assert.doesNotMatch(JSON.stringify(approved), /checkpoint|original-before-edit|client-supplied/);
+  await other.call(run + "/undo", "POST", {}, 404);
+  await owner.call(run + "/undo", "POST", { checkpoint: { "a.css": "untrusted" } });
+  const restored = await owner.call(url);
+  assert.equal(restored.project.revision, revision + 2);
+  assert.deepEqual(restored.project.files, files);
+  assert.ok(!restored.runs[0].canUndo);
+  assert.ok(restored.runs[0].events.includes("AI changes undone"));
+  await owner.call(run + "/undo", "POST", {}, 409);
+  await owner.call(run + "/approve", "POST", {}, 409);
+});
+
+test("Editor undo rejects a superseded edit and preserves a later manual save", async (t) => {
+  const files = { "index.html": "Original" };
+  const { owner, url, revision, execute } = await editorFixture(t, files);
+  const propose = content => execute({}, ["propose_files", {
+    summary: "Update file", files: [{ name: "index.html", content }],
+  }]);
+  const first = await propose("First");
+  await owner.call(first.run + "/approve", "POST");
+  const second = await propose("Second");
+  await owner.call(first.run + "/undo", "POST", {}, 409);
+  await owner.call(second.run + "/approve", "POST");
+  await owner.call(first.run + "/undo", "POST", {}, 409);
+  const current = await owner.call(url);
+  assert.deepEqual(current.runs.filter(r => r.canUndo).map(r => r.id), [second.result.id]);
+  assert.equal(current.project.revision, revision + 2);
+  const manual = { "index.html": "Manual edit" };
+  await owner.call(url, "PATCH", { revision: current.project.revision, files: manual });
+  await owner.call(second.run + "/undo", "POST", {}, 409);
+  const saved = await owner.call(url);
+  assert.deepEqual(saved.project.files, manual);
+  assert.equal(saved.runs.some(run => run.canUndo), false);
+  assert.equal(saved.project.revision, revision + 3);
+});
+
+test("Editor draft checks return local diagnostics without saving, running AI or crossing users", async (t) => {
+  const files = { "index.html": "<h1>Saved</h1>" };
+  const { owner, other, url, revision, calls } = await editorFixture(t, files);
+  const draft = {
+    files: { "index.html": '<a href="missing">Draft</a>', "assets/main.js": "const = ;" },
+  };
+  await other.call(url + "/check", "POST", draft, 404);
+  await owner.call(url + "/check", "POST", { files: { "../outside.js": "x" } }, 400);
+  const report = await owner.call(url + "/check", "POST", draft);
+  assert.equal(report.ok, false);
+  assert.equal(report.checked, 2);
+  assert.deepEqual(report.diagnostics.map(d => [d.path, d.code]), [
+    ["index.html", "link"], ["assets/main.js", "js"],
+  ]);
+  assert.equal((await owner.call(url + "/check", "POST", { files })).ok, true);
+  assert.equal(calls.length, 0);
+  const saved = await owner.call(url);
+  assert.equal(saved.project.revision, revision);
+  assert.deepEqual(saved.project.files, files);
+  assert.deepEqual(saved.runs, []);
+});

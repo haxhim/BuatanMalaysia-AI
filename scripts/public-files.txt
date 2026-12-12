@@ -30,6 +30,7 @@ studio/client/Admin.jsx
 studio/client/App.jsx
 studio/client/Classrooms.jsx
 studio/client/CodeEditor.jsx
+studio/client/CodingTools.jsx
 studio/client/Connections.jsx
 studio/client/Dashboard.jsx
 studio/client/DeploymentPanel.jsx
@@ -38,6 +39,8 @@ studio/client/ModuleArt.jsx
 studio/client/ModuleBuilder.jsx
 studio/client/Preview.jsx
 studio/client/ProjectDatabase.jsx
+studio/client/ProjectSearch.jsx
+studio/client/ProposalDiff.jsx
 studio/client/SchemaProposal.jsx
 studio/client/StudioUpdates.jsx
 studio/client/SystemSettings.jsx
@@ -45,6 +48,7 @@ studio/client/TemplateLibrary.jsx
 studio/client/ThinkingRobot.jsx
 studio/client/VisualPreview.jsx
 studio/client/Workspace.jsx
+studio/client/coding-tools.css
 studio/client/entry.jsx
 studio/client/integrations.css
 studio/client/locales/en.json
@@ -70,6 +74,8 @@ studio/client/modules/uni/index.jsx
 studio/client/modules/uni/model.js
 studio/client/modules/uni/style.css
 studio/client/project-database.css
+studio/client/project-search.css
+studio/client/proposal-diff.css
 studio/client/studio-release.js
 studio/client/studio.css
 studio/client/system-settings.css
@@ -149,6 +155,7 @@ studio/docker/app-compose.yaml
 studio/docker/app.Dockerfile
 studio/docker/portable.dockerignore
 studio/docker/studio.Dockerfile
+studio/docs/CODING.md
 studio/docs/VERIFICATION.md
 studio/docs/screenshots/admin-provider.png
 studio/docs/screenshots/ai-connections-malay.png
@@ -190,6 +197,7 @@ studio/drizzle/0007_system_application_roles.sql
 studio/drizzle/0008_app_billing.sql
 studio/drizzle/0009_project_tables.sql
 studio/drizzle/0010_user_integrations.sql
+studio/drizzle/0011_editor_workflows.sql
 studio/drizzle/meta/0000_snapshot.json
 studio/drizzle/meta/0001_snapshot.json
 studio/drizzle/meta/0002_snapshot.json
@@ -201,6 +209,7 @@ studio/drizzle/meta/0007_snapshot.json
 studio/drizzle/meta/0008_snapshot.json
 studio/drizzle/meta/0009_snapshot.json
 studio/drizzle/meta/0010_snapshot.json
+studio/drizzle/meta/0011_snapshot.json
 studio/drizzle/meta/_journal.json
 studio/eslint.config.mjs
 studio/examples/d1/app/api/notes/route.ts
@@ -409,6 +418,7 @@ studio/scripts/vite/sites-vite-plugin.LICENSE
 studio/scripts/vite/sites-vite-plugin.ts
 studio/server/admin.js
 studio/server/agent-project.js
+studio/server/agent-tools.js
 studio/server/agent.js
 studio/server/api.js
 studio/server/app-billing.js
@@ -420,6 +430,7 @@ studio/server/classrooms.js
 studio/server/connections.js
 studio/server/core.js
 studio/server/deployment.js
+studio/server/editor-workflow.js
 studio/server/file-proposal.js
 studio/server/integrations.js
 studio/server/local-db.mjs
@@ -439,6 +450,7 @@ studio/shared/checksum.js
 studio/shared/corporate-sales-styles.js
 studio/shared/corporate-sales-templates.js
 studio/shared/corporate-sales-tools.js
+studio/shared/line-diff.js
 studio/shared/maker-kinds.js
 studio/shared/makers/business.js
 studio/shared/makers/business/booking.js
@@ -492,6 +504,7 @@ studio/shared/module-styles.js
 studio/shared/project-guide.js
 studio/shared/project-paths.js
 studio/shared/project-schema.js
+studio/shared/project-search.js
 studio/shared/providers.js
 studio/shared/schema-authoring.js
 studio/shared/system-client.js
@@ -503,6 +516,7 @@ studio/shared/upload-image.js
 studio/shared/visual-bridge.js
 studio/shared/visual-source.js
 studio/shared/workshop-guides.js
+studio/tests/agent-tools.test.mjs
 studio/tests/attendance-proposal.mjs
 studio/tests/billing.test.mjs
 studio/tests/browser-server.mjs
@@ -510,6 +524,7 @@ studio/tests/browser/ai-database.spec.mjs
 studio/tests/browser/ai-retry.spec.mjs
 studio/tests/browser/clean-urls.spec.mjs
 studio/tests/browser/deploy.spec.mjs
+studio/tests/browser/editor.spec.mjs
 studio/tests/browser/installer.spec.mjs
 studio/tests/browser/integrations.spec.mjs
 studio/tests/browser/module-activities.spec.mjs
@@ -531,6 +546,7 @@ studio/tests/installer-posix.test.mjs
 studio/tests/installer-windows.ps1
 studio/tests/integration.test.mjs
 studio/tests/integrations.test.mjs
+studio/tests/line-diff.test.mjs
 studio/tests/makers.test.mjs
 studio/tests/module-builders.test.mjs
 studio/tests/module-project.test.mjs
@@ -539,6 +555,7 @@ studio/tests/portable-smoke.mjs
 studio/tests/project-database.test.mjs
 studio/tests/project-host-fixture.mjs
 studio/tests/project-media-upload.test.mjs
+studio/tests/project-search.test.mjs
 studio/tests/project-tables.test.mjs
 studio/tests/provider.mjs
 studio/tests/raster-fixture.mjs

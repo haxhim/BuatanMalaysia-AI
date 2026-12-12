@@ -27,6 +27,12 @@ Verified on 6 December 2026 with Node.js 24. Chrome, Firefox and WebKit exercise
 | Project database | Preview and live records were tested separately. Owner-side password edits took effect on the deployed app and revoked old sessions. The SaaS admin account could read activity counts. Its ordinary user could edit their own documents. |
 | Template sign-in | Independent app ZIPs started with a clean seed and generated distinct sign-in presets. Tests recovered and rotated the right credentials on both Studio and standalone installations. |
 
+## Verify coding actions
+
+On Node 24 run `npm test`, `npm run build:local`, `npm run test:browser -- tests/browser/editor.spec.mjs` and `npm run test:worker`. The browser fixture uses a loopback model. Start with a project containing two identical words. Find the second one, request an inline edit and inspect the highlighted lines before applying it. Reload and undo. Test a plan, apply only one file from a proposal and check a broken link without saving it. Request a completion and try both Escape and Tab. Verify that regular typing sends no model request.
+
+The SQLite tests exercise two unrelated owners, read-only Plan and Review, a simulated tool sequence, Unicode and CRLF positions, selected paths, stale revisions and checkpoint restoration. The Worker test applies migrations to D1 and verifies that undo leaves the published revision unchanged. These tests verify workflow behavior. Real model quality, costs and availability depend on the chosen provider.
+
 ## Verify the module marketplace
 
 Run `node --test tests/integrations.test.mjs tests/module-project.test.mjs tests/makers.test.mjs tests/module-builders.test.mjs` and the browser scenarios under `tests/browser/integrations.spec.mjs` and `tests/browser/module-activities.spec.mjs` after a local build. The offline browser tests intercept the official directory and exercise the real local file picker, manifest review, installation, saving, template preview, project creation and removal.

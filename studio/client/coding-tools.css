@@ -1,0 +1,167 @@
+.workflow-options,
+.coding-bar,
+.inline-prompt > div,
+.review-apply {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.workflow-options {
+  flex-wrap: wrap;
+  gap: 3px;
+  padding-bottom: 5px;
+}
+.workflow-options button,
+.coding-bar button {
+  font-size: .76rem;
+  border-radius: 6px;
+  font-weight: 570;
+  color: var(--muted);
+  padding: 5px 9px;
+}
+.workflow-options button:hover,
+.coding-bar button:hover,
+.code-checks button:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.workflow-options [aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--tint);
+  font-weight: 680;
+}
+.work-right { container-type: inline-size; }
+.coding-bar {
+  padding: 5px 9px;
+  border-bottom: 1px solid var(--border);
+  gap: 3px;
+  flex-shrink: 0;
+  overflow: auto;
+}
+.coding-bar button {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  gap: 5px;
+  min-height: 30px;
+  color: var(--text);
+}
+.coding-bar kbd {
+  font: .68rem var(--mono);
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.coding-bar button:nth-child(4) {
+  margin-left: auto;
+  color: var(--accent);
+}
+.inline-prompt {
+  padding: 6px 14px 11px;
+  color: var(--text);
+  background: var(--panel);
+  box-shadow: 0 3px 8px #1324350d;
+  z-index: 1;
+  border-bottom: 1px solid var(--border);
+  font-size: .8rem;
+}
+.inline-prompt code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+  font: .73rem var(--mono);
+  white-space: nowrap;
+}
+.inline-prompt strong { flex: none; color: var(--accent); }
+.inline-prompt .tool { margin-left: auto; }
+.inline-prompt input { min-width: 0; flex: 1; font-size: .86rem; }
+.inline-prompt small, .code-checks small, .review-note {
+  display: block;
+  color: var(--muted);
+  margin-top: 5px;
+  font-size: .78rem;
+}
+.code-checks {
+  margin: 12px 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 13px;
+  font-size: .84rem;
+}
+.code-checks > div, .code-checks > button:not(.btn) {
+  overflow-wrap: anywhere;
+  display: block;
+  width: 100%;
+  text-align: left;
+  border-top: 1px solid var(--line);
+  padding: 7px 0;
+}
+.code-checks code { color: var(--accent); font: .75rem var(--mono); }
+.code-checks .btn { margin-top: 8px; }
+.code-checks small { margin: 4px 0 8px; }
+.review-file { margin: 14px 0; min-width: 0; }
+.review-file > input {
+  float: right;
+  margin: 2px 6px;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.review-file summary {
+  font: 600 .81rem/1.8 var(--mono);
+  margin-right: 38px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.review-apply {
+  justify-content: flex-end;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  padding: 12px 0;
+  flex-wrap: wrap;
+  position: sticky;
+  bottom: -23px;
+  z-index: 2;
+}
+.review-apply .error { width: 100%; }
+@container (max-width: 850px) {
+  .coding-bar kbd { display: none; }
+}
+@container (max-width: 650px) {
+  .coding-bar button { min-width: 36px; min-height: 36px; justify-content: center; }
+  .coding-bar button:nth-child(-n+2) span { display: none; }
+  .inline-prompt { padding: 4px 9px 8px; }
+  .inline-prompt .btn { font-size: .76rem; padding: 6px; }
+  .work-right > .workspace-panel-head h2 { overflow: hidden; text-overflow: ellipsis; }
+}
+@container (max-width: 510px) {
+  .coding-bar button:nth-child(3) span, .coding-bar button:nth-child(5) span { display: none; }
+}
+
+.code-suggestion {
+  color: var(--muted);
+  background: var(--panel-blue);
+  white-space: pre-wrap;
+  font-style: italic;
+}
+.completion-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: .74rem;
+  color: var(--muted);
+  background: var(--soft);
+  border-bottom: 1px solid var(--border);
+  padding: 6px 10px;
+}
+.completion-strip span { margin-right: auto; }
+.completion-strip button {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 4px 7px;
+  border-radius: 6px;
+  color: var(--ink);
+}
+.completion-strip kbd { color: var(--accent); font: .7rem var(--mono); }

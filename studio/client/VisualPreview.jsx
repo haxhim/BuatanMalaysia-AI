@@ -70,10 +70,13 @@ function FloatingEditor({
   const popover = useRef(null);
   useLayoutEffect(() => {
     const card = popover.current;
-    const frame = stageRef.current?.querySelector("iframe");
+    // Uploads replace the iframe. Observe its stable parent so a detached
+    // frame cannot move the Apply button mid-click with a zero-sized rect.
+    const frame = stageRef.current?.querySelector(".preview-frame");
     if (!card || !frame) return;
     function place() {
-      const box = frame.getBoundingClientRect();
+      const box = (frame.querySelector("iframe") || frame).getBoundingClientRect();
+      if (!box.width || !box.height) return;
       const viewport = window.visualViewport;
       const left = viewport?.offsetLeft || 0,
         top = viewport?.offsetTop || 0;

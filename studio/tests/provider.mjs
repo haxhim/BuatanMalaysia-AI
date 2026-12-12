@@ -210,7 +210,19 @@ export async function startTestProvider(port = 0) {
     }
     if (b.messages.at(-1).content.includes("fixture-slow"))
       await new Promise((r) => setTimeout(r, 500));
-    const message = b.tools?.length
+    const inline = b.tools?.some(t => t.function?.name === "replace_selection");
+    const edits = b.tools?.some(t => t.function?.name === "propose_files");
+    const message = inline
+      ? {
+          role: "assistant", content: null,
+          tool_calls: [{
+            id: "inline", type: "function",
+            function: { name: "replace_selection", arguments: JSON.stringify({
+              summary: "Rename the selected heading.", replacement: "Updated title",
+            }) },
+          }],
+        }
+      : edits
       ? {
           role: "assistant",
           content: null,
@@ -254,7 +266,7 @@ export async function startTestProvider(port = 0) {
         choices: [
           {
             index: 0,
-            finish_reason: b.tools?.length ? "tool_calls" : "stop",
+            finish_reason: message.tool_calls ? "tool_calls" : "stop",
             message,
           },
         ],

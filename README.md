@@ -59,6 +59,22 @@ Open **Activities** to try an activity. Mark it complete to save progress, or se
 
 Choose **Add from GitHub or file** for a public repository or a local `buma.json`. Review the source and contents before installation. Only validated module data is imported. Studio supplies the interactive tools and never executes code downloaded from a module repository. Once installed, the dashboard and project templates work without GitHub. Use **Installed** to disable a module without losing its data. Removing a module deletes its dashboard and progress, while projects and published apps remain independent.
 
+## Work with code
+
+Open **Code** in a project. Quick open, project search and **Check code** also work without a model. Search works on the current draft, including unsaved edits. Check code sends that draft to your Studio host for static analysis of HTML, JavaScript, JSON, CSS and local references. Choose an issue to jump to the source or **Draft a fix request** to prepare a message you can edit before sending.
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl or ⌘ + P | Open a source file by name or path |
+| Ctrl or ⌘ + Shift + F | Search across project files, then use the arrow keys and Enter |
+| Ctrl or ⌘ + K | Describe an edit to a selection, or an insertion at the cursor |
+| Alt or Option + `\` | Request an AI completion at the cursor |
+| Tab or Esc | Accept the visible suggestion at the cursor or discard it |
+
+In **Developer** mode, choose **Plan** to outline a change, **Review code** to look for defects, or **Agent** to work across files. Plan and Review are read-only for the assistant. **Use this plan** creates an editable instruction. Inline edits and completions are requested explicitly. Like sending an instruction, they save the draft first and share project context with the selected provider. A tool-using request can involve several model calls and may incur provider charges.
+
+Use **Inspect file changes** to compare lines and check the selected files together. Uncheck files to exclude them, then choose **Apply selected**. Check for missing dependencies before accepting a subset. **Apply changes** in chat accepts the entire proposal. Until the next save, **Undo AI changes** restores the source immediately before the last accepted edit. It works across reloads. Database records and published apps keep their own state. Exercise the change in Preview before you deploy.
+
 ## License
 
 Copyright © 2026 Hex. [MIT License](LICENSE) · [Third-party notices](studio/public/notices.txt)

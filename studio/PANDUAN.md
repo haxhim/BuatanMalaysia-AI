@@ -50,6 +50,20 @@ Untuk suntingan menggunakan API DeepSeek V4, Studio meminta jawapan terus dengan
 
 Pelajar menerima model dan peruntukan institusi selepas menerima jemputan. Semasa menggunakan AI, arahan, fail projek, sejarah berkaitan dan lampiran dihantar kepada penyedia yang ditetapkan oleh institusi.
 
+## Sunting kod dengan Buma
+
+[Perbandingan editor dan latihan ringkas](docs/CODING.md)
+
+Buka **Kod**. Tekan **Ctrl+P** untuk mencari nama fail atau **Ctrl+Shift+F** untuk mencari teks dalam draf semua fail. Pada Mac, gunakan ⌘ menggantikan Ctrl. Tekan anak panah dan Enter untuk terus ke padanan. **Periksa kod** menghantar draf kepada hos Studio anda untuk memeriksa sintaks HTML, CSS, JavaScript, JSON dan pautan tempatan. Pilih masalah untuk pergi ke baris itu. **Draf arahan pembaikan** menyediakan mesej untuk anda semak. Semua langkah ini boleh digunakan tanpa panggilan model.
+
+Dalam mod **Pembangun**, pilih **Rancang** untuk menyediakan langkah kerja atau **Semak kod** untuk mencari masalah. Kedua-duanya memberi jawapan tanpa cadangan penggantian fail. **Gunakan rancangan ini** mengisi draf arahan dalam mod **Ejen**. Semak draf dan hantar apabila sedia.
+
+- Pilih teks dan tekan **Ctrl+K** atau **⌘K**. Taip arahan dan tekan **Cadang suntingan**. Pilihan kosong membolehkan sisipan di kursor.
+- Untuk cadangan kod pendek, letakkan kursor dan pilih **Lengkapkan kod** atau tekan Alt/Option bersama kekunci garis condong terbalik. Tekan **Tab** pada kedudukan itu untuk terima atau **Esc** untuk tolak.
+- Setiap permintaan AI menyimpan draf dan berkongsi konteks projek dengan penyedia pilihan. Caj bergantung pada penyedia dan bilangan panggilan model. Menaip biasa tidak meminta cadangan AI.
+- Buka **Semak perubahan fail** untuk membandingkan baris. Tandakan fail yang hendak diterima. Semak sama ada ia memerlukan fail lain sebelum memilih **Gunakan pilihan**. Cadangan lain akan dibuang. **Terapkan perubahan** dalam sembang menerima semua fail.
+- **Batalkan perubahan AI** memulihkan fail sumber sebelum suntingan AI terakhir yang diterima. Anda boleh memuat semula halaman dan masih membatalkannya sehingga simpanan seterusnya. Rekod pangkalan data serta versi yang sudah diterbitkan kekal. Uji dalam pratonton sebelum memilih **Deploy**.
+
 ## Sunting pada halaman
 
 Dalam pratonton pembina, letakkan penuding pada tajuk, gambar atau latar dan klik ikon pensel. Taip terus pada teks yang dipilih. **Enter** menerapkan perubahan dan **Esc** membatalkan suntingan. Pilih tab **Imej** untuk menggantikan gambar atau tab **Bahagian** untuk mengalih seksyen. Pada telefon, tekan lama pada elemen. Pilih **Simpan** untuk menyimpan draf dan **Deploy versi terkini** untuk mengemas kini laman terbitan.
