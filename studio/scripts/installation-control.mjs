@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
   mkdirSync,
+  readFileSync,
   readdirSync,
   statSync,
   unlinkSync,
@@ -35,9 +36,43 @@ export function issueSystemCode(folder) {
   return code;
 }
 
-export function installationControl(folder) {
+// The bundled Compose file publishes Studio on loopback. Inside its Linux
+// container, connections from that port arrive via the default bridge gateway.
+function dockerGateway() {
+  try {
+    const routes = readFileSync("/proc/net/route", "utf8").split("\n");
+    for (const line of routes) {
+      const [, destination, gateway] = line.trim().split(/\s+/);
+      if (
+        destination === "00000000" &&
+        /^[0-9a-f]{8}$/i.test(gateway) &&
+        gateway !== "00000000"
+      )
+        return [...Buffer.from(gateway, "hex")].reverse().join(".");
+    }
+  } catch {
+    // A nonstandard network can still use the explicit operator grant.
+  }
+  return null;
+}
+
+export function installationControl(folder, { docker = false } = {}) {
   const sessions = new Map();
+  const gateway = docker ? dockerGateway() : null;
   return {
+    localRequest(req, address) {
+      const peer = address?.replace(/^::ffff:/, "");
+      if (!peer || !["127.0.0.1", "::1", gateway].includes(peer)) return false;
+      const url = new URL(req.url);
+      if (
+        !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) ||
+        req.headers.get("host")?.toLowerCase() !== url.host
+      )
+        return false;
+      for (const name of req.headers.keys())
+        if (/^(forwarded$|x-forwarded-|x-real-ip$|via$)/.test(name)) return false;
+      return req.method === "GET" || req.headers.get("origin") === url.origin;
+    },
     authorized(session) {
       return (sessions.get(session) || 0) > Date.now();
     },

@@ -5,7 +5,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { issueSystemCode } from "../../scripts/installation-control.mjs";
 
 const studioRoot = fileURLToPath(new URL("../../", import.meta.url));
 const button = (scope, name) =>
@@ -44,7 +43,7 @@ async function launch(folder, processes, port = 0, target = "node") {
   });
   return { origin, exited };
 }
-test("Turn off Studio unlocks a zero-deployment host, confirms, shuts down and reconnects to its saved data", async ({
+test("Turn off Studio confirms directly, shuts down once and reconnects to saved data without unlocking host controls", async ({
   page,
   browserName,
 }) => {
@@ -77,56 +76,51 @@ test("Turn off Studio unlocks a zero-deployment host, confirms, shuts down and r
     const off = button(card, "Turn off Studio");
     await expect(off).toBeEnabled();
     await expect(button(card, "Deactivate my apps")).toBeDisabled();
-    await off.click();
-    const unlock = page.getByRole("dialog", {
-      name: "Unlock to turn off Studio",
+    const actions = [];
+    page.on("request", (request) => {
+      const route = new URL(request.url()).pathname;
+      if (route === "/api/system/shutdown" || route === "/api/system/unlock")
+        actions.push([request.method(), route, request.postDataJSON()]);
     });
-    await expect(
-      unlock.getByText(
-        dockerCommands
-          ? "docker compose exec studio npm run --silent system:code"
-          : "npm run --silent system:code",
-        { exact: true },
-      ),
-    ).toBeVisible();
-    await button(unlock, "Cancel").click();
-    expect((await (await get("system")).json()).operator).toBe(false);
     await off.click();
-    const code = issueSystemCode(scratch);
-    await unlock.getByLabel("Host control code").fill(code);
-    await button(unlock, "Continue to confirmation").click();
-    const confirm = page.getByRole("dialog", { name: "Turn off Studio" });
+    const confirm = page.getByRole("dialog", {
+      name: "Turn off Studio?",
+      exact: true,
+    });
     await expect(confirm).toBeVisible();
-    expect((await post("system/unlock", { code })).status()).toBe(403);
-    await button(confirm, "Cancel").click();
-    await expect(button(card, "Lock controls")).toBeEnabled();
-    expect((await (await get("system")).json()).active).toBe(0);
-    await off.click();
-    await expect(confirm).toBeVisible();
-    // Revoking this test's grant while confirmation is open simulates an expired operator session.
-    expect((await post("system/lock")).ok()).toBe(true);
-    await button(confirm, "Turn off Studio").click();
-    await expect(unlock).toBeVisible();
-    await expect(unlock.getByRole("alert")).toHaveText(
-      "Host controls are locked. Get a new code to continue.",
+    await expect(confirm).toContainText(
+      "Saved projects and deployment settings are kept.",
     );
-    await unlock.getByLabel("Host control code").fill(issueSystemCode(scratch));
-    await button(unlock, "Continue to confirmation").click();
-    if (dockerCommands) {
-      await expect(
-        confirm.getByText("sh ./install.sh start", { exact: true }),
-      ).toBeVisible();
-      await expect(
-        confirm.getByText("install.cmd start", { exact: true }),
-      ).toBeVisible();
-    } else
-      await expect(
-        confirm.getByText("npm start", { exact: true }),
-      ).toBeVisible();
+    await expect(confirm.locator("input, code")).toHaveCount(0);
+    await expect(button(confirm, "Turn off Studio")).toBeEnabled();
+    await button(confirm, "Cancel").click();
+    await expect(confirm).toHaveCount(0);
+    expect(await (await get("system")).json()).toMatchObject({
+      active: 0,
+      operator: false,
+      canShutdown: true,
+    });
+    expect(actions).toEqual([]);
+    await off.click();
+    await expect(confirm).toBeVisible();
     await button(confirm, "Turn off Studio").click();
     await expect(
       card.getByRole("heading", { name: "Studio is shutting down." }),
     ).toBeVisible();
+    expect(actions).toEqual([
+      ["POST", "/api/system/shutdown", { confirm: true }],
+    ]);
+    if (dockerCommands) {
+      await expect(
+        card.getByText("sh ./install.sh start", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        card.getByText("install.cmd start", { exact: true }),
+      ).toBeVisible();
+    } else
+      await expect(
+        card.getByText("npm start", { exact: true }),
+      ).toBeVisible();
     const [codeAfterStop, signal] = await exited;
     expect([codeAfterStop, signal]).toEqual([0, null]);
     const reconnect = button(card, "Reconnect to Studio");
@@ -149,9 +143,15 @@ test("Turn off Studio unlocks a zero-deployment host, confirms, shuts down and r
     await button(page, "Bahasa Melayu").click();
     await expect(button(page, "Matikan Studio")).toBeEnabled();
     await button(page, "Matikan Studio").click();
-    await expect(
-      page.getByRole("dialog", { name: "Buka kunci untuk matikan Studio" }),
-    ).toBeVisible();
+    const malay = page.getByRole("dialog", {
+      name: "Matikan Studio?",
+      exact: true,
+    });
+    await expect(button(malay, "Matikan Studio")).toBeEnabled();
+    await expect(malay.locator("input, code")).toHaveCount(0);
+    await button(malay, "Batal").click();
+    await expect(malay).toHaveCount(0);
+    expect(actions).toHaveLength(1);
   } finally {
     for (const { child, exited } of processes) {
       if (child.exitCode === null && child.signalCode === null)

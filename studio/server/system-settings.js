@@ -8,6 +8,14 @@ export async function systemSettings(parts, body, { db, req, u, env }) {
   const controls = env.installationControl;
   const session = controls ? await cookieHash(req) : null;
   const action = parts.slice(1).join("/");
+  const operator = controls?.authorized(session) === true;
+  // Local power is a single action. It never grants access to other host controls.
+  const canShutdown = Boolean(
+    !env.HOSTED &&
+      session &&
+      typeof env.requestShutdown === "function" &&
+      (operator || controls.localRequest(req, env.CLIENT_IP)),
+  );
   if (action === "updates" && req.method === "GET") {
     if (env.studioUpdater) {
       const query = new URL(req.url).searchParams;
@@ -20,7 +28,6 @@ export async function systemSettings(parts, body, { db, req, u, env }) {
       supported: false, available: false, latestVersion: null, releaseUrl: null, checkedAt: null });
   }
   if (!action && req.method === "GET") {
-    const operator = controls?.authorized(session) === true;
     const scope = operator ? [] : [u.id];
     const { count } = await db.one(
       "SELECT COUNT(*) AS count FROM deployments WHERE published=1" +
@@ -30,9 +37,7 @@ export async function systemSettings(parts, body, { db, req, u, env }) {
     return json({
       operator,
       local: Boolean(controls),
-      canShutdown: Boolean(
-        controls && typeof env.requestShutdown === "function",
-      ),
+      canShutdown,
       host:
         env.STUDIO_DEPLOY_TARGET === "docker"
           ? "docker"
@@ -66,8 +71,14 @@ export async function systemSettings(parts, body, { db, req, u, env }) {
     );
     return json({ ok: true });
   }
+  if (action === "shutdown") {
+    check(canShutdown, 403, "Studio shutdown is unavailable on this host.");
+    check(body.confirm === true, 400, "Confirm before turning off Studio.");
+    await env.requestShutdown();
+    return json({ stopping: true }, 202);
+  }
   check(
-    controls.authorized(session),
+    operator,
     403,
     "Unlock host controls to manage the whole installation.",
   );
@@ -92,15 +103,6 @@ export async function systemSettings(parts, body, { db, req, u, env }) {
       now(),
     );
     return json({ changed: result.meta.changes });
-  }
-  if (action === "shutdown") {
-    check(
-      typeof env.requestShutdown === "function",
-      409,
-      "Studio shutdown is unavailable on this host.",
-    );
-    await env.requestShutdown();
-    return json({ stopping: true }, 202);
   }
   check(false, 404, "Page unavailable.");
 }

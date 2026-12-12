@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("Account settings confirms bulk deactivation and explains how the local owner unlocks shutdown", async ({
+test("Account settings keeps installation controls locked and confirms workspace deactivation separately", async ({
   page,
   baseURL,
 }) => {
@@ -34,6 +34,9 @@ test("Account settings confirms bulk deactivation and explains how the local own
   await unlock.getByRole("button", { name: "Unlock controls" }).click();
   await expect(unlock.getByRole("alert")).toBeVisible();
   await unlock.getByRole("button", { name: "Close" }).click();
+  await expect(
+    card.getByRole("button", { name: "Deactivate all apps" }),
+  ).toHaveCount(0);
   await card.getByRole("button", { name: "Deactivate my apps" }).click();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   expect((await page.request.get(deployment.path)).status()).toBe(200);

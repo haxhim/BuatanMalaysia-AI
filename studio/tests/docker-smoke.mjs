@@ -631,9 +631,10 @@ try {
   const separateApp = (
     await otherOwner.json("/api/projects/" + separate.id + "/deployment")
   ).deployment;
+  assert.equal((await owner.json("/api/system")).canShutdown, true);
   assert.equal(
     (await owner.request("/api/system/shutdown", "POST", {})).status,
-    403,
+    400,
   );
   const controlCode = await studio.compose(
     "exec",
@@ -654,7 +655,9 @@ try {
   for (const app of [...apps.values(), { base: separateApp.path }])
     assert.equal((await owner.request(app.base)).status, 404);
   await owner.json(member.route + "/deployment", "POST", { revision });
-  const stopping = await owner.request("/api/system/shutdown", "POST", {});
+  await owner.json("/api/system/lock", "POST", {});
+  assert.equal((await owner.json("/api/system")).operator, false);
+  const stopping = await owner.request("/api/system/shutdown", "POST", { confirm: true });
   assert.equal(stopping.status, 202);
   assert.equal((await stopping.json()).stopping, true);
   for (let attempt = 0; attempt < 25; attempt++) {

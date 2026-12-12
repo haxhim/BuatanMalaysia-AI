@@ -30,7 +30,7 @@ When Studio is ready, open the address printed in the terminal. It is usually [h
 
 ## Open Buma AI again
 
-Interactive setup adds a **Buma AI** shortcut after Studio is ready. Double-click it to see Buma in your default browser while Docker and Studio start. The page opens the verified local address automatically, reusing the existing container and data. You can close the tab without stopping Studio. Use the stop command above to shut it down.
+Interactive setup adds a **Buma AI** shortcut after Studio is ready. Double-click it to see Buma in your default browser while Docker and Studio start. The page opens the verified local address automatically, reusing the existing container and data. You can close the tab without stopping Studio. On this computer, choose **Account settings → System settings → Turn off Studio**, then confirm or cancel. Any local Studio session, including a guest session, can do this. Turning off Studio stops hosted apps and active AI requests for everyone. Saved projects and deployment settings remain available after restart.
 
 | System | Where to find Buma AI | Add a shortcut to an existing installation |
 | --- | --- | --- |

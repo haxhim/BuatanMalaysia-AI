@@ -67,7 +67,7 @@ export default function SystemSettings() {
   const [actionHost, setActionHost] = useState(null);
   const [updateVersion, setUpdateVersion] = useState("");
   const docker = (data?.host || actionHost) === "docker";
-  const canShutdown = data?.canShutdown ?? data?.local;
+  const canShutdown = data?.canShutdown === true;
   function openDialog(action) {
     setIssue("");
     setDeactivated(null);
@@ -80,7 +80,6 @@ export default function SystemSettings() {
       setIssue("");
     }
   }
-  const unlockForShutdown = dialog === "unlockShutdown";
   const unlockForUpdate = dialog === "unlockUpdate";
   function updateRequest(version, renew = false) {
     setUpdateVersion(version);
@@ -93,9 +92,7 @@ export default function SystemSettings() {
     setIssue("");
     try {
       await api("system/unlock", "POST", { code: code.trim() });
-      setDialog(
-        unlockForShutdown ? "shutdown" : unlockForUpdate ? "update" : null,
-      );
+      setDialog(unlockForUpdate ? "update" : null);
       reload();
     } finally {
       setWorking(false);
@@ -115,6 +112,8 @@ export default function SystemSettings() {
           scope: action,
         });
         setDeactivated(changed);
+      } else if (action === "shutdown") {
+        await api("system/shutdown", "POST", { confirm: true });
       } else {
         await api("system/" + action, "POST");
       }
@@ -126,10 +125,7 @@ export default function SystemSettings() {
         action === "reconnect" ? "Studio is still offline." : err.message,
       );
       if (err.status === 403) {
-        if (action === "shutdown" && canShutdown) {
-          setIssue("Host controls are locked. Get a new code to continue.");
-          setDialog("unlockShutdown");
-        } else setDialog(null);
+        setDialog(null);
         reload();
       }
     } finally {
@@ -214,7 +210,7 @@ export default function SystemSettings() {
                       ? "Studio shutdown is unavailable on this host."
                       : data.operator
                         ? "Host controls are unlocked in this browser session."
-                        : "Unlock host controls to manage every workspace and shut down Studio.",
+                        : "You’ll be asked to confirm before Studio turns off.",
                 )}
               </p>
             </div>
@@ -237,9 +233,7 @@ export default function SystemSettings() {
                 variant="system-power"
                 aria-describedby="studio-host-status"
                 disabled={working || !canShutdown}
-                onClick={() =>
-                  openDialog(data.operator ? "shutdown" : "unlockShutdown")
-                }
+                onClick={() => openDialog("shutdown")}
               >
                 <Power size={17} aria-hidden="true" /> {t(titles.shutdown)}
               </Btn>
@@ -260,14 +254,10 @@ export default function SystemSettings() {
           {t("Apps deactivated · {count}").replace("{count}", deactivated)}
         </p>
       )}
-      {dialog === "unlock" || unlockForShutdown || unlockForUpdate ? (
+      {dialog === "unlock" || unlockForUpdate ? (
         <Modal
           title={t(
-            unlockForShutdown
-              ? "Unlock to turn off Studio"
-              : unlockForUpdate
-                ? "Unlock to update Studio"
-                : "Unlock host controls",
+            unlockForUpdate ? "Unlock to update Studio" : "Unlock host controls",
           )}
           close={closeDialog}
         >
@@ -284,9 +274,7 @@ export default function SystemSettings() {
           </code>
           <Form
             label={
-              unlockForShutdown || unlockForUpdate
-                ? "Continue to confirmation"
-                : "Unlock controls"
+              unlockForUpdate ? "Continue to confirmation" : "Unlock controls"
             }
             icon="key"
             onSubmit={unlock}
@@ -302,7 +290,7 @@ export default function SystemSettings() {
               />
             </Field>
           </Form>
-          {(unlockForShutdown || unlockForUpdate) && (
+          {unlockForUpdate && (
             <div className="actions">
               <Btn disabled={working} onClick={closeDialog}>
                 {t("Cancel")}
@@ -313,7 +301,10 @@ export default function SystemSettings() {
       ) : (
         dialog &&
         dialog !== "update" && (
-          <Modal title={t(titles[dialog])} close={closeDialog}>
+          <Modal
+            title={t(dialog === "shutdown" ? "Turn off Studio?" : titles[dialog])}
+            close={closeDialog}
+          >
             <p>
               {t(
                 dialog === "shutdown"
@@ -323,7 +314,6 @@ export default function SystemSettings() {
                     : "All your published apps will go offline. Use Deploy in a project to restore it at its existing address.",
               )}
             </p>
-            {dialog === "shutdown" && <RestartCommands docker={docker} />}
             <Err error={issue} />
             <div className="actions">
               <Btn disabled={working} onClick={closeDialog}>
@@ -333,7 +323,7 @@ export default function SystemSettings() {
                 variant={
                   dialog === "shutdown" ? "system-power" : "system-danger"
                 }
-                disabled={working}
+                disabled={working || (dialog === "shutdown" && !canShutdown)}
                 onClick={() => apply(dialog)}
               >
                 {t(working ? "Working…" : titles[dialog])}

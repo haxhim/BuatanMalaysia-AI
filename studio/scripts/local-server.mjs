@@ -23,7 +23,9 @@ const env = {
   ...process.env,
   ...state,
   HOSTED: false,
-  installationControl: installationControl(dataFolder),
+  installationControl: installationControl(dataFolder, {
+    docker: process.env.STUDIO_DEPLOY_TARGET === "docker",
+  }),
   studioUpdater,
   prepareStarterDatabase,
   loadAppKit: () => readFile(path.join(root, "local-dist/app-kit.zip")),

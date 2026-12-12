@@ -74,7 +74,7 @@ Dalam **Deploy → Data aplikasi**, pemilik boleh menyemak pesanan dan pertanyaa
 
 Ikon **Pangkalan data** pada bar kiri projek memaparkan struktur jadual, rekod dan akaun pratetap. Pilih data terbitan untuk mengubah pengguna aplikasi langsung. Paparkan kata laluan awal sekali atau jana kata laluan baharu. Laras Studio menyediakan dua akaun berasingan untuk pengguna dan admin.
 
-Di **Tetapan akaun → Tetapan sistem**, anda boleh menyahaktifkan aplikasi sendiri. Hos boleh menggunakan kod daripada `docker compose exec studio npm run --silent system:code` untuk mengurus semua ruang kerja atau menghentikan Studio. Hidupkan semula dengan `docker compose start studio`.
+Di **Tetapan akaun → Tetapan sistem**, anda boleh menyahaktifkan aplikasi sendiri. Di alamat tempatan pada komputer hos, semua sesi Studio termasuk sesi tetamu boleh memilih **Matikan Studio** dan mengesahkan atau membatalkannya tanpa kod. Tindakan ini menghentikan aplikasi dan permintaan AI aktif untuk semua pengguna. Projek yang disimpan dan tetapan penerbitan akan kekal. Untuk mematikan Studio dari jauh, mengemas kini Studio atau menyahaktifkan aplikasi merentas ruang kerja, buka kawalan hos dengan kod daripada `docker compose exec studio npm run --silent system:code`. Hidupkan semula dengan `docker compose start studio`.
 
 **Projek saya → ⋯ → Simpan sebagai templat** menyimpan versi semasa ke **Templat → Templat saya**. Pilih **Eksport templat** untuk berkongsi ZIP. Pilih **Import templat** untuk menerima pakej Studio atau laman statik dengan `index.html`. Projek baharu membawa fail asal dan asetnya. Akaun pelanggan, sesi, pesanan dan kunci rahsia kekal di pemasangan yang menyimpannya. [Buka Templat saya](http://127.0.0.1:4173/?lang=ms#/templates/mine)
 
