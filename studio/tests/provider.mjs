@@ -12,7 +12,7 @@ export async function startTestProvider(port = 0) {
     res.setHeader("content-type", "application/json");
     const url = new URL(req.url, "http://fixture.invalid");
     const named = url.pathname.match(
-      /^\/(openai|anthropic|openrouter|deepseek|mistral|groq)\//,
+      /^\/(buma|openai|anthropic|openrouter|deepseek|mistral|groq)\//,
     )?.[1];
     const claude = named === "anthropic";
     const expects = named ? "fixture-" + named : "fixture-key";

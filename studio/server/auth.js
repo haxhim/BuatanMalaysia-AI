@@ -126,6 +126,9 @@ function claimGuest(u, uid, keepConnections) {
   if (u?.role !== "guest") return [];
   const transfer = [
     ["UPDATE user_templates SET owner=? WHERE owner=?", uid, u.id],
+    // Preserve the account's installation and private data if the guest has
+    // installed a module with the same ID.
+    ["UPDATE OR IGNORE user_integrations SET owner=? WHERE owner=?", uid, u.id],
     [
       "UPDATE projects SET owner=? WHERE owner=? AND (sample=0 OR EXISTS(SELECT 1 FROM runs WHERE project=projects.id) OR EXISTS(SELECT 1 FROM deployments WHERE project=projects.id) OR EXISTS(SELECT 1 FROM app_payments WHERE project=projects.id) OR EXISTS(SELECT 1 FROM app_members WHERE project=projects.id))",
       uid,

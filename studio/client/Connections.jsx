@@ -13,6 +13,7 @@ import {
 } from "./ui";
 
 const marks = {
+  buma: "B",
   openai: "O",
   anthropic: "A",
   deepseek: "D",
@@ -126,6 +127,19 @@ export function ConnectionEditor({
             ))}
           </select>
         </Field>
+        {kind === "buma" && (
+          <small>
+            {t("Use a Buma key for this endpoint.")} {providers.buma.endpoint} ·{" "}
+            <a
+              className="link-btn"
+              target="_blank"
+              rel="noreferrer"
+              href="https://platform.buma-ai.com/"
+            >
+              {t("Get a Buma API key")}
+            </a>
+          </small>
+        )}
         {kind === "custom" && (
           <Field label={t("Provider base URL")}>
             <input

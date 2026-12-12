@@ -559,6 +559,10 @@ export default function TemplateLibrary() {
           {t("My templates")}
           {count !== undefined && <span>{count}</span>}
         </a>
+        <a href="#/integrations">
+          <Icon name="integrations" size={16} />
+          {t("Module templates")}
+        </a>
       </nav>
       {mine ? (
         <SavedLibrary list={saved} onUse={setSelected} />

@@ -23,6 +23,7 @@ import { Preview } from "./Preview";
 import { VisualPreview } from "./VisualPreview";
 import { useVisualDraft } from "./visual-draft";
 import { ThinkingRobot } from "./ThinkingRobot";
+import { CoachWelcome, ModeButtons, projectCoach } from "./ModuleBuilder";
 import { SchemaProposal } from "./SchemaProposal";
 import { CodeEditor } from "./CodeEditor";
 import { validProjectPath, assetType } from "../shared/project-paths.js";
@@ -35,7 +36,7 @@ const starters = [
   "Create a product catalog.",
   "Help me understand this programming error.",
 ];
-export function Workspace({ id, standalone = false, showDeployment = false }) {
+export function Workspace({ id, standalone = false, showDeployment = false, initialRequest = null }) {
   const { t, data, lang, refresh, guard: guardRef } = useStudio(),
     path = "projects/" + id;
   const [p, setP] = useState(null),
@@ -55,8 +56,8 @@ export function Workspace({ id, standalone = false, showDeployment = false }) {
     [changeRun, setChangeRun] = useState(null),
     [institutionModel, setModel] = useState(data.models[0] || ""),
     [selecting, setSelecting] = useState(false),
-    [mode, setMode] = useState("developer");
-  const [prompt, setPrompt] = useState(""),
+    [mode, setMode] = useState(initialRequest?.mode || "developer");
+  const [prompt, setPrompt] = useState(initialRequest?.text || ""),
     [attachments, setAttachments] = useState([]),
     [sending, setSending] = useState(false),
     [saving, setSaving] = useState(false),
@@ -399,6 +400,7 @@ export function Workspace({ id, standalone = false, showDeployment = false }) {
     setFiles(next);
     setModal("");
   };
+  const coach = !p.assignment && projectCoach(p.files,lang);
   const chat = (
     <section className="chat-pane">
       <div className="workspace-panel-head">
@@ -411,7 +413,7 @@ export function Workspace({ id, standalone = false, showDeployment = false }) {
         </span>
       </div>
       <div className="conversation">
-        {!runs.length ? (
+        {!runs.length ? coach ? <CoachWelcome coach={coach} mode={mode} choose={text=>{setPrompt(text);draftRef.current?.focus()}}/> : (
           <div className="chat-welcome">
             <div className="big-symbol">
               <Icon name="ai" size={27} />
@@ -528,7 +530,8 @@ export function Workspace({ id, standalone = false, showDeployment = false }) {
         )}
         <div ref={chatEnd} />
       </div>
-      <div className="compose">
+      <div className={"compose"+(coach?" mk-compose mx-"+coach.theme:"")}>
+        {coach&&p.modes.includes("developer")&&p.modes.includes("learning")&&<ModeButtons mode={mode} setMode={setMode} disabled={sending||!!active}/>}
         {reason && (
           <div className="assist-note">
             <Icon name="info" size={14} />
@@ -1032,6 +1035,7 @@ export function Workspace({ id, standalone = false, showDeployment = false }) {
       )}
       {modal === "connect" && (
         <ConnectionEditor
+          initialKind={coach?"buma":"openai"}
           close={() => setModal("")}
           onSaved={() => setModal("")}
         />

@@ -352,6 +352,20 @@ export const userTemplates = sqliteTable("user_templates", {
   name: text().notNull(), description: text().notNull(), template: text().notNull(), language: text().notNull(),
   files: text().notNull(), updated: integer().notNull(),
 }, (t) => [index("user_template_owner").on(t.owner, t.updated)]);
+
+export const userIntegrations = sqliteTable("user_integrations", {
+  id: text().primaryKey(),
+  owner: text().notNull().references(() => users.id, { onDelete: "cascade" }),
+  moduleId: text("module_id").notNull(),
+  source: text().notNull(),
+  digest: text().notNull(),
+  manifest: text().notNull(),
+  enabled: integer().notNull().default(1),
+  state: text().notNull().default("{}"),
+  revision: integer().notNull().default(0),
+  updated: integer().notNull(),
+}, (t) => [uniqueIndex("integration_owner_module").on(t.owner, t.moduleId)]);
+
 export const templateAssetParts = sqliteTable("template_asset_parts", {
   hash: text().notNull(), part: integer().notNull(), content: blob({ mode: "buffer" }).notNull(),
 }, (t) => [primaryKey({ columns: [t.hash, t.part] })]);

@@ -1,0 +1,329 @@
+.mx-tabs {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.mk-search {
+  float: right;
+  margin: 0 0 14px 20px;
+  width: min(340px, 37%);
+}
+.mk-intro {
+  margin: 0 0 19px;
+  max-width: 740px;
+}
+.mk-intro h2 {
+  font-size: clamp(1.42rem, 2.5cqi, 1.9rem);
+  letter-spacing: -0.045em;
+  line-height: 1.17;
+}
+.mk-intro p {
+  margin-top: 6px;
+  font-size: 0.91rem;
+  max-width: 63ch;
+}
+.mk-grid {
+  clear: both;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 308px), 1fr));
+  gap: 20px;
+}
+.mk-grid article {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: 16px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  box-shadow: 0 3px 10px #17263a08;
+  transition: box-shadow 0.2s;
+}
+.mk-grid article:hover {
+  box-shadow: 0 9px 26px #1d2e4915;
+}
+.mk-grid article > div {
+  padding: 17px 18px;
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+.mk-grid h3 {
+  font-size: 1.18rem;
+  letter-spacing: -0.04em;
+  line-height: 1.16;
+}
+.mk-grid p {
+  font-size: 0.895rem;
+  color: var(--text);
+  flex: 1;
+  margin: 8px 0 16px;
+}
+.mk-thumbnail {
+  position: relative;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  aspect-ratio: 5/3;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--soft);
+}
+.mk-thumbnail:focus-visible {
+  outline-offset: -4px;
+}
+.mk-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.46s ease;
+}
+.mk-thumbnail span {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  background: #102139de;
+  color: white;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #ffffff75;
+  backdrop-filter: blur(12px);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mk-thumbnail:hover img {
+    transform: scale(1.04);
+  }
+}
+.mk-cta,
+.mk-play button,
+.mk-play span,
+.mk-suggestion,
+.mk-modes button,
+.mk-coach {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.mk-cta {
+  border: 0;
+  background: var(--mx-from);
+  color: var(--mx-fg);
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.86rem;
+  font-weight: 720;
+  width: 100%;
+}
+.mk-cta svg:last-child {
+  margin-left: auto;
+}
+.mk-cta:hover {
+  background: var(--mx-to);
+}
+.mk-dialog {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(315px, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.modal.wide:has(.mk-dialog) {
+  width: min(1250px, calc(100vw - 32px));
+  max-height: 94dvh;
+}
+.mk-dialog.expanded {
+  grid-template-columns: 100%;
+}
+.mk-play {
+  min-width: 0;
+}
+.mk-play span {
+  font-weight: 700;
+  font-size: 0.84rem;
+}
+.mk-play button {
+  font-size: 0.78rem;
+  color: var(--ink);
+  background: var(--soft);
+  border-radius: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+}
+.mk-play button:hover,
+.mk-suggestion:hover {
+  background: var(--panel-blue);
+}
+.mk-play iframe {
+  display: block;
+  width: 100%;
+  height: clamp(385px, 61dvh, 710px);
+  margin: 10px 0;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: white;
+}
+.expanded .mk-play iframe {
+  height: 71dvh;
+}
+.mk-dialog .form {
+  gap: 12px;
+}
+.mk-dialog .field textarea {
+  resize: vertical;
+  min-height: 128px;
+  font-size: 0.92rem;
+  width: 100%;
+}
+.mk-dialog small,
+.mk-play small {
+  display: block;
+  line-height: 1.45;
+  font-size: 0.8rem;
+}
+.mk-dialog summary {
+  font-size: 0.84rem;
+  cursor: pointer;
+  font-weight: 700;
+}
+.mk-summary {
+  display: grid;
+  gap: 5px;
+  padding: 11px;
+  border-radius: 9px;
+  background: var(--soft);
+}
+.mk-summary button {
+  justify-self: start;
+}
+.mk-suggestion {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  margin-top: 8px;
+  line-height: 1.45;
+  font-size: 0.82rem;
+  border-radius: 9px;
+  padding: 9px 11px;
+  background: var(--soft);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.mk-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 10px;
+  padding: 4px;
+  background: var(--soft);
+  gap: 3px;
+}
+.mk-modes button {
+  min-height: 36px;
+  font-size: 0.83rem;
+  font-weight: 660;
+  border: 0;
+  color: var(--text);
+  padding: 5px;
+  background: transparent;
+  border-radius: 8px;
+}
+.mk-modes button[aria-pressed="true"],
+.mk-coach,
+.mk-dialog .btn.primary {
+  background: var(--mx-from);
+  color: var(--mx-fg);
+  border-color: transparent;
+}
+.mk-dialog .btn.primary:hover {
+  background: var(--mx-to);
+  color: var(--mx-fg);
+  filter: none;
+}
+.mk-compose .mk-modes {
+  margin-bottom: 10px;
+}
+.mk-compose .prompt-box textarea {
+  height: clamp(86px, 13dvh, 136px);
+  line-height: 1.45;
+}
+.chat-welcome.mk-welcome {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.mk-coach {
+  padding: 0 14px 0 3px;
+  border-radius: 12px;
+  line-height: 1.2;
+  font-weight: 700;
+  font-size: 0.91rem;
+}
+.mk-coach img {
+  object-fit: contain;
+  padding: 2px;
+}
+.provider-mark.buma {
+  background: #ffcf55;
+  color: #161b45;
+  font-weight: 850;
+}
+@container modules (max-width:790px) {
+  .mk-search {
+    float: none;
+    width: 100%;
+    margin: 0 0 14px;
+  }
+  .mk-grid {
+    gap: 14px;
+  }
+  .mx-tabs {
+    column-gap: 14px;
+  }
+}
+@container modules (max-width:560px) {
+  .mx-tabs {
+    column-gap: 10px;
+    justify-content: space-between;
+  }
+  .mx-tabs a {
+    font-size: 0.79rem;
+    min-height: 43px;
+    padding-block: 8px;
+  }
+  .mx-tabs a svg {
+    display: none;
+  }
+  .mx-tabs small {
+    font-size: 0.66rem;
+    min-width: 17px;
+    padding-inline: 3px;
+  }
+}
+@container modules (max-width:375px) {
+  .mx-tabs a small {
+    display: none;
+  }
+}
+@media (max-width: 840px) {
+  .mk-dialog {
+    grid-template-columns: 100%;
+    gap: 14px;
+  }
+  .modal.wide:has(.mk-dialog) {
+    width: calc(100vw - 12px);
+    max-width: calc(100vw - 12px);
+    padding: 12px;
+  }
+  .mk-play iframe {
+    height: 40dvh;
+    min-height: 260px;
+  }
+  .mk-play span {
+    font-size: 0.75rem;
+  }
+  .mk-play button {
+    font-size: 0.73rem;
+  }
+}

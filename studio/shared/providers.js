@@ -1,4 +1,5 @@
 export const providers = {
+  buma: { name: "Buma AI", endpoint: "https://platform.buma-ai.com/v1" },
   openai: { name: "OpenAI", endpoint: "https://api.openai.com/v1" },
   deepseek: { name: "DeepSeek", endpoint: "https://api.deepseek.com/v1" },
   anthropic: {

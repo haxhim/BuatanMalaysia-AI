@@ -32,6 +32,11 @@ import { projectDatabase } from "./project-database.js";
 import { projectArchive, starterDatabase } from "./project-archive.js";
 import { guardSchemaChange } from "./project-tables.js";
 import { templateLibraryRoute } from "./template-library.js";
+import {
+  enabledIntegrations,
+  integrationProject,
+  integrationsRoute,
+} from "./integrations.js";
 
 async function overview({ db, u, env }) {
   const org = await db.one(
@@ -60,7 +65,7 @@ async function overview({ db, u, env }) {
       );
     }
   }
-  const [projects, classrooms, assignments, usage, connections] =
+  const [projects, classrooms, assignments, usage, connections, integrations] =
     await Promise.all([
       db.all(
         "SELECT " +
@@ -87,10 +92,12 @@ async function overview({ db, u, env }) {
         u.institution,
       ),
       listConnections(db, u.id),
+      enabledIntegrations(db, u.id),
     ]);
   return json({
     personalAI: personalWorkspace(u),
     connections,
+    integrations,
     preferredConnection: u.preferred_connection,
     user: publicUser(u),
     institution: org.name,
@@ -118,22 +125,39 @@ async function projects(parts, b, ctx) {
     [, pid, action, ...rest] = parts,
     m = req.method;
   if (!pid && m === "POST") {
-    const key = b.template || "blank";
+    const integration = Object.hasOwn(b, "integration") ||
+      Object.hasOwn(b, "moduleTemplate") || Object.hasOwn(b, "moduleBuilder")
+      ? await integrationProject(b, ctx)
+      : null;
+    const key = integration ? "blank" : b.template || "blank";
     check(Object.hasOwn(TEMPLATES, key), 400, "Choose a supported template.");
     const pid = id();
-    const files = JSON.stringify(templatesFor(language)[key].files);
+    const files = JSON.stringify(
+      integration?.files ?? templatesFor(language)[key].files,
+    );
+    // Recheck the installed revision in the write, in case it was disabled or
+    // replaced while Studio was generating the project.
+    const guard = integration
+      ? " AND EXISTS(SELECT 1 FROM user_integrations WHERE id=? AND owner=? AND enabled=1 AND digest=?)"
+      : "";
     const batch = [
       [
-        "INSERT INTO projects(id,owner,name,description,template,files,updated) SELECT ?,?,?,?,?,?,? WHERE ?<>'guest' OR (SELECT COUNT(*) FROM projects WHERE owner=?)<12",
+        "INSERT INTO projects(id,owner,name,description,template,files,updated) SELECT ?,?,?,?,?,?,? WHERE (?<>'guest' OR (SELECT COUNT(*) FROM projects WHERE owner=?)<12)" + guard,
         pid,
         u.id,
-        string(b.name, "project name", 100),
-        string(b.description || "", "project goal", 2500, 0),
+        string(b.name ?? integration?.name, "project name", 100),
+        string(
+          b.description ?? integration?.description ?? "",
+          "project goal",
+          2500,
+          0,
+        ),
         key,
         files,
         now(),
         u.role,
         u.id,
+        ...(integration ? [b.integration, u.id, integration.digest] : []),
       ],
     ];
     if ((b.deploy ?? ctx.env.STUDIO_DEPLOY_TARGET === "docker") === true)
@@ -144,6 +168,17 @@ async function projects(parts, b, ctx) {
         pid,
       ]);
     const [inserted] = await db.batch(batch);
+    if (integration && !inserted.meta.changes)
+      check(
+        await db.one(
+          "SELECT 1 FROM user_integrations WHERE id=? AND owner=? AND enabled=1 AND digest=?",
+          b.integration,
+          u.id,
+          integration.digest,
+        ),
+        409,
+        "Module unavailable.",
+      );
     check(inserted.meta.changes, 409, "Sign in to create more projects.");
     return json({ id: pid }, 201);
   }
@@ -331,6 +366,8 @@ export async function api(req, env) {
       return await overview(ctx);
     if (parts[0] === "connections")
       return await connectionsRoute(parts, b, ctx);
+    if (parts[0] === "integrations")
+      return await integrationsRoute(parts, b, ctx);
     if (parts[0] === "projects") return await projects(parts, b, ctx);
     if (parts[0] === "templates")
       return await templateLibraryRoute(parts, b, ctx, projectArchive);

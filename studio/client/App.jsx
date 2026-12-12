@@ -22,7 +22,6 @@ import {
   Busy,
   api,
   nav,
-  roles,
   Empty,
 } from "./ui";
 import { Dashboard, Projects, NewProject } from "./Dashboard";
@@ -33,7 +32,11 @@ import { Workspace } from "./Workspace";
 import { StudioUpdateNotice } from "./StudioUpdates";
 import { Connections, connectionName } from "./Connections";
 
+import { Integrations, ModulePage, ModuleIcon } from "./Integrations";
+
 const labels = {
+  integrations: "Integrations",
+  module: "Modules",
   dashboard: "Dashboard",
   projects: "My projects",
   classrooms: "My classrooms",
@@ -67,6 +70,11 @@ function SearchBox({ close }) {
       "project/" + v.id,
       "projects",
     ]),
+    ...(data.integrations || []).map((m) => [
+      m.name,
+      "module/" + m.id,
+      "integrations",
+    ]),
     ...data.classrooms.map((v) => [v.name, "classroom/" + v.id, "classrooms"]),
     ...data.assignments.map((v) => [
       v.title,
@@ -77,6 +85,7 @@ function SearchBox({ close }) {
       "dashboard",
       "projects",
       "templates",
+      "integrations",
       "classrooms",
       "assignments",
       "help",
@@ -124,6 +133,7 @@ function SearchBox({ close }) {
   );
 }
 function Sidebar({ page, close }) {
+  const activeId = getRoute().split("/")[1];
   const { t, data } = useStudio();
   const guest = data.user.role === "guest",
     current =
@@ -161,7 +171,11 @@ function Sidebar({ page, close }) {
           <Icon name="close" />
         </button>
       </div>
-      <div className="side-navigation">
+      <div
+        className={
+          "side-navigation" + (data.integrations?.length ? " has-modules" : "")
+        }
+      >
         <div className="nav-group">
           <p>{t("Workspace")}</p>
           {links(["dashboard", "projects", "classrooms", "assignments"])}
@@ -170,12 +184,34 @@ function Sidebar({ page, close }) {
           <p>{t("Resources")}</p>
           {links([
             "templates",
+            "integrations",
             "help",
             ...(data.personalAI || data.connections.length
               ? ["connections"]
               : []),
           ])}
         </div>
+        {data.integrations?.length > 0 && (
+          <div className="nav-group">
+            <p>{t("Modules")}</p>
+            {data.integrations.map((m) => {
+              const active = page === "module" && activeId === m.id;
+              return (
+                <a
+                  key={m.id}
+                  title={m.name}
+                  className={"nav-item" + (active ? " selected" : "")}
+                  aria-current={active ? "page" : undefined}
+                  href={"#/module/" + m.id}
+                  onClick={close}
+                >
+                  <ModuleIcon workspace={m.workspace} size={19} />
+                  <span>{m.name}</span>
+                </a>
+              );
+            })}
+          </div>
+        )}
         {data.user.role === "admin" && (
           <div className="nav-group">
             <p>{t("Management")}</p>
@@ -298,7 +334,12 @@ function Shell({ route, offline, children }) {
           <i className="vline" />
           <span className="crumb">{t("Workspace")}</span>
           <Icon name="right" size={13} />
-          <strong>{t(labels[page] || "Workspace")}</strong>
+          <strong>
+            {(page === "module" &&
+              data.integrations?.find((m) => m.id === route.split("/")[1])
+                ?.name) ||
+              t(labels[page] || "Workspace")}
+          </strong>
           <div className="topbar-right">
             <button className="search-button" onClick={() => setSearch(true)}>
               <Icon name="search" size={15} />
@@ -372,6 +413,7 @@ export default function App() {
     [offline, setOffline] = useState(false),
     [toast, setToast] = useState(""),
     [creating, setCreating] = useState(""),
+    [moduleRequest, setModuleRequest] = useState(null),
     [boot, setBoot] = useState(0);
   const last = useRef("dashboard"),
     guard = useRef(null),
@@ -421,6 +463,11 @@ export default function App() {
       }
       last.current = next;
       setRoute(next);
+      setModuleRequest((draft) =>
+        draft && next.split("/")[1] === draft.id && next.startsWith("project/")
+          ? draft
+          : null,
+      );
       setCreating("");
       window.scrollTo(0, 0);
     };
@@ -474,6 +521,7 @@ export default function App() {
     refresh,
     notify,
     newProject: setCreating,
+    setModuleRequest,
     hosted: data?.hosted,
     guard,
   };
@@ -508,6 +556,11 @@ export default function App() {
       <Workspace
         key={page + id}
         id={id}
+        initialRequest={
+          moduleRequest?.owner === data.user.id && moduleRequest.id === id
+            ? moduleRequest
+            : null
+        }
         standalone={page === "preview"}
         showDeployment={page === "project" && section === "deploy"}
       />
@@ -516,6 +569,14 @@ export default function App() {
     switch (page) {
       case "projects":
         content = <Projects />;
+        break;
+      case "integrations":
+        content = <Integrations mine={id === "installed"} key={data.user.id} />;
+        break;
+      case "module":
+        content = (
+          <ModulePage id={id} section={section} key={data.user.id + id} />
+        );
         break;
       case "templates":
         content = <Projects templates />;

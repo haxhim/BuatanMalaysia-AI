@@ -27,6 +27,12 @@ Verified on 6 December 2026 with Node.js 24. Chrome, Firefox and WebKit exercise
 | Project database | Preview and live records were tested separately. Owner-side password edits took effect on the deployed app and revoked old sessions. The SaaS admin account could read activity counts. Its ordinary user could edit their own documents. |
 | Template sign-in | Independent app ZIPs started with a clean seed and generated distinct sign-in presets. Tests recovered and rotated the right credentials on both Studio and standalone installations. |
 
+## Verify the module marketplace
+
+Run `node --test tests/integrations.test.mjs tests/module-project.test.mjs tests/makers.test.mjs tests/module-builders.test.mjs` and the browser scenarios under `tests/browser/integrations.spec.mjs` and `tests/browser/module-activities.spec.mjs` after a local build. The offline browser tests intercept the official directory and exercise the real local file picker, manifest review, installation, saving, template preview, project creation and removal.
+
+For an end-to-end check with network access, open **Resources → Integrations** in a fresh Studio profile. Verify all four [official modules](https://github.com/haxhim/Buma-Marketplace/tree/main/modules), install each and confirm four sidebar entries. In each module inspect ten AI projects. Open a project, edit the starter message and verify no request reaches the provider before Send. Test a reviewed code change and a question in advisory mode. In Activities, check ten more templates, try an activity and mark it complete. Reload and verify progress. Check both languages. Create a project with deployment selected, open the published URL and try the activity in a fresh browser. Disable the module and verify the project still opens. Re-enable it and check its saved dashboard data. Verify a different user cannot see that data.
+
 ## Design references
 
 The corporate team's research considered how visitors find services and corporate news on PETRONAS. The member portal and shop drew on how membership and product pages organize private benefits, material details and editorial photography. The working templates use fictitious brands, original artwork and their own descriptions. [PETRONAS](https://www.petronas.com/) · [Soho House membership](https://www.sohohouse.com/en-us/membership) · [Royal Selangor](https://www.royalselangor.com/my/) · [Field Notes](https://fieldnotesbrand.com/products/original-kraft)

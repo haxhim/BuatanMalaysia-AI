@@ -7,6 +7,7 @@ import React, {
 } from "react";
 import {
   LayoutDashboard,
+  Puzzle,
   Folder,
   GraduationCap,
   ClipboardList,
@@ -83,6 +84,7 @@ import english from "./locales/en.json";
 import malay from "./locales/ms.json";
 const symbols = {
   dashboard: LayoutDashboard,
+  integrations: Puzzle,
   projects: Folder,
   classrooms: GraduationCap,
   assignments: ClipboardList,
@@ -386,6 +388,7 @@ export function useLoad(path, stamp = 0) {
   useEffect(() => {
     let live = true;
     set({ data: null, error: null });
+    if (!path) return;
     api(path)
       .then((data) => live && set({ data, error: null }))
       .catch((error) => live && set({ data: null, error }));
