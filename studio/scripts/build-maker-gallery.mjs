@@ -1,13 +1,21 @@
 import { chromium } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
-import { allMakerKinds } from "../shared/maker-kinds.js";
+import { websiteListing, websiteStarter } from "../shared/module-websites.js";
+import { allMakerKinds, websiteModules } from "../shared/maker-kinds.js";
 import { builderDocument } from "../shared/module-project.js";
 import assert from "node:assert/strict";
 
 // Render only the built-in, dependency-free sources. No repository URLs or
 // private dashboard records are involved in gallery generation.
 const kinds = process.argv.slice(2);
-const selected = kinds.length ? kinds : allMakerKinds;
+const sites = new Map();
+for (const [workspace, id] of Object.entries(websiteModules)) {
+  const pack = { workspace, id };
+  for (const entry of websiteListing(pack).websites) sites.set(entry.id, pack);
+}
+const selected = kinds.length
+  ? kinds.flatMap((kind) => kind === "--websites" ? [...sites.keys()] : [kind])
+  : [...allMakerKinds, ...sites.keys()];
 await mkdir("public/makers", { recursive: true });
 const browser = await chromium.launch({
   channel: process.env.STUDIO_CHROMIUM_CHANNEL || "chrome",
@@ -27,10 +35,12 @@ try {
     return route.abort();
   });
   for (const kind of selected) {
-    assert(allMakerKinds.includes(kind));
+    assert(allMakerKinds.includes(kind) || sites.has(kind));
     for (const lang of ["ms", "en"]) {
       await page.goto("about:blank");
-      await page.setContent(builderDocument(kind, lang));
+      await page.setContent(sites.has(kind)
+        ? websiteStarter(sites.get(kind), kind, lang, true).html
+        : builderDocument(kind, lang));
       await page.evaluate(async () => {
         await document.fonts.ready;
         await new Promise((resolve) =>

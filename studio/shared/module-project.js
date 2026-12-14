@@ -186,7 +186,10 @@ function setProjectCoach(files, manifest, item) {
     ) + "\n";
 }
 export function builderDocument(kind, lang) {
-  const { html, css, script } = getSource(kind, lang);
+  return inlineDocument(getSource(kind, lang));
+}
+
+export function inlineDocument({ html, css, script }) {
   const policy =
     "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; base-uri 'none'; form-action 'none'\">";
   return html

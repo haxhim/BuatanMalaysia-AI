@@ -50,7 +50,7 @@ Keep your Studio folder in place. If you move it, remove the old shortcut and ru
 
 ## Add a module in Studio
 
-Open **Resources → Integrations** (**Sumber → Integrasi**) and choose **Add module → Install module**. The [Buma Marketplace](https://github.com/haxhim/Buma-Marketplace/tree/main/modules) loads automatically. Each module appears in the sidebar with its own dashboard, ten interactive AI starter projects and ten practice activities. Every project and activity is available in Malay and English. You can use all four at once.
+Open **Resources → Integrations** (**Sumber → Integrasi**) and choose **Add module → Install module**. The [Buma Marketplace](https://github.com/haxhim/Buma-Marketplace/tree/main/modules) loads automatically. Each module appears in the sidebar with its own dashboard, ten interactive AI starter projects, ten practice activities and ten website templates. All three collections are available in Malay and English. You can use all four at once.
 
 | Module | On the dashboard | Example project |
 | --- | --- | --- |
@@ -59,6 +59,17 @@ Open **Resources → Integrations** (**Sumber → Integrasi**) and choose **Add 
 | Buma Uni | Move a campus bus departure and compare passenger wait times. Keep a final-year project log. | Rehearse an internship interview. |
 | Buma Business | Track sales, refunds and expenses. Schedule marketing content. | Compare two campaigns for a kuih shop. |
 
+### Start from a website
+
+In Studio 0.4.0 or later, open **Website templates** in an active Buma module or **Templates → Module templates** to browse all installed collections. Try the controls in a desktop or mobile preview. For example, Buma Kids has a virtual pet and a weekly habit tracker. Teens has a badminton tournament, Uni has an interactive shuttle map and Business has a tailoring service.
+
+- **Use template** opens the project form with the name and goal filled in. **Create project** also lists websites by module. The project gets its own HTML, CSS, JavaScript and editing guides.
+- **Save to My templates** stores a personal copy you can reuse or export as a ZIP. Copied projects and saved templates keep their original language after switching the interface or removing the module. The previews use temporary sample data. Creating a copy makes no AI request.
+
+![Buma Kids website gallery in Malay](studio/docs/screenshots/buma-websites.png)
+
+### Work with projects and activities
+
 Start on **Build with AI**. Try a working project, choose **Build features** for code changes or **Ask Buma** for guidance and open the AI workspace. Your first message is an editable draft. Connect a provider and press **Send instruction**. Review the proposed files and use **Apply changes** to update the preview. You can keep asking for changes, edit code yourself, and publish a saved revision with **Deploy**.
 
 Choose **Buma AI** in AI connections to use a Buma key with `https://platform.buma-ai.com/v1`. Load your available models or enter an enabled model ID such as `bm-balanced`. Other configured providers also work. The provider receives the project source, message, attachments and relevant conversation history when you send. Include only information you intend to share. Business and Uni can copy a visible summary into a draft on request. Dashboard records are never automatically attached.
@@ -66,6 +77,22 @@ Choose **Buma AI** in AI connections to use a Buma key with `https://platform.bu
 Open **Activities** to try an activity. Mark it complete to save progress, or select **Build with AI** to open the activity source with a suggested message. Select **Deploy this project when created** to publish on your Studio host. The generated project uses the language selected at creation. Your private dashboard records stay separate. Each activity starts fresh when you reload it.
 
 Choose **Add from GitHub or file** for a public repository or a local `buma.json`. Review the source and contents before installation. Only validated module data is imported. Studio supplies the interactive tools and never executes code downloaded from a module repository. Once installed, the dashboard and project templates work without GitHub. Use **Installed** to disable a module without losing its data. Removing a module deletes its dashboard and progress, while projects and published apps remain independent.
+
+## Work with code
+
+Open **Code** in a project. Quick open, project search and **Check code** also work without a model. Search works on the current draft, including unsaved edits. Check code sends that draft to your Studio host for static analysis of HTML, JavaScript, JSON, CSS and local references. Choose an issue to jump to the source or **Draft a fix request** to prepare a message you can edit before sending.
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl or ⌘ + P | Open a source file by name or path |
+| Ctrl or ⌘ + Shift + F | Search across project files, then use the arrow keys and Enter |
+| Ctrl or ⌘ + K | Describe an edit to a selection, or an insertion at the cursor |
+| Alt or Option + `\` | Request an AI completion at the cursor |
+| Tab or Esc | Accept the visible suggestion at the cursor or discard it |
+
+In **Developer** mode, choose **Plan** to outline a change, **Review code** to look for defects, or **Agent** to work across files. Plan and Review are read-only for the assistant. **Use this plan** creates an editable instruction. Inline edits and completions are requested explicitly. Like sending an instruction, they save the draft first and share project context with the selected provider. A tool-using request can involve several model calls and may incur provider charges.
+
+Use **Inspect file changes** to compare lines and check the selected files together. Uncheck files to exclude them, then choose **Apply selected**. Check for missing dependencies before accepting a subset. **Apply changes** in chat accepts the entire proposal. Until the next save, **Undo AI changes** restores the source immediately before the last accepted edit. It works across reloads. Database records and published apps keep their own state. Exercise the change in Preview before you deploy.
 
 ## License
 

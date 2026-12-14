@@ -89,7 +89,8 @@ test("A guest connects an API in Malay, switches sources in the builder and runs
   await button(page, "Open project Corporate website").click();
   await page.getByLabel("Project instruction").fill("Build a working counter");
   await button(page, "Model and mode").first().click();
-  await button(dialog, "Add AI connection").click();
+  await button(dialog, "Use my own API key").click();
+  await expect(dialog.locator(".plan-intro")).toHaveCount(0);
   await dialog
     .getByLabel("AI provider", { exact: true })
     .selectOption("custom");

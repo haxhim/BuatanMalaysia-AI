@@ -1,3 +1,4 @@
+import { websiteListing, websiteStarter } from "../shared/module-websites.js";
 import {allMakerKinds} from "../shared/maker-kinds.js";
 import { z } from "zod";
 import { builderProject, moduleProject } from "../shared/module-project.js";
@@ -96,7 +97,7 @@ async function review(source, value, expectedId) {
   const result = moduleSchema.safeParse(value);
   check(result.success && (!expectedId || result.data.id === expectedId), 422, invalidManifest);
   const manifest = result.data;
-  return { source, digest: await digest(JSON.stringify(manifest)), manifest };
+  return { source, digest: await digest(JSON.stringify(manifest)), manifest, ...websiteListing(manifest) };
 }
 
 function repository(value) {
@@ -244,24 +245,44 @@ async function install(b, { db, u }) {
   return json({ id: row.id }, 201);
 }
 
-export function enabledIntegrations(db, owner) {
-  return db.all(
-    "SELECT id,json_extract(manifest,'$.name') AS name,json_extract(manifest,'$.theme') AS theme,json_extract(manifest,'$.workspace') AS workspace FROM user_integrations WHERE owner=? AND enabled=1 ORDER BY name,id",
+export async function enabledIntegrations(db, owner) {
+  const rows = await db.all(
+    "SELECT id,module_id,json_extract(manifest,'$.name') AS name,json_extract(manifest,'$.theme') AS theme,json_extract(manifest,'$.workspace') AS workspace FROM user_integrations WHERE owner=? AND enabled=1 ORDER BY name,id",
     owner,
   );
+  return rows.map(({ module_id, ...pack }) => ({
+    ...pack, ...websiteListing({ id: module_id, workspace: pack.workspace }),
+  }));
 }
 
-export async function integrationProject(b, { db, u, language }) {
-  check(typeof b.integration === "string", 400, "Invalid request.");
+async function activePack(key, { db, u }) {
+  check(typeof key === "string", 400, "Invalid request.");
   const row = await db.one(
     "SELECT manifest,digest FROM user_integrations WHERE id=? AND owner=? AND enabled=1",
-    b.integration,
+    key,
     u.id,
   );
   check(row, 404, unavailable);
-  const manifest = JSON.parse(row.manifest);
-  const fromBuilder = Object.hasOwn(b, "moduleBuilder");
-  check(fromBuilder !== Object.hasOwn(b, "moduleTemplate"), 400, "Invalid request.");
+  return { manifest: JSON.parse(row.manifest), digest: row.digest };
+}
+
+function website(manifest, id, language, preview) {
+  const project = websiteStarter(manifest, id, language, preview);
+  check(project, 400, "Choose a template from this module.");
+  return project;
+}
+
+export async function integrationProject(b, ctx) {
+  const { manifest, digest } = await activePack(b.integration, ctx);
+  const { language } = ctx;
+  const selectors = ["moduleBuilder", "moduleTemplate", "moduleWebsite"]
+    .filter((key) => Object.hasOwn(b, key));
+  check(selectors.length === 1, 400, "Invalid request.");
+  if (selectors[0] === "moduleWebsite") {
+    const project = website(manifest, b.moduleWebsite, language, false);
+    return { ...project, files: safeFiles(project.files), digest };
+  }
+  const fromBuilder = selectors[0] === "moduleBuilder";
   if (fromBuilder)
     check(
       manifest.builders?.some((entry) => entry.kind === b.moduleBuilder),
@@ -279,7 +300,7 @@ export async function integrationProject(b, { db, u, language }) {
   const project = fromBuilder
     ? builderProject(manifest, b.moduleBuilder, language)
     : moduleProject(manifest, b.moduleTemplate, language);
-  return { ...project, files: safeFiles(project.files), digest: row.digest };
+  return { ...project, files: safeFiles(project.files), digest };
 }
 
 async function moduleState(key, b, { db, u, req }) {
@@ -324,11 +345,10 @@ export async function integrationsRoute(parts, b, ctx) {
       u.id,
     );
     return json({
-      installed: rows.map((row) => ({
-        ...row,
-        enabled: !!row.enabled,
-        manifest: JSON.parse(row.manifest),
-      })),
+      installed: rows.map((row) => {
+        const manifest = JSON.parse(row.manifest);
+        return { ...row, enabled: !!row.enabled, manifest, ...websiteListing(manifest) };
+      }),
     });
   }
   if (!key && method === "POST") return install(b, ctx);
@@ -344,6 +364,10 @@ export async function integrationsRoute(parts, b, ctx) {
     const source = repository(b.repository);
     await rate(db, "module-review:" + u.id, 20, 60000);
     return json(await discover(source));
+  }
+  if (parts.length === 4 && action === "websites" && method === "GET") {
+    const { manifest } = await activePack(key, ctx);
+    return json(website(manifest, parts[3], ctx.language, true));
   }
   if (parts.length === 3 && action === "state" && ["GET", "PUT"].includes(method))
     return moduleState(key, b, ctx);

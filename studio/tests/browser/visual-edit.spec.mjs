@@ -277,6 +277,8 @@ test("A membership hero photograph can be edited from its title beneath the deco
     inspector.getByRole("combobox", { name: "Project image" }),
   ).toHaveValue(/assets\/uploads\//);
   await button(inspector, "Apply").click();
+  await expect(inspector).toHaveCount(0);
+  await expect(button(page, "Undo visual change")).toBeEnabled();
   const heroPhoto = frame.locator(".club-hero > img");
   await expect(heroPhoto).toHaveAttribute(
     "alt",

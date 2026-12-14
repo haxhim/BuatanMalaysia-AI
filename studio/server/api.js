@@ -22,6 +22,7 @@ import {
 } from "./connections.js";
 import { classroomRoute, assignmentRoute, invitation } from "./classrooms.js";
 import { manageDeployment } from "./deployment.js";
+import { inspectSource } from "./agent-tools.js";
 import { agentRoute, history, cleanRuns } from "./agent.js";
 import {
   serveProjectAsset,
@@ -127,7 +128,8 @@ async function projects(parts, b, ctx) {
     m = req.method;
   if (!pid && m === "POST") {
     const integration = Object.hasOwn(b, "integration") ||
-      Object.hasOwn(b, "moduleTemplate") || Object.hasOwn(b, "moduleBuilder")
+      Object.hasOwn(b, "moduleTemplate") || Object.hasOwn(b, "moduleBuilder") ||
+      Object.hasOwn(b, "moduleWebsite")
       ? await integrationProject(b, ctx)
       : null;
     const key = integration ? "blank" : b.template || "blank";
@@ -193,6 +195,10 @@ async function projects(parts, b, ctx) {
   }
   if (["deployment", "payments", "payment-check", "runtime"].includes(action))
     return manageDeployment(p, action, b, ctx);
+  if (action === "check" && m === "POST") {
+    // Work on a bounded draft without sending it to an AI provider or saving it.
+    return json(inspectSource(safeFiles(b.files)));
+  }
   if (action === "runs") return agentRoute(p, rest, b, ctx);
   if (action === "media-upload" && !rest.length && m === "POST")
     return uploadProjectImage(p, ctx);
@@ -298,7 +304,7 @@ async function projects(parts, b, ctx) {
     );
     await db.batch([
       [
-        "UPDATE runs SET prompt='',attachments='[]',changes='{}',message='',events='[]',charged=CASE WHEN state IN ('queued','running') THEN 0 ELSE charged END,state=CASE WHEN state IN ('queued','running','approval') THEN 'stopped' ELSE state END WHERE project=?",
+        "UPDATE runs SET prompt='',target=NULL,checkpoint=NULL,attachments='[]',changes='{}',message='',events='[]',charged=CASE WHEN state IN ('queued','running') THEN 0 ELSE charged END,state=CASE WHEN state IN ('queued','running','approval') THEN 'stopped' ELSE state END WHERE project=?",
         pid,
       ],
       ["DELETE FROM projects WHERE id=? AND owner=?", pid, u.id],

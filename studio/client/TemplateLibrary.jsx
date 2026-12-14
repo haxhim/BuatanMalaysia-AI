@@ -19,6 +19,7 @@ import {
   useLoad,
   useStudio,
 } from "./ui";
+import WebsiteTemplates, { websiteGroups } from "./WebsiteTemplates";
 import "./template-library.css";
 
 const curated = {
@@ -528,9 +529,10 @@ export default function TemplateLibrary() {
     [preview, setPreview] = useState(null),
     [selected, setSelected] = useState(null);
   const saved = useLoad("templates", data.user.id);
-  const mine =
-    typeof window !== "undefined" &&
-    window.location.hash.split("/")[2] === "mine";
+  const tab = typeof window !== "undefined" && window.location.hash.split("/")[2];
+  const mine = tab === "mine", modules = tab === "modules";
+  const groups = websiteGroups(data.integrations);
+  const total = groups.reduce((sum, group) => sum + group.websites.length, 0);
   const count = saved.data?.templates.length;
   return (
     <section className="template-library">
@@ -549,7 +551,7 @@ export default function TemplateLibrary() {
         }
       />
       <nav className="library-nav" aria-label={t("Template collections")}>
-        <a href="#/templates" aria-current={!mine ? "page" : undefined}>
+        <a href="#/templates" aria-current={!mine && !modules ? "page" : undefined}>
           <Icon name="templates" size={16} />
           {t("Studio templates")}
           <span>{Object.keys(curated).length}</span>
@@ -559,12 +561,15 @@ export default function TemplateLibrary() {
           {t("My templates")}
           {count !== undefined && <span>{count}</span>}
         </a>
-        <a href="#/integrations">
+        <a href="#/templates/modules" aria-current={modules ? "page" : undefined}>
           <Icon name="integrations" size={16} />
           {t("Module templates")}
+          {total > 0 && <span>{total}</span>}
         </a>
       </nav>
-      {mine ? (
+      {modules ? (
+        <WebsiteTemplates groups={groups} onSaved={saved.reload} />
+      ) : mine ? (
         <SavedLibrary list={saved} onUse={setSelected} />
       ) : (
         <>

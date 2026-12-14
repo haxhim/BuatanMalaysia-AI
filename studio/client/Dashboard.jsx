@@ -16,14 +16,30 @@ import {
   ago,
   dateText,
 } from "./ui";
+import { websiteCover, websiteGroups } from "./WebsiteTemplates";
 import TemplateLibrary, {
   ExportTemplateButton,
   SaveTemplateForm,
 } from "./TemplateLibrary";
 
 export function NewProject({ initial = "blank", close }) {
-  const { t, refresh, data } = useStudio();
+  const { t, refresh, data, lang } = useStudio();
   const [type, setType] = useState(initial);
+  const groups = websiteGroups(data.integrations);
+  const sites = groups.flatMap((pack) =>
+    pack.websites.map((entry) => ({ ...entry, integration: pack.id })),
+  );
+  const findSite = (id) => sites.find((entry) => entry.id === id);
+  const website = findSite(type);
+  const title = (id) => id === "blank" ? "" : findSite(id)?.name[lang] ?? t(templateInfo[id]?.name);
+  const goal = (id) => findSite(id)?.goal[lang] || "";
+  const [name, setName] = useState(() => title(initial));
+  const [description, setDescription] = useState(() => goal(initial));
+  function choose(id) {
+    if (!name || name === title(type)) setName(title(id));
+    if (!description || description === goal(type)) setDescription(goal(id));
+    setType(id);
+  }
   return (
     <Modal title={t("Create project")} close={close}>
       <Form
@@ -32,7 +48,9 @@ export function NewProject({ initial = "blank", close }) {
         onSubmit={async (b) => {
           const p = await api("projects", "POST", {
             ...b,
-            template: type,
+            ...(website
+              ? { integration: website.integration, moduleWebsite: website.id }
+              : { template: type }),
             deploy: b.deploy === "on",
           });
           await refresh();
@@ -47,9 +65,8 @@ export function NewProject({ initial = "blank", close }) {
             maxLength={100}
             autoFocus
             placeholder={t("e.g. My membership portal")}
-            defaultValue={
-              initial === "blank" ? "" : t(templateInfo[initial]?.name)
-            }
+            value={name}
+            onChange={(e) => setName(e.target.value)}
           />
         </Field>
         <fieldset>
@@ -60,7 +77,7 @@ export function NewProject({ initial = "blank", close }) {
                 type="button"
                 className={type === k ? "selected" : ""}
                 key={k}
-                onClick={() => setType(k)}
+                onClick={() => choose(k)}
                 aria-pressed={type === k}
               >
                 <Icon name={v.icon} />
@@ -70,9 +87,31 @@ export function NewProject({ initial = "blank", close }) {
             ))}
           </div>
         </fieldset>
+        {groups.length > 0 && (
+          <Field label={t("Website templates")}>
+            <select value={website?.id || ""} onChange={(e) => choose(e.target.value || "blank")}>
+              <option value="">{t("Choose a website from a module")}</option>
+              {groups.map((pack) => (
+                <optgroup label={pack.name} key={pack.id}>
+                  {pack.websites.map((entry) => (
+                    <option value={entry.id} key={entry.id}>{entry.name[lang]}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </Field>
+        )}
+        {website && (
+          <div className="web-choice">
+            <img src={websiteCover(website.id, lang)} alt="" />
+            <small>{website.goal[lang]}</small>
+          </div>
+        )}
         <Field label={t("Project goal")}>
           <textarea
             name="description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
             rows="3"
             maxLength={2500}
             placeholder={t("What would you like to build?")}

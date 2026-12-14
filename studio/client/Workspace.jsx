@@ -24,13 +24,28 @@ import { VisualPreview } from "./VisualPreview";
 import { useVisualDraft } from "./visual-draft";
 import { ThinkingRobot } from "./ThinkingRobot";
 import { CoachWelcome, ModeButtons, projectCoach } from "./ModuleBuilder";
-import { SchemaProposal } from "./SchemaProposal";
+import { ProjectSearch } from "./ProjectSearch";
+import { CodingBar, InlinePrompt, ProjectChecks, ReviewFiles, workflows } from "./CodingTools";
 import { CodeEditor } from "./CodeEditor";
 import { validProjectPath, assetType } from "../shared/project-paths.js";
 import { DeploymentPanel } from "./DeploymentPanel";
 import { ProjectDatabase } from "./ProjectDatabase";
 import { ManageUsage, planStatus } from "./ChatGPT";
 import { ConnectionEditor, connectionName } from "./Connections";
+
+// Only an exact, short insertion can be accepted from the editor with Tab.
+// Long suggestions and all replacements still use the full review dialog.
+function suggestionFor(run, source, path) {
+  if (run?.workflow !== "complete" || run.state !== "approval" || run.target?.path !== path ||
+      typeof source !== "string" || typeof run.changes[path] !== "string") return null;
+  const { from } = run.target;
+  const saved = source.replace(/\r\n?/g, "\n");
+  const next = run.changes[path].replace(/\r\n?/g, "\n");
+  const text = next.slice(from, from + next.length - saved.length);
+  if (text.length > 600 || !text.trim() || text.split("\n").length > 8 ||
+      next !== saved.slice(0, from) + text + saved.slice(from)) return null;
+  return { from, text };
+}
 
 const starters = [
   "Build a membership portal.",
@@ -64,7 +79,12 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
     [saving, setSaving] = useState(false),
     [logs, setLogs] = useState([]),
     [output, setOutput] = useState(false);
+  const [workflow, setWorkflow] = useState("build"),
+    [inline, setInline] = useState(null),
+    [jump, setJump] = useState(null),
+    [applying, setApplying] = useState(false);
   const editorSearch = useRef(null),
+    selectionRef = useRef(null),
     draftRef = useRef(null),
     fileInput = useRef(null),
     chatEnd = useRef(null),
@@ -129,6 +149,7 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
       setRuns(result.runs);
       if (replace) {
         setP(result.project);
+        setTabs(old => old.filter(name => Object.hasOwn(result.project.files, name)));
         setFiles(result.project.files);
         setMode((m) =>
           result.project.modes.includes(m) ? m : result.project.modes[0] || "",
@@ -227,15 +248,28 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
   };
   const execute = async (rid) => {
     await api(path + "/runs/" + rid + "/execute", "POST");
-    await read();
+    const updated = await read();
     await refresh();
+    return updated?.runs.find(run => run.id === rid);
   };
+  const completion = React.useMemo(() =>
+    active?.revision === p?.revision && !dirty && !applying
+      ? suggestionFor(active, files[file], file) : null,
+    [active, p?.revision, dirty, applying, files, file]);
   const isGuest = data.user.role === "guest";
   const allowPersonal = data.personalAI && !p?.assignment;
   const connection =
     allowPersonal &&
     data.connections.find((c) => c.id === data.preferredConnection);
   const plan = connection?.kind === "chatgpt";
+  useEffect(() => {
+    if (!data.chatGPT || !allowPersonal || typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel("studio-ai-connections");
+    channel.onmessage = (event) => {
+      if (event.data === "connected") refresh().catch((e) => setError(e.message));
+    };
+    return () => channel.close();
+  }, [data.chatGPT, allowPersonal, refresh]);
   const availableModels = connection
     ? [connection.model]
     : isGuest
@@ -244,6 +278,20 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
   const model = availableModels.includes(institutionModel)
     ? institutionModel
     : availableModels[0] || "";
+  const reason = !p?.modes.length
+    ? "AI assistance is turned off for this assignment."
+    : !data.enabled
+      ? "AI access is paused by your administrator."
+      : connection
+        ? (plan ? planStatus(connection) : "")
+        : isGuest
+          ? data.chatGPT ? "Connect ChatGPT or a provider key to start." : "Connect your own API key to use the assistant without signing in."
+          : !data.configured || !availableModels.length
+            ? "Your institution needs an AI provider. Contact your administrator."
+            : data.usage.used >= data.usage.limit
+              ? "Your AI allowance is exhausted. Contact your administrator."
+              : "";
+  const blocked = !!reason || selecting;
   async function selectConnection(connectionId) {
     setSelecting(true);
     try {
@@ -257,37 +305,119 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
       setSelecting(false);
     }
   }
-  const send = async (text = prompt, attach = attachments) => {
+  const send = async (text = prompt, attach = attachments, target = null, complete = false) => {
     if (!text.trim() || active || sending) return;
     setSending(true);
     try {
-      if (!(await save())) return;
+      const saved = await save();
+      if (!saved) return;
+      setError("");
       const result = await api(path + "/runs", "POST", {
         prompt: text,
+        revision: saved,
+        workflow: complete ? "complete" : target ? "inline" : mode === "developer" ? workflow : "build",
+        target,
         attachments: attach,
         mode,
         model,
         connectionId: connection?.id || null,
       });
-      setPrompt("");
-      setAttachments([]);
+      if (target) setInline(null);
+      else {
+        setPrompt("");
+        setAttachments([]);
+      }
       await read();
-      await execute(result.id);
+      const finished = await execute(result.id);
+      if (target && finished?.state === "approval") {
+        if (!complete || !suggestionFor(finished, files[target.path], target.path)) {
+          setChangeRun(finished);
+          setModal("changes");
+        }
+      } else if (target && finished?.state === "failed") setError(finished.message);
     } catch (e) {
       setError(e.message);
     } finally {
       setSending(false);
     }
   };
-  const runAction = (r, action) =>
+  const runAction = (r, action, paths) =>
     take(async () => {
-      if (action === "approve" && (dirty || visualPendingRef.current))
+      const write = action === "approve" || action === "undo";
+      if (write && (dirty || visualPendingRef.current || savingRef.current || visualJournal.uploading))
         throw Error("Save or revert your edits before applying a proposal.");
-      await api(path + "/runs/" + r.id + "/" + action, "POST");
-      await read(action === "approve");
-      await refresh();
-      setModal("");
+      if (write && applying) return;
+      if (write) setApplying(true);
+      try {
+        await api(path + "/runs/" + r.id + "/" + action, "POST", paths ? { paths } : {});
+        await read(write);
+        if (action === "approve" && completion && r.workflow === "complete") {
+          const end = completion.from + completion.text.length;
+          setJump({ path: file, from: end, to: end });
+        }
+        await refresh();
+        setModal("");
+      } finally {
+        if (write) setApplying(false);
+      }
     });
+  function startInline() {
+    const target = selectionRef.current?.();
+    if (!target || active || sending || mode !== "developer") return;
+    if (target.to - target.from > 16000) {
+      setError("Select up to 16,000 characters in one source file.");
+      return;
+    }
+    setInline({ target, source: files[target.path] });
+  }
+  function requestCompletion() {
+    const target = selectionRef.current?.();
+    if (mode !== "developer" || !target || blocked || active || sending || saving) return;
+    if (target.from !== target.to) {
+      setError("Place the cursor without selecting text.");
+      return;
+    }
+    setJump(target);
+    send(t("Complete the code at the cursor."), [], target, true);
+  }
+  function jumpTo(match) {
+    setModal("");
+    selectFile(match.path);
+    setJump(match);
+  }
+  function draftRequest(text) {
+    if (prompt.trim() && !window.confirm(t("Replace your current draft instruction?"))) return;
+    setModal("");
+    setWorkflow("build");
+    setPrompt(text.slice(0, 8000));
+    setSmall("chat");
+    requestAnimationFrame(() => draftRef.current?.focus());
+  }
+  if (inline && (view !== "code" || inline.target.path !== file || files[file] !== inline.source || mode !== "developer"))
+    setInline(null);
+  useEffect(() => {
+    if (view !== "code" || modal || standalone || !p || applying) return;
+    const shortcut = e => {
+      if (e.isComposing || e.repeat) return;
+      if (e.altKey && !e.metaKey && !e.ctrlKey && e.code === "Backslash" &&
+          e.target.closest(".cm-content") && mode === "developer") {
+        e.preventDefault();
+        requestCompletion();
+        return;
+      }
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === "k" && !e.shiftKey && selectionRef.current && mode === "developer") {
+        e.preventDefault();
+        startInline();
+      } else if ((key === "p" && !e.shiftKey) || (key === "f" && e.shiftKey)) {
+        e.preventDefault();
+        setModal(key === "p" ? "quick" : "search");
+      }
+    };
+    window.addEventListener("keydown", shortcut, true);
+    return () => window.removeEventListener("keydown", shortcut, true);
+  });
   function selectFile(n) {
     if (!leaveVisual()) return;
     setFile(n);
@@ -347,20 +477,6 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
         <Preview projectId={p.id} files={files} refresh={reload} />
       </main>
     );
-  const reason = !p.modes.length
-    ? "AI assistance is turned off for this assignment."
-    : !data.enabled
-      ? "AI access is paused by your administrator."
-      : connection
-        ? (plan ? planStatus(connection) : "")
-        : isGuest
-          ? data.chatGPT ? "Connect ChatGPT or a provider key to start." : "Connect your own API key to use the assistant without signing in."
-          : !data.configured || !availableModels.length
-            ? "Your institution needs an AI provider. Contact your administrator."
-            : data.usage.used >= data.usage.limit
-              ? "Your AI allowance is exhausted. Contact your administrator."
-              : "";
-  const blocked = !!reason || selecting;
   const allowanceText = plan
     ? connectionName(connection)
     : connection
@@ -446,7 +562,7 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
           runs.map((r) => (
             <article className="turn" key={r.id}>
               <div className="bubble">
-                <small>{t("You")}</small>
+                <small>{t("You")}{r.mode === "developer" && r.workflow !== "build" && " · " + t(workflows[r.workflow])}</small>
                 <p>{r.prompt}</p>
                 {r.attachments.length > 0 && (
                   <small>{r.attachments.join(", ")}</small>
@@ -486,6 +602,17 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
                     {t("Inspect file changes")} ({Object.keys(r.changes).length}
                     )
                   </button>
+                )}
+                {r.state === "completed" && r.workflow === "plan" && mode === "developer" && !active && (
+                  <Btn icon="ai" onClick={() => draftRequest(t("Implement this plan and check the result.") + "\n\n" + r.message)}>
+                    {t("Use this plan")}
+                  </Btn>
+                )}
+                {!!r.canUndo && r.revision + 1 === p.revision && !active && (
+                  <Btn disabled={dirty || saving || visualPending || applying} onClick={() => {
+                    if (window.confirm(t("Undo this AI edit? This restores the previous source files only.")))
+                      runAction(r, "undo");
+                  }}>{t("Undo AI changes")}</Btn>
                 )}
                 {r.state === "approval" && (
                   <div className="actions">
@@ -549,20 +676,19 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
             <span>
               {t(reason)}{" "}
               {plan && allowPersonal && data.enabled ? (
-                <a href="#/connections">{t("Manage connections")}</a>
+                <a href="#/connections" target="_blank" rel="noreferrer">{t("Manage connections")}</a>
               ) : allowPersonal && data.enabled ? (
-                <button
-                  className="text-btn"
-                  onClick={() =>
-                    setModal(data.connections.length ? "options" : "connect")
-                  }
-                >
-                  {t(
-                    data.connections.length
-                      ? "Choose an AI connection"
-                      : data.chatGPT ? "Add AI connection" : "Use my own API key",
+                <>
+                  {data.chatGPT && !data.connections.length && (
+                    <><a href="#/connections" target="_blank" rel="noreferrer">{t("AI connections")}</a>{" · "}</>
                   )}
-                </button>
+                  <button
+                    className="text-btn"
+                    onClick={() => setModal(data.connections.length ? "options" : "connect")}
+                  >
+                    {t(data.connections.length ? "Choose an AI connection" : "Use my own API key")}
+                  </button>
+                </>
               ) : data.user.role === "admin" && !data.configured ? (
                 <a href="#/admin">{t("Configure provider")}</a>
               ) : null}
@@ -581,13 +707,23 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
           </button>
         ))}
         <div className="prompt-box">
+          {mode === "developer" && (
+            <div className="workflow-options" role="group" aria-label={t("Coding action")}>
+              {["build", "plan", "review"].map(key => (
+                <button type="button" key={key} aria-pressed={workflow === key}
+                  onClick={() => setWorkflow(key)}>{t(workflows[key])}</button>
+              ))}
+            </div>
+          )}
           <textarea
             aria-label={t("Project instruction")}
             ref={draftRef}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
             maxLength={8000}
-            placeholder={t("Describe your next change…")}
+            placeholder={t(mode === "developer" && workflow === "plan" ? "What should the plan cover?"
+              : mode === "developer" && workflow === "review" ? "What should I review?"
+              : "Describe your next change…")}
             onKeyDown={(e) => {
               if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !blocked)
                 send();
@@ -652,7 +788,7 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
   );
   const saveState = t(saving ? "Saving…" : visualPending ? "Unapplied visual edit" : dirty ? "Unsaved changes" : "Saved");
   return (
-    <div className={"builder small-" + smallPane}>
+    <div className={"builder small-" + smallPane} inert={applying || undefined} aria-busy={applying}>
       <header className="builder-top">
         <a
           className="builder-brand"
@@ -943,6 +1079,11 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
                       </Btn>
                     </div>
                   </div>
+                  <CodingBar onSearch={value => setModal(value === "file" ? "quick" : "search")}
+                    onCheck={() => setModal("checks")} onEdit={startInline}
+                    canEdit={mode === "developer" && !assetType(file)}
+                    onComplete={blocked ? null : requestCompletion}
+                    busy={!!active || sending || saving} />
                   <div className="file-tabs">
                     {[...new Set([...opened, file])].map((n) => (
                       <div key={n} className={file === n ? "selected" : ""}>
@@ -970,6 +1111,18 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
                       onClick={() => setModal("newfile")}
                     />
                   </div>
+                  {inline && inline.target.path === file && inline.source === files[file] && mode === "developer" && (
+                    <InlinePrompt target={inline.target} reason={reason} disabled={blocked || sending || !!active || saving}
+                      close={() => { setJump(inline.target); setInline(null); }}
+                      submit={text => send(text, [], inline.target)} />
+                  )}
+                  {completion && (
+                    <div className="completion-strip">
+                      <span>{t("Code suggestion")}</span>
+                      <button onClick={() => runAction(active, "approve")}>{t("Accept")} <kbd>Tab</kbd></button>
+                      <button onClick={() => runAction(active, "discard")}>{t("Discard")} <kbd>Esc</kbd></button>
+                    </div>
+                  )}
                   {assetType(file) ? (
                     <div className="source-asset">
                       {assetType(file).startsWith("image/") && (
@@ -1003,6 +1156,11 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
                         )
                       }
                       searchRef={editorSearch}
+                      selectionRef={selectionRef}
+                      jump={jump}
+                      onJumped={setJump}
+                      completion={completion}
+                      onComplete={accept => runAction(active, accept ? "approve" : "discard")}
                     />
                   )}
                 </>
@@ -1080,9 +1238,16 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
                     ))}
                   </select>
                 </Field>
-                <Btn icon="plus" onClick={() => setModal("connect")}>
-                  {t("Add AI connection")}
-                </Btn>
+                <div className="actions">
+                  <Btn icon="plus" onClick={() => setModal("connect")}>
+                    {t("Use my own API key")}
+                  </Btn>
+                  {data.chatGPT && (
+                    <a href="#/connections" className="link-btn" target="_blank" rel="noreferrer">
+                      {t("AI connections")}
+                    </a>
+                  )}
+                </div>
               </>
             )}
             <Field label={t("Operating mode")}>
@@ -1212,23 +1377,20 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
           )}
         </Modal>
       )}
+      {(modal === "quick" || modal === "search") && (
+        <ProjectSearch initialMode={modal === "quick" ? "file" : "text"} files={files}
+          close={() => setModal("")} onJump={jumpTo} />
+      )}
+      {modal === "checks" && (
+        <ProjectChecks projectPath={path} files={files} close={() => setModal("")} onJump={jumpTo}
+          onFix={mode === "developer" && !active ? issues => draftRequest(
+            t("Fix these findings and recheck the affected files.") + "\n" +
+            issues.map(item => item.path + ":" + item.line + ":" + item.column + " " + t(item.message)).join("\n")
+          ) : null} />
+      )}
       {modal === "changes" && changeRun && (
-        <Modal title={t("AI file changes")} wide close={() => setModal("")}>
-          <p>{changeRun.message}</p>
-          <SchemaProposal changes={changeRun.changes} previous={changeRun.state === "approval" ? p.files : null} />
-          {Object.entries(changeRun.changes).map(([n, s]) => (
-            <details key={n} open>
-              <summary>{n}</summary>
-              {changeRun.state === "approval" && files[n] && (
-                <details>
-                  <summary>{t("Current version")}</summary>
-                  <pre className="source-read">{files[n]}</pre>
-                </details>
-              )}
-              <pre className="source-read">{s}</pre>
-            </details>
-          ))}
-        </Modal>
+        <ReviewFiles run={changeRun} project={p} projectPath={path} close={() => setModal("")}
+          apply={paths => runAction(changeRun, "approve", paths)} locked={applying || saving} error={error} />
       )}
     </div>
   );

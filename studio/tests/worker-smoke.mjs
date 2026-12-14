@@ -288,6 +288,17 @@ try {
     ],
     png,
   );
+  // Restoring source must leave the published revision alone.
+  const diagnostic = await call("learner", route + "/check", "POST", {
+    files: { "index.html": "<h1>Kuiz</h1>", "app.js": "const value = ;" },
+  });
+  assert.equal(diagnostic.diagnostics[0].code, "js");
+  await call("learner", route + "/runs/" + q.id + "/undo", "POST", {});
+  const restored = await call("learner", route);
+  assert.equal(restored.project.revision, 3);
+  assert.match(restored.project.files["index.html"], /lang="ms"/);
+  assert.equal((await call("learner", route + "/deployment")).deployment.revision, 2);
+  await call("learner", route + "/runs/" + q.id + "/undo", "POST", {}, 409);
   console.log(
     "Hosted Worker and D1 passed migrations, identity, permissions, model configuration, Malay source, and atomic proposal approval.",
   );

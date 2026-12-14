@@ -49,6 +49,7 @@ import Uni from "./modules/uni";
 import Business from "./modules/business";
 import ModuleArt from "./ModuleArt";
 import { MakerShelf } from "./ModuleBuilder";
+import WebsiteTemplates from "./WebsiteTemplates";
 import "./integrations.css";
 
 const origin = "haxhim/Buma-Marketplace";
@@ -79,12 +80,12 @@ const types = {
 };
 const order = ["kids", "teens", "uni", "business"];
 const tag = (p) => [p.source, p.manifest.id].join(":");
-function matches(manifest, query) {
+function matches(manifest, query, websites = []) {
   const { name, summary, templates } = manifest;
   const haystack = [
     name,
     ...Object.values(summary),
-    ...[...templates, ...(manifest.builders || [])].flatMap((v) => [
+    ...[...templates, ...(manifest.builders || []), ...websites].flatMap((v) => [
       v.activity || v.kind,
       ...Object.values(v.name),
       ...Object.values(v.goal),
@@ -245,6 +246,7 @@ function InstallReview({ pack, current, close, submit }) {
               : t(categories[m.workspace])}{" "}
             · {m.templates.length}{" "}
             {t(m.builders ? "activities" : "project templates")}
+            {pack.websites && <> · {pack.websites.length} {t("website templates")}</>}
           </strong>
           {m.builders && (
             <ul>
@@ -258,6 +260,12 @@ function InstallReview({ pack, current, close, submit }) {
               <li key={v.id}>{v.name[lang]}</li>
             ))}
           </ul>
+          {pack.websites && (
+            <details>
+              <summary>{t("Website templates")}</summary>
+              <ul>{pack.websites.map((site) => <li key={site.id}>{site.name[lang]}</li>)}</ul>
+            </details>
+          )}
           <small>
             {t(
               "Adds a page to your sidebar. Your existing projects stay unchanged.",
@@ -317,7 +325,7 @@ export function Integrations({ mine }) {
   }
   const display = showMine ? owned : source?.modules || [];
   const list = display
-    .filter((p) => matches(p.manifest, query))
+    .filter((p) => matches(p.manifest, query, p.websites))
     .sort(
       (a, b) =>
         order.indexOf(a.manifest.workspace) -
@@ -456,6 +464,7 @@ export function Integrations({ mine }) {
                           {m.templates.length} {t("project templates")}
                         </>
                       )}
+                      {pack.websites && <><br />{pack.websites.length} {t("website templates")}</>}
                     </span>
                   </div>
                   <ModuleArt workspace={m.workspace} />
@@ -861,7 +870,8 @@ function WorkspaceBody({ pack, section, record, reload }) {
     Panel = panels[m.workspace];
   const base = "#/module/" + pack.id,
     build = !!m.builders && (!section || section === "build"),
-    projects = !build && (!Panel || section === "projects");
+    websites = !!pack.websites && section === "websites",
+    projects = !build && !websites && (!Panel || section === "projects");
   const value =
     state.panel &&
     typeof state.panel === "object" &&
@@ -898,7 +908,7 @@ function WorkspaceBody({ pack, section, record, reload }) {
           {Panel && (
             <a
               href={base + (m.builders ? "/dashboard" : "")}
-              aria-current={!projects && !build ? "page" : undefined}
+              aria-current={!projects && !build && !websites ? "page" : undefined}
             >
               <PanelsTopLeft size={17} />
               {t("Dashboard")}
@@ -912,6 +922,12 @@ function WorkspaceBody({ pack, section, record, reload }) {
             {t(m.builders ? "Activities" : "Project templates")}{" "}
             <small>{m.templates.length}</small>
           </a>
+          {pack.websites && (
+            <a href={base + "/websites"} aria-current={websites ? "page" : undefined}>
+              <GalleryHorizontal size={17} />
+              {t("Website templates")} <small>{pack.websites.length}</small>
+            </a>
+          )}
         </nav>
       )}
       {error && (
@@ -924,6 +940,8 @@ function WorkspaceBody({ pack, section, record, reload }) {
       )}
       {build ? (
         <BuildGallery pack={pack} value={value} />
+      ) : websites ? (
+        <WebsiteTemplates groups={[{ id: pack.id, name: m.name, websites: pack.websites }]} />
       ) : projects ? (
         <ProjectShelf pack={pack} state={state} store={store} busy={busy} />
       ) : (

@@ -54,7 +54,7 @@ export function ConnectionEditor({
   close,
   onSaved,
 }) {
-  const { data, t, refresh, notify } = useStudio();
+  const { t, refresh, notify } = useStudio();
   const [kind, setKind] = useState(saved?.kind || initialKind);
   const [endpoint, setEndpoint] = useState(saved?.endpoint || "");
   const [key, setKey] = useState("");
@@ -120,7 +120,6 @@ export function ConnectionEditor({
         if (!busy) close();
       }}
     >
-      {data.chatGPT && !saved && <ChatGPTIntro onSaved={onSaved} />}
       <form className="form" onSubmit={save}>
         <Field label={t("AI provider")}>
           <select
@@ -294,7 +293,7 @@ export function Connections() {
       />
       {data.personalAI ? (
         <section className="surface provider-catalog">
-          {data.chatGPT && <ChatGPTIntro />}
+          {data.chatGPT && !editor && <ChatGPTIntro />}
           <div className="provider-intro">
             <span className="tile amber">
               <Icon name="key" />

@@ -30,7 +30,7 @@ The initial dashboard opens a private guest workspace. Its three sample projects
 
 1. Open [AI connections](http://127.0.0.1:4173/?lang=en#/connections) at the port printed by Studio. Use the literal `http://127.0.0.1` address on the computer running Node or Docker. The feature is unavailable on proxied and hosted routes.
 2. Choose **Continue with ChatGPT**. Sign in on OpenAI’s page and grant separate permission to use your plan. This connects your assistant to the current Studio workspace. It does not create a Studio login. Eligibility depends on your ChatGPT account, workspace and OpenAI’s rollout.
-3. Studio automatically selects the first visible model for the account. **Choose model** changes it. **Test model** sends a short request using the plan. You can also connect from **Model and mode → Add AI connection** without losing the draft. Review file proposals before applying them.
+3. Studio automatically selects the first visible model for the account. **Choose model** changes it. **Test model** sends a short request using the plan. You can also connect from **Model and mode → AI connections** in a separate tab without losing the draft. Review file proposals before applying them.
 4. Check **Using ChatGPT plan** near the message box and [manage usage](https://chatgpt.com/settings/usage). Eligible requests consume your plan allowance or credits. If permission is missing or you reach a limit, Studio stops. A different billing method requires you to choose another connection.
 5. **Sign out of ChatGPT** ends the renewable session and keeps the account registration for later. **Remove** also forgets the registration locally. If revocation cannot be confirmed, disconnect Studio in ChatGPT settings.
 

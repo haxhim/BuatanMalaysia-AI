@@ -50,3 +50,12 @@ export const makerKinds = {
   ],
 };
 export const allMakerKinds = Object.values(makerKinds).flat();
+
+// Match both fields, so unrelated modules that share a dashboard don't
+// inherit the Buma catalogue. Older installed manifests work unchanged.
+export const websiteModules = {
+  kids: "buma-kids",
+  teens: "buma-teens",
+  uni: "buma-uni",
+  business: "buma-business",
+};

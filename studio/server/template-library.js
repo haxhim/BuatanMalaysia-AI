@@ -1,3 +1,4 @@
+import { integrationProject } from "./integrations.js";
 import { boundedBytes } from "./binary-body.js";
 import { unzipSync } from "fflate";
 import {
@@ -51,7 +52,7 @@ async function requestBytes(req) {
   );
 }
 
-async function snapshot(db, owner, values, files, assets = new Map()) {
+async function snapshot(db, owner, values, files, assets = new Map(), pack = null) {
   const row = {
     id: id(),
     name: string(values.name, "template name", 100),
@@ -64,8 +65,11 @@ async function snapshot(db, owner, values, files, assets = new Map()) {
   const writes = [];
   for (const [hash, bytes] of assets)
     writes.push(...assetStatements(hash, bytes));
+  const guard = pack
+    ? " WHERE EXISTS (SELECT 1 FROM user_integrations WHERE id=? AND owner=? AND enabled=1 AND digest=?)"
+    : "";
   writes.push([
-    "INSERT INTO user_templates(id,owner,name,description,template,language,files,updated) VALUES(?,?,?,?,?,?,?,?)",
+    "INSERT INTO user_templates(id,owner,name,description,template,language,files,updated) SELECT ?,?,?,?,?,?,?,?" + guard,
     row.id,
     owner,
     row.name,
@@ -74,8 +78,10 @@ async function snapshot(db, owner, values, files, assets = new Map()) {
     row.language,
     source,
     row.updated,
+    ...(pack ? [pack.id, owner, pack.digest] : []),
   ]);
-  await db.batch(writes);
+  const results = await db.batch(writes);
+  if (pack) check(results.at(-1).meta.changes, 409, "Module unavailable.");
   return json(row, 201);
 }
 
@@ -243,6 +249,13 @@ export async function templateLibraryRoute(parts, body, ctx, projectArchive) {
       u.id,
     );
     return json({ templates });
+  }
+  if (parts.length === 2 && key === "from-website" && req.method === "POST") {
+    check(body && Object.hasOwn(body, "moduleWebsite"), 400, "Invalid request.");
+    const { name, description, files, digest } = await integrationProject(body, ctx);
+    return snapshot(db, u.id, {
+      name, description, template: "blank", language: pageLanguage(files, ctx.language),
+    }, files, undefined, { id: body.integration, digest });
   }
   if (parts.length === 2 && key === "from-project" && req.method === "POST")
     return fromProject(body || {}, ctx);

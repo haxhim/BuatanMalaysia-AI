@@ -29,10 +29,27 @@ test("ChatGPT plan connects in a popup, keeps the draft and separates usage from
   await button("Open project Corporate website").click();
   const draft = page.getByLabel("Project instruction");
   await draft.fill("Build a new heading");
-  await button("Add AI connection").click();
-  await button("Continue with ChatGPT").click();
-  await expect(page.getByText("You’re using your ChatGPT plan")).toBeVisible({ timeout: 12000 });
-  await button("Got it").click();
+  await button("Use my own API key").click();
+  await expect(page.getByRole("dialog").getByLabel("API key", { exact: true })).toBeVisible();
+  await expect(page.locator(".plan-intro")).toHaveCount(0);
+  await button("Close").click();
+  const [connections] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.locator(".assist-note").getByRole("link", { name: "AI connections" }).click(),
+  ]);
+  const choose = (name) => connections.getByRole("button", { name, exact: true });
+  await expect(connections.locator(".provider-catalog > .plan-intro")).toHaveCount(1);
+  for (const provider of ["Buma AI", "OpenAI", "DeepSeek", "Other OpenAI-compatible API"]) {
+    await choose(provider).click();
+    await expect(connections.getByRole("dialog")).toBeVisible();
+    await expect(connections.locator(".plan-intro")).toHaveCount(0);
+    await expect(choose("Continue with ChatGPT")).toHaveCount(0);
+    await choose("Close").click();
+  }
+  await choose("Continue with ChatGPT").click();
+  await expect(connections.getByText("You’re using your ChatGPT plan")).toBeVisible({ timeout: 12000 });
+  await choose("Got it").click();
+  await connections.close();
   await expect(draft).toHaveValue("Build a new heading");
   await expect(page.getByText("Using ChatGPT plan")).toBeVisible();
   await expect(page.getByRole("link", { name: "Manage usage" }).first()).toHaveAttribute(

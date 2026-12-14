@@ -23,11 +23,19 @@ Buka [studio dalam Bahasa Melayu](http://127.0.0.1:4173/?lang=ms) atau [studio d
 
 Untuk kelas yang menggunakan beberapa komputer, letakkan pelayan di belakang proksi HTTPS. Tetapkan **PUBLIC_ORIGIN** kepada alamat HTTPS institusi dan berikan alamat tersebut kepada pelajar. Pangkalan data SQLite dan kunci penyulitan tempatan disimpan dalam folder **data**. [Contoh tetapan persekitaran](.env.example)
 
+## Templat laman web Buma
+
+Dalam **Integrasi**, pasang Buma Kids, Teens, Uni atau Business. Setiap modul menyediakan 10 projek AI, 10 aktiviti dan 10 templat laman web. Pilih **Templat laman web** dalam modul atau buka **Templat → Templat modul** dan tapis mengikut modul. Klik gambar untuk mencuba laman pada saiz komputer atau telefon.
+
+- Pilih **Gunakan templat** dan semak nama serta matlamat projek. Anda juga boleh terus memilih templat dalam borang **Cipta projek**.
+- Pilih ikon penanda buku **Simpan ke Templat saya** untuk menyimpan salinan atau mengeksport fail ZIP. Salinan dan projek kekal selepas modul dibuang.
+- Pratonton menggunakan data contoh sementara. Mencuba templat dan membuat salinan tidak menggunakan kuota AI.
+
 ## Guna langganan ChatGPT sendiri
 
 1. Buka [Sambungan AI](http://127.0.0.1:4173/?lang=ms#/connections) pada komputer yang menjalankan Studio melalui Node atau Docker. Gunakan alamat `http://127.0.0.1` dan port yang dipaparkan oleh pemasang.
 2. Pilih **Teruskan dengan ChatGPT**. Log masuk pada halaman OpenAI dan benarkan penggunaan pelan anda. Anda tidak perlu memasukkan kunci API. Sambungan ini digunakan untuk pembantu AI dalam ruang kerja peribadi. Log masuk Studio kekal berasingan.
-3. Studio memilih model pertama yang tersedia untuk akaun anda. Gunakan **Pilih model** untuk menukarnya. Buka projek dan hantar arahan. Semak cadangan perubahan fail sebelum menggunakannya. Anda juga boleh menambah sambungan melalui **Model dan mod** tanpa kehilangan draf.
+3. Studio memilih model pertama yang tersedia untuk akaun anda. Gunakan **Pilih model** untuk menukarnya. Buka projek dan hantar arahan. Semak cadangan perubahan fail sebelum menggunakannya. Pilih **Model dan mod → Sambungan AI** untuk membuka halaman sambungan dalam tab baharu tanpa kehilangan draf. Panel ChatGPT hanya muncul di halaman Sambungan AI.
 4. Semak label **Menggunakan pelan ChatGPT** di ruang sembang. Permintaan yang layak termasuk **Uji model** menggunakan kuota atau kredit ChatGPT anda. Pilih [Urus penggunaan](https://chatgpt.com/settings/usage) untuk menyemak had. Jika akses ditolak atau had dicapai, Studio berhenti. Untuk menggunakan kunci API, pilih sambungan tersebut sendiri.
 5. Pilih **Log keluar daripada ChatGPT** untuk menamatkan sesi dan menyimpan pendaftaran akaun. Pilih **Buang** untuk memadamkan sambungan pada komputer ini. Jika penamatan akses gagal disahkan, putuskan sambungan Studio dalam tetapan ChatGPT.
 
@@ -59,6 +67,20 @@ Untuk suntingan menggunakan API DeepSeek V4, Studio meminta jawapan terus dengan
 4. Tetapkan peruntukan permintaan pengguna. Jemput pensyarah melalui bahagian pengguna dan peranan. Pensyarah boleh mencipta kelas, menjemput pelajar dan menyediakan tugasan.
 
 Pelajar menerima model dan peruntukan institusi selepas menerima jemputan. Semasa menggunakan AI, arahan, fail projek, sejarah berkaitan dan lampiran dihantar kepada penyedia yang ditetapkan oleh institusi.
+
+## Sunting kod dengan Buma
+
+[Perbandingan editor dan latihan ringkas](docs/CODING.md)
+
+Buka **Kod**. Tekan **Ctrl+P** untuk mencari nama fail atau **Ctrl+Shift+F** untuk mencari teks dalam draf semua fail. Pada Mac, gunakan ⌘ menggantikan Ctrl. Tekan anak panah dan Enter untuk terus ke padanan. **Periksa kod** menghantar draf kepada hos Studio anda untuk memeriksa sintaks HTML, CSS, JavaScript, JSON dan pautan tempatan. Pilih masalah untuk pergi ke baris itu. **Draf arahan pembaikan** menyediakan mesej untuk anda semak. Semua langkah ini boleh digunakan tanpa panggilan model.
+
+Dalam mod **Pembangun**, pilih **Rancang** untuk menyediakan langkah kerja atau **Semak kod** untuk mencari masalah. Kedua-duanya memberi jawapan tanpa cadangan penggantian fail. **Gunakan rancangan ini** mengisi draf arahan dalam mod **Ejen**. Semak draf dan hantar apabila sedia.
+
+- Pilih teks dan tekan **Ctrl+K** atau **⌘K**. Taip arahan dan tekan **Cadang suntingan**. Pilihan kosong membolehkan sisipan di kursor.
+- Untuk cadangan kod pendek, letakkan kursor dan pilih **Lengkapkan kod** atau tekan Alt/Option bersama kekunci garis condong terbalik. Tekan **Tab** pada kedudukan itu untuk terima atau **Esc** untuk tolak.
+- Setiap permintaan AI menyimpan draf dan berkongsi konteks projek dengan penyedia pilihan. Caj bergantung pada penyedia dan bilangan panggilan model. Menaip biasa tidak meminta cadangan AI.
+- Buka **Semak perubahan fail** untuk membandingkan baris. Tandakan fail yang hendak diterima. Semak sama ada ia memerlukan fail lain sebelum memilih **Gunakan pilihan**. Cadangan lain akan dibuang. **Terapkan perubahan** dalam sembang menerima semua fail.
+- **Batalkan perubahan AI** memulihkan fail sumber sebelum suntingan AI terakhir yang diterima. Anda boleh memuat semula halaman dan masih membatalkannya sehingga simpanan seterusnya. Rekod pangkalan data serta versi yang sudah diterbitkan kekal. Uji dalam pratonton sebelum memilih **Deploy**.
 
 ## Sunting pada halaman
 

@@ -34,7 +34,7 @@ export function planStatus(c) {
   return c.model ? "" : "Choose a ChatGPT model in AI connections.";
 }
 
-export function ChatGPTButton({ saved, onSaved }) {
+export function ChatGPTButton({ saved }) {
   const { t, refresh, notify } = useStudio();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -51,10 +51,15 @@ export function ChatGPTButton({ saved, onSaved }) {
   }
   useEffect(() => cancel, []);
 
-  function done(id) {
+  function done() {
     setWelcome(null);
     notify("ChatGPT connected");
-    onSaved?.(id);
+    // A project can open AI connections in another tab without leaving its draft.
+    if (typeof BroadcastChannel !== "undefined") {
+      const channel = new BroadcastChannel("studio-ai-connections");
+      channel.postMessage("connected");
+      channel.close();
+    }
   }
 
   async function connect() {
@@ -89,8 +94,8 @@ export function ChatGPTButton({ saved, onSaved }) {
         if (result.notice) setError(result.notice);
         else if (result.disabled)
           setError("Enable ChatGPT plan usage in AI connections or choose another connection.");
-        else if (result.welcome) setWelcome(result.id);
-        else done(result.id);
+        else if (result.welcome) setWelcome(true);
+        else done();
         return;
       }
     } catch (e) {
@@ -131,7 +136,7 @@ export function ChatGPTButton({ saved, onSaved }) {
       )}
       <Err error={error} />
       {welcome && (
-        <Modal title={t("You’re using your ChatGPT plan")} close={() => done(welcome)}>
+        <Modal title={t("You’re using your ChatGPT plan")} close={done}>
           <p>
             {t(
               "Eligible AI requests use your ChatGPT plan or credits. You can review usage and set limits in ChatGPT settings.",
@@ -139,7 +144,7 @@ export function ChatGPTButton({ saved, onSaved }) {
           </p>
           <div className="actions">
             <ManageUsage />
-            <Btn variant="primary" onClick={() => done(welcome)}>
+            <Btn variant="primary" onClick={done}>
               {t("Got it")}
             </Btn>
           </div>
@@ -149,7 +154,7 @@ export function ChatGPTButton({ saved, onSaved }) {
   );
 }
 
-export function ChatGPTIntro({ onSaved }) {
+export function ChatGPTIntro() {
   const { t } = useStudio();
   return (
     <div className="plan-intro">
@@ -166,7 +171,7 @@ export function ChatGPTIntro({ onSaved }) {
           )}
         </small>
       </div>
-      <ChatGPTButton onSaved={onSaved} />
+      <ChatGPTButton />
     </div>
   );
 }
