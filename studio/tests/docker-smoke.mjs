@@ -292,6 +292,9 @@ try {
   const owner = client(studio.origin);
   await owner.json("/api/auth/guest", "POST", {});
   assert.equal((await owner.json("/api/overview")).docker, true);
+  assert.equal((await owner.json("/api/overview")).chatGPT, true);
+  const attempt = await owner.json("/api/connections/chatgpt/start", "POST", {});
+  await owner.json("/api/connections/chatgpt/cancel", "POST", attempt);
   await owner.json("/api/auth/register", "POST", {
     name: "Test studio owner",
     email: "owner@docker-test.invalid",

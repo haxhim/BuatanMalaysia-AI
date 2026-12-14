@@ -89,7 +89,7 @@ export function Auth({ kind, id: inviteId }) {
               icon="key"
               onClick={() => nav("connections")}
             >
-              {t("Use my own API key")}
+              {t(data.chatGPT ? "Connect ChatGPT or an API key" : "Use my own API key")}
             </Btn>
             <Btn icon="login" onClick={() => nav("login")}>
               {t("Sign in")}
@@ -194,7 +194,7 @@ export function Auth({ kind, id: inviteId }) {
               </label>
               <small>
                 {t(
-                  "If unchecked, the keys are removed when this guest session ends.",
+                  "If unchecked, saved connections are removed when this guest session ends.",
                 )}
               </small>
             </>
@@ -203,7 +203,7 @@ export function Auth({ kind, id: inviteId }) {
       </Form>
       <div className="auth-links">
         {kind === "login" && (
-          <LinkBtn to="connections">{t("Use my own API key")}</LinkBtn>
+          <LinkBtn to="connections">{t(data.chatGPT ? "Connect ChatGPT or an API key" : "Use my own API key")}</LinkBtn>
         )}
         {kind !== "login" && <LinkBtn to="login">{t("Sign in")}</LinkBtn>}
         {kind === "login" && (
@@ -275,7 +275,7 @@ export function Settings() {
                 icon="key"
                 onClick={() => nav("connections")}
               >
-                {t("Use my own API key")}
+                {t(data.chatGPT ? "Connect ChatGPT or an API key" : "Use my own API key")}
               </Btn>
               <Btn onClick={() => nav("login")}>{t("Sign in")}</Btn>
               <Btn onClick={() => nav("register")}>{t("Create account")}</Btn>

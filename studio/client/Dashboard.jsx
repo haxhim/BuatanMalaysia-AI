@@ -434,7 +434,7 @@ export function Dashboard() {
                 {t(
                   data.connections.length
                     ? "Manage connections"
-                    : "Use my own API key",
+                    : data.chatGPT ? "Connect ChatGPT or an API key" : "Use my own API key",
                 )}
               </a>
             )}

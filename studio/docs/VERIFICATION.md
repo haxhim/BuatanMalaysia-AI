@@ -27,6 +27,12 @@ Verified on 6 December 2026 with Node.js 24. Chrome, Firefox and WebKit exercise
 | Project database | Preview and live records were tested separately. Owner-side password edits took effect on the deployed app and revoked old sessions. The SaaS admin account could read activity counts. Its ordinary user could edit their own documents. |
 | Template sign-in | Independent app ZIPs started with a clean seed and generated distinct sign-in presets. Tests recovered and rotated the right credentials on both Studio and standalone installations. |
 
+## Verify local ChatGPT plan usage
+
+Run `node --test tests/chatgpt.test.mjs` and, after a local build, `npm run test:browser -- chatgpt.spec.mjs`. The test server simulates OpenAI authentication with signed test identities and a local model catalog. It checks the redirect, consent, encrypted storage, account isolation, refresh rotation, usage limits, interrupted streams, project reads, review, approval and sign-out without spending a subscription. The portable and Docker smoke tests start and cancel the local sign-in flow. The Worker test verifies that hosted clients cannot start it.
+
+An optional live check requires an eligible account and consumes plan usage. From **AI connections** at the printed `http://127.0.0.1` address, choose **Continue with ChatGPT**, authorize plan usage on OpenAI’s page and check the selected model. Send one short instruction in an empty personal project and compare the selected connection with [ChatGPT settings](https://chatgpt.com/settings/usage). Sign out and verify Studio requires a new sign-in for that account.
+
 ## Verify the module marketplace
 
 Run `node --test tests/integrations.test.mjs tests/module-project.test.mjs tests/makers.test.mjs tests/module-builders.test.mjs` and the browser scenarios under `tests/browser/integrations.spec.mjs` and `tests/browser/module-activities.spec.mjs` after a local build. The offline browser tests intercept the official directory and exercise the real local file picker, manifest review, installation, saving, template preview, project creation and removal.

@@ -5,7 +5,7 @@ await mkdir("local-dist", { recursive: true });
 await cp("public", "local-dist", { recursive: true });
 await build({
   entryPoints: ["client/entry.jsx"],
-  external: ["/art/*"],
+  external: ["/art/*", "/brand/*"],
   bundle: true,
   minify: true,
   outdir: "local-dist/assets",

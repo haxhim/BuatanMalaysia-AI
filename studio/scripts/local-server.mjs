@@ -3,6 +3,7 @@ import http from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { publishedApp } from "../server/deployment.js";
+import { createChatGPT } from "../server/chatgpt.mjs";
 import { api } from "../server/api.js";
 import { stopActiveRuns } from "../server/agent.js";
 import { check, dbOps } from "../server/core.js";
@@ -17,6 +18,7 @@ if (supervised) {
   process.once("exit", unlockRuntime);
 }
 const state = localDatabase(dataFolder);
+const chatGPT = createChatGPT(dataFolder);
 const release = JSON.parse(await readFile(path.join(root, "release.json"), "utf8"));
 const studioUpdater = createStudioUpdater({ dataDir: dataFolder, release, supported: supervised });
 const env = {
@@ -141,6 +143,10 @@ const server = http.createServer(async (incoming, out) => {
       const handler = url.pathname.startsWith("/apps/") ? publishedApp : api;
       const res = await handler(req, {
         ...env,
+        // OpenAI's public-client redirect requires the literal HTTP loopback host.
+        chatGPT: url.protocol === "http:" && url.hostname === "127.0.0.1" &&
+          env.installationControl.localRequest(req, incoming.socket.remoteAddress)
+          ? chatGPT : null,
         requestShutdown: () => requestShutdown(out),
         requestUpdate: supervised ? version => requestUpdate(out, version) : undefined,
         CLIENT_IP: incoming.socket.remoteAddress,

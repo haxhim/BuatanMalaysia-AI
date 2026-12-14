@@ -29,6 +29,7 @@ import { CodeEditor } from "./CodeEditor";
 import { validProjectPath, assetType } from "../shared/project-paths.js";
 import { DeploymentPanel } from "./DeploymentPanel";
 import { ProjectDatabase } from "./ProjectDatabase";
+import { ManageUsage, planStatus } from "./ChatGPT";
 import { ConnectionEditor, connectionName } from "./Connections";
 
 const starters = [
@@ -234,6 +235,7 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
   const connection =
     allowPersonal &&
     data.connections.find((c) => c.id === data.preferredConnection);
+  const plan = connection?.kind === "chatgpt";
   const availableModels = connection
     ? [connection.model]
     : isGuest
@@ -350,22 +352,24 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
     : !data.enabled
       ? "AI access is paused by your administrator."
       : connection
-        ? ""
+        ? (plan ? planStatus(connection) : "")
         : isGuest
-          ? "Connect your own API key to use the assistant without signing in."
+          ? data.chatGPT ? "Connect ChatGPT or a provider key to start." : "Connect your own API key to use the assistant without signing in."
           : !data.configured || !availableModels.length
             ? "Your institution needs an AI provider. Contact your administrator."
             : data.usage.used >= data.usage.limit
               ? "Your AI allowance is exhausted. Contact your administrator."
               : "";
   const blocked = !!reason || selecting;
-  const allowanceText = connection
-    ? connectionName(connection) + " · " + t("Personal API key")
-    : isGuest
-      ? t("Personal API key")
-      : Math.max(0, data.usage.limit - data.usage.used) +
-        " " +
-        t("requests left");
+  const allowanceText = plan
+    ? connectionName(connection)
+    : connection
+      ? connectionName(connection) + " · " + t("Personal API key")
+      : isGuest
+        ? t(data.chatGPT ? "AI connections" : "Personal API key")
+        : Math.max(0, data.usage.limit - data.usage.used) +
+          " " +
+          t("requests left");
   const editorFiles = Object.keys(files),
     opened = tabs.filter((n) => Object.hasOwn(files, n));
   const fileForm = async (b) => {
@@ -454,6 +458,7 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
                   BuatanMalaysia AI
                 </b>
                 {r.message && <p>{t(r.message)}</p>}
+                {r.state === "failed" && r.message?.startsWith("ChatGPT usage limit reached.") && <ManageUsage />}
                 <details open={["running", "queued"].includes(r.state)}>
                   <summary><span aria-live="polite">{t(r.events.at(-1) || r.state)}</span></summary>
                   <ul>
@@ -531,13 +536,21 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
         <div ref={chatEnd} />
       </div>
       <div className={"compose"+(coach?" mk-compose mx-"+coach.theme:"")}>
+        {plan && !reason && (
+          <div className="plan-usage">
+            <span>{t("Using ChatGPT plan")}</span>
+            <ManageUsage />
+          </div>
+        )}
         {coach&&p.modes.includes("developer")&&p.modes.includes("learning")&&<ModeButtons mode={mode} setMode={setMode} disabled={sending||!!active}/>}
         {reason && (
           <div className="assist-note">
             <Icon name="info" size={14} />
             <span>
               {t(reason)}{" "}
-              {allowPersonal && data.enabled ? (
+              {plan && allowPersonal && data.enabled ? (
+                <a href="#/connections">{t("Manage connections")}</a>
+              ) : allowPersonal && data.enabled ? (
                 <button
                   className="text-btn"
                   onClick={() =>
@@ -547,7 +560,7 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
                   {t(
                     data.connections.length
                       ? "Choose an AI connection"
-                      : "Use my own API key",
+                      : data.chatGPT ? "Add AI connection" : "Use my own API key",
                   )}
                 </button>
               ) : data.user.role === "admin" && !data.configured ? (
@@ -744,7 +757,7 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
               <option value="">{t("No model configured")}</option>
             )}
             {availableModels.map((k) => (
-              <option key={k}>{k}</option>
+              <option key={k} value={k}>{connection?.modelName || k}</option>
             ))}
           </select>
         </label>
@@ -1061,8 +1074,8 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
                       </option>
                     )}
                     {data.connections.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {connectionName(c)} · {c.model}
+                      <option key={c.id} value={c.id} disabled={c.kind === "chatgpt" && !!planStatus(c)}>
+                        {connectionName(c)} · {c.modelName || c.model}
                       </option>
                     ))}
                   </select>
@@ -1099,11 +1112,12 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
                   <option value="">{t("No model configured")}</option>
                 )}
                 {availableModels.map((m) => (
-                  <option key={m}>{m}</option>
+                  <option key={m} value={m}>{connection?.modelName || m}</option>
                 ))}
               </select>
             </Field>
             <p>{allowanceText}</p>
+            {plan && <ManageUsage />}
             {p.assignment && (
               <a href={"#/assignment/" + p.assignment}>
                 {t("View assignment policy")}

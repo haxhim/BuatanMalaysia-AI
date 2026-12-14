@@ -23,6 +23,16 @@ Buka [studio dalam Bahasa Melayu](http://127.0.0.1:4173/?lang=ms) atau [studio d
 
 Untuk kelas yang menggunakan beberapa komputer, letakkan pelayan di belakang proksi HTTPS. Tetapkan **PUBLIC_ORIGIN** kepada alamat HTTPS institusi dan berikan alamat tersebut kepada pelajar. Pangkalan data SQLite dan kunci penyulitan tempatan disimpan dalam folder **data**. [Contoh tetapan persekitaran](.env.example)
 
+## Guna langganan ChatGPT sendiri
+
+1. Buka [Sambungan AI](http://127.0.0.1:4173/?lang=ms#/connections) pada komputer yang menjalankan Studio melalui Node atau Docker. Gunakan alamat `http://127.0.0.1` dan port yang dipaparkan oleh pemasang.
+2. Pilih **Teruskan dengan ChatGPT**. Log masuk pada halaman OpenAI dan benarkan penggunaan pelan anda. Anda tidak perlu memasukkan kunci API. Sambungan ini digunakan untuk pembantu AI dalam ruang kerja peribadi. Log masuk Studio kekal berasingan.
+3. Studio memilih model pertama yang tersedia untuk akaun anda. Gunakan **Pilih model** untuk menukarnya. Buka projek dan hantar arahan. Semak cadangan perubahan fail sebelum menggunakannya. Anda juga boleh menambah sambungan melalui **Model dan mod** tanpa kehilangan draf.
+4. Semak label **Menggunakan pelan ChatGPT** di ruang sembang. Permintaan yang layak termasuk **Uji model** menggunakan kuota atau kredit ChatGPT anda. Pilih [Urus penggunaan](https://chatgpt.com/settings/usage) untuk menyemak had. Jika akses ditolak atau had dicapai, Studio berhenti. Untuk menggunakan kunci API, pilih sambungan tersebut sendiri.
+5. Pilih **Log keluar daripada ChatGPT** untuk menamatkan sesi dan menyimpan pendaftaran akaun. Pilih **Buang** untuk memadamkan sambungan pada komputer ini. Jika penamatan akses gagal disahkan, putuskan sambungan Studio dalam tetapan ChatGPT.
+
+Apabila anda menghantar arahan, OpenAI menerima arahan, kod projek, lampiran dan perbualan projek terkini bagi sambungan itu. Studio tidak boleh membaca perbualan ChatGPT anda. Maklumat akses disulitkan pada komputer ini dan tidak disertakan dalam eksport. Kelayakan bergantung pada akaun, ruang kerja dan akses yang diberikan oleh OpenAI. Tugasan kelas kekal menggunakan sambungan institusi. Rujuk [panduan rasmi OpenAI](https://developers.openai.com/siwc/token-sharing-open-source) dan [borang rakan kongsi untuk aplikasi berbayar atau hos jauh](https://openai.com/form/sign-in-with-chatgpt-interest/).
+
 ## Guna kunci API sendiri tanpa log masuk
 
 1. Buka **Sambungan AI**. Pilih OpenAI, DeepSeek, Anthropic (Claude), OpenRouter, Groq, Mistral AI atau **API lain yang serasi dengan OpenAI**. [Buka Sambungan AI](http://127.0.0.1:4173/?lang=ms#/connections)

@@ -2383,3 +2383,56 @@ summary {
   min-height: 2.8em;
   line-height: 1.4;
 }
+
+.plan-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-bottom: 22px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+}
+.plan-intro > div:first-child { flex: 1 1 360px; }
+.plan-intro p { margin: 4px 0; color: var(--text); }
+.plan-intro small { display: block; color: var(--muted); }
+.plan-login { max-width: 100%; }
+.plan-login .error { max-width: 340px; }
+.plan-button, .provider-mark.chatgpt {
+  background: #000;
+  color: #fff;
+}
+.plan-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 17px;
+  min-height: 44px;
+  gap: 9px;
+  border: 1px solid #555;
+  border-radius: 10px;
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+.plan-button:hover { background: #262626; }
+.chatgpt-mark {
+  display: block;
+  flex: 0 0 21px;
+  width: 21px;
+  height: 21px;
+  background: center / contain no-repeat url("/brand/chatgpt-white.svg");
+}
+.builder-meta .remaining { overflow-wrap: anywhere; }
+.plan-login, .plan-button { min-width: 0; }
+.connection-row .actions { min-width: 0; max-width: 100%; }
+.plan-usage {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 0.8rem;
+  margin: 0 0 8px;
+  color: var(--muted);
+}

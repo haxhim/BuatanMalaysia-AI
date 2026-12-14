@@ -91,11 +91,12 @@ async function overview({ db, u, env }) {
         u.id,
         u.institution,
       ),
-      listConnections(db, u.id),
+      listConnections(db, u.id, env),
       enabledIntegrations(db, u.id),
     ]);
   return json({
     personalAI: personalWorkspace(u),
+    chatGPT: personalWorkspace(u) && !!env.chatGPT && !env.HOSTED,
     connections,
     integrations,
     preferredConnection: u.preferred_connection,

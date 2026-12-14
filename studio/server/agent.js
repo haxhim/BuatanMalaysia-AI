@@ -16,7 +16,7 @@ import {
   providerError,
   checkCompletion,
 } from "./providers.js";
-import { ownedConnection, personalWorkspace } from "./connections.js";
+import { localChatGPT, ownedConnection, personalWorkspace } from "./connections.js";
 import { templatesFor } from "../shared/templates.js";
 import { checkMediaEdits } from "./project-media.js";
 import { proposeFiles, reviewProposal } from "./file-proposal.js";
@@ -43,7 +43,8 @@ function moduleFocus(files) {
   } catch { return ""; }
 }
 
-async function sourceFor(p, u, org, db, env, connectionId, model) {
+async function sourceFor(p, ctx, org, connectionId, model) {
+  const { db, env, u } = ctx;
   if (connectionId) {
     check(
       personalWorkspace(u, p),
@@ -56,6 +57,11 @@ async function sourceFor(p, u, org, db, env, connectionId, model) {
       409,
       "The AI connection changed. Send the instruction again.",
     );
+    if (c.kind === "chatgpt") {
+      const chatGPT = localChatGPT(env);
+      await chatGPT.validate(ctx, c);
+      return { revision: c.revision, planSettings: () => chatGPT.settings(ctx, c) };
+    }
     return {
       endpoint: c.endpoint,
       key: await protect(env.STUDIO_SECRET, c.secret, true),
@@ -142,7 +148,7 @@ export async function agentRoute(p, rest, b, ctx) {
       400,
       "Choose an AI connection.",
     );
-    const source = await sourceFor(p, u, org, db, env, connection, b.model);
+    const source = await sourceFor(p, ctx, org, connection, b.model);
     const prompt = string(b.prompt, "instruction", 8000);
     const attachments = b.attachments || [];
     check(
@@ -296,7 +302,7 @@ export async function agentRoute(p, rest, b, ctx) {
       403,
       "Your institution or assignment changed the assistance policy.",
     );
-    const source = await sourceFor(p, u, org, db, env, r.connection, r.model);
+    const source = await sourceFor(p, ctx, org, r.connection, r.model);
     check(
       p.revision === r.revision,
       409,
@@ -336,7 +342,7 @@ export async function agentRoute(p, rest, b, ctx) {
       ...(canEdit ? { propose_files: proposeFiles } : {}),
       ...(sourceView.paged ? { read_project_file: readProjectFile(files) } : {}),
     };
-    const settings = modelSettings(
+    const settings = source.planSettings ? await source.planSettings() : modelSettings(
       source.endpoint,
       source.key,
       r.model,
@@ -348,7 +354,7 @@ export async function agentRoute(p, rest, b, ctx) {
         timedOut = true;
         controller.abort();
       },
-      settings.maxOutputTokens > 4096 ? largeEditTimeout : defaultTimeout,
+      source.planSettings || settings.maxOutputTokens > 4096 ? largeEditTimeout : defaultTimeout,
     );
     checkTimer = setInterval(async () => {
       try {

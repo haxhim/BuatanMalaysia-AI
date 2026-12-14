@@ -30,7 +30,7 @@ for (const [role, name] of [
   );
 }
 s.close();
-const child = spawn(process.execPath, ["scripts/local-server.mjs"], {
+const child = spawn(process.execPath, ["--import", "./tests/chatgpt-fixture.mjs", "scripts/local-server.mjs"], {
   cwd: root,
   stdio: "inherit",
   env: {

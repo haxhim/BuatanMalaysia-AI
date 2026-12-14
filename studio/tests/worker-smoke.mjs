@@ -84,6 +84,8 @@ try {
     201,
   );
   const overview = await call("learner", "overview");
+  assert.equal(overview.chatGPT, false);
+  await call("learner", "connections/chatgpt/start", "POST", {}, 403);
   assert.equal(overview.preferredConnection, connection.id);
   assert.equal(overview.connections[0].kind, "anthropic");
   assert(!JSON.stringify(overview).includes("worker-fixture-only"));

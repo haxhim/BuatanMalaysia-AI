@@ -3,7 +3,7 @@
 Build Locally. Innovate Globally.  
 By HAX Venture
 
-BuatanMalaysia AI runs in a web browser. One server provides authentication, project storage, AI requests, classrooms, submission snapshots, and feedback. Personal projects support guest access with a provider API key. Students and lecturers use accounts for coursework.
+BuatanMalaysia AI runs in a web browser. One server provides authentication, project storage, AI requests, classrooms, submission snapshots, and feedback. Personal projects support guest access with an eligible ChatGPT plan or a provider API key. Students and lecturers use accounts for coursework.
 
 Use **BM** for Bahasa Melayu or **EN** for English in the top bar. The first visit follows the browser language and subsequent visits use the saved choice. The interface, sample previews, starter projects, and AI language instructions support both languages. A new project uses the selected starter language. Saved source, feedback, and conversation history retain the author’s wording. The entry URLs also accept **?lang=ms** and **?lang=en**. [Panduan Bahasa Melayu](PANDUAN.md)
 
@@ -25,6 +25,16 @@ npm start
 Open [BuatanMalaysia AI](http://127.0.0.1:4173). The start command builds the browser client and starts the server. It creates the SQLite database, applies pending migrations, and generates the local provider-encryption key. Stop the server with Ctrl+C. Run the same start command to reopen it with existing projects.
 
 The initial dashboard opens a private guest workspace. Its three sample projects are editable. Saved guest templates transfer with your projects when you register or sign in. Signing up opens a personal workspace. Edited or newly created guest projects move into the account on registration or sign-in. Account recovery uses the single-use recovery code shown during registration. Save the replacement code after a reset.
+
+## Use your ChatGPT plan locally
+
+1. Open [AI connections](http://127.0.0.1:4173/?lang=en#/connections) at the port printed by Studio. Use the literal `http://127.0.0.1` address on the computer running Node or Docker. The feature is unavailable on proxied and hosted routes.
+2. Choose **Continue with ChatGPT**. Sign in on OpenAI’s page and grant separate permission to use your plan. This connects your assistant to the current Studio workspace. It does not create a Studio login. Eligibility depends on your ChatGPT account, workspace and OpenAI’s rollout.
+3. Studio automatically selects the first visible model for the account. **Choose model** changes it. **Test model** sends a short request using the plan. You can also connect from **Model and mode → Add AI connection** without losing the draft. Review file proposals before applying them.
+4. Check **Using ChatGPT plan** near the message box and [manage usage](https://chatgpt.com/settings/usage). Eligible requests consume your plan allowance or credits. If permission is missing or you reach a limit, Studio stops. A different billing method requires you to choose another connection.
+5. **Sign out of ChatGPT** ends the renewable session and keeps the account registration for later. **Remove** also forgets the registration locally. If revocation cannot be confirmed, disconnect Studio in ChatGPT settings.
+
+Studio sends your instruction, project source, attachments and recent project conversation for this connection to OpenAI. It cannot read your ChatGPT conversations. OAuth credentials are encrypted in the local Studio database. Keep the data volume private. The stable host identifier is stored in `data/chatgpt-host-id`. No credentials go into project files, deployments or exports. Assignments use institutional AI. See [OpenAI’s open-source integration guide](https://developers.openai.com/siwc/token-sharing-open-source) and [partner access for paid or remotely hosted apps](https://openai.com/form/sign-in-with-chatgpt-interest/).
 
 ## Use a personal API key without signing in
 

@@ -24,6 +24,7 @@ const roots = [
   "@ai-sdk/anthropic",
   "zod",
   "drizzle-orm",
+  "jose",
 ];
 const groups = new Map(),
   seen = new Set();

@@ -233,11 +233,11 @@ function Sidebar({ page, close }) {
             <>
               <p>
                 {selected
-                  ? connectionName(selected) + " · " + selected.model
+                  ? connectionName(selected) + " · " + (selected.modelName || selected.model)
                   : t("Build without signing in.")}
               </p>
               <a href="#/connections" onClick={close}>
-                {t(selected ? "Manage connections" : "Use my own API key")}{" "}
+                {t(selected ? "Manage connections" : data.chatGPT ? "Connect ChatGPT or an API key" : "Use my own API key")}{" "}
                 <Icon name="right" size={13} />
               </a>
             </>

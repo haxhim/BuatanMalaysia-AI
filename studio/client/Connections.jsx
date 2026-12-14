@@ -1,4 +1,13 @@
 import React, { useState } from "react";
+import {
+  ChatGPTButton,
+  ChatGPTIntro,
+  ChatGPTMark,
+  ChatGPTModelEditor,
+  ManageUsage,
+  planLabel,
+  planStatus,
+} from "./ChatGPT";
 import { providers } from "../shared/providers.js";
 import {
   useStudio,
@@ -24,11 +33,16 @@ const marks = {
 function ProviderMark({ kind }) {
   return (
     <span className={"provider-mark " + kind} aria-hidden="true">
-      {marks[kind] || <Icon name="braces" />}
+      {kind === "chatgpt" ? (
+        <ChatGPTMark />
+      ) : (
+        marks[kind] || <Icon name="braces" />
+      )}
     </span>
   );
 }
 export function connectionName(c) {
+  if (c.kind === "chatgpt") return planLabel(c);
   return c.kind === "custom"
     ? new URL(c.endpoint).host
     : providers[c.kind].name;
@@ -40,7 +54,7 @@ export function ConnectionEditor({
   close,
   onSaved,
 }) {
-  const { t, refresh, notify } = useStudio();
+  const { data, t, refresh, notify } = useStudio();
   const [kind, setKind] = useState(saved?.kind || initialKind);
   const [endpoint, setEndpoint] = useState(saved?.endpoint || "");
   const [key, setKey] = useState("");
@@ -106,6 +120,7 @@ export function ConnectionEditor({
         if (!busy) close();
       }}
     >
+      {data.chatGPT && !saved && <ChatGPTIntro onSaved={onSaved} />}
       <form className="form" onSubmit={save}>
         <Field label={t("AI provider")}>
           <select
@@ -279,6 +294,7 @@ export function Connections() {
       />
       {data.personalAI ? (
         <section className="surface provider-catalog">
+          {data.chatGPT && <ChatGPTIntro />}
           <div className="provider-intro">
             <span className="tile amber">
               <Icon name="key" />
@@ -316,7 +332,11 @@ export function Connections() {
         </div>
         {data.connections.length === 0 ? (
           <p className="empty-connections">
-            {t("Choose a provider above to add your first API key.")}
+            {t(
+              data.chatGPT
+                ? "Connect ChatGPT or add a provider key above."
+                : "Choose a provider above to add your first API key.",
+            )}
           </p>
         ) : (
           <>
@@ -325,13 +345,22 @@ export function Connections() {
                 <ProviderMark kind={c.kind} />
                 <div className="connection-details">
                   <strong>{connectionName(c)}</strong>
-                  <code>{c.model}</code>
-                  <small>{c.endpoint}</small>
-                  {c.id === data.preferredConnection && data.personalAI && (
-                    <span className="pill green">
-                      {t("Selected for projects")}
-                    </span>
+                  <code>{c.modelName || c.model}</code>
+                  {c.kind === "chatgpt" ? (
+                    <>
+                      {planStatus(c) && <small>{t(planStatus(c))}</small>}
+                      <ManageUsage />
+                    </>
+                  ) : (
+                    <small>{c.endpoint}</small>
                   )}
+                  {c.id === data.preferredConnection &&
+                    data.personalAI &&
+                    (c.kind !== "chatgpt" || !planStatus(c)) && (
+                      <span className="pill green">
+                        {t("Selected for projects")}
+                      </span>
+                    )}
                   {tested?.id === c.id && tested.revision === c.revision && (
                     <span className="connection-ok" role="status">
                       <Icon name="check" size={14} />
@@ -340,44 +369,80 @@ export function Connections() {
                   )}
                 </div>
                 <div className="actions">
-                  {data.personalAI && (
-                    <>
-                      {c.id !== data.preferredConnection && (
+                  {data.personalAI &&
+                    (c.kind !== "chatgpt" || !planStatus(c)) && (
+                      <>
+                        {c.id !== data.preferredConnection && (
+                          <Btn
+                            disabled={!!pending}
+                            onClick={() =>
+                              perform(c.id, async () => {
+                                await api("connections/default", "PUT", {
+                                  connectionId: c.id,
+                                });
+                                await refresh();
+                              })
+                            }
+                          >
+                            {t("Use connection")}
+                          </Btn>
+                        )}
                         <Btn
+                          icon={
+                            pending === "test" + c.id ? "loading" : "activity"
+                          }
                           disabled={!!pending}
                           onClick={() =>
-                            perform(c.id, async () => {
-                              await api("connections/default", "PUT", {
-                                connectionId: c.id,
-                              });
-                              await refresh();
+                            perform("test" + c.id, async () => {
+                              setTested(null);
+                              await api(
+                                "connections/" + c.id + "/test",
+                                "POST",
+                              );
+                              setTested(c);
                             })
                           }
                         >
-                          {t("Use connection")}
+                          {t("Test model")}
                         </Btn>
-                      )}
-                      <Btn
-                        icon={
-                          pending === "test" + c.id ? "loading" : "activity"
-                        }
-                        disabled={!!pending}
-                        onClick={() =>
-                          perform("test" + c.id, async () => {
-                            setTested(null);
-                            await api("connections/" + c.id + "/test", "POST");
-                            setTested(c);
-                          })
-                        }
-                      >
-                        {t("Test model")}
-                      </Btn>
+                      </>
+                    )}
+                  {data.personalAI &&
+                    (c.kind !== "chatgpt" || c.status === "linked") && (
                       <Btn icon="edit" onClick={() => setEditor({ saved: c })}>
-                        {t("Edit")}
+                        {t(c.kind === "chatgpt" ? "Choose model" : "Edit")}
                       </Btn>
-                    </>
-                  )}
+                    )}
+                  {c.kind === "chatgpt" &&
+                    data.chatGPT &&
+                    c.status !== "unreadable" && (
+                      <>
+                        <ChatGPTButton saved={c} />
+                        {c.status !== "signedOut" && (
+                          <Btn
+                            icon="logout"
+                            disabled={!!pending}
+                            onClick={() =>
+                              perform(c.id, async () => {
+                                const { revoked } = await api(
+                                  "connections/" + c.id + "/sign-out",
+                                  "POST",
+                                );
+                                await refresh();
+                                if (!revoked)
+                                  setError(
+                                    "Signed out locally. Disconnect Studio in ChatGPT settings to confirm removal.",
+                                  );
+                              })
+                            }
+                          >
+                            {t("Sign out of ChatGPT")}
+                          </Btn>
+                        )}
+                      </>
+                    )}
                   <Btn
+                    disabled={!!pending || c.status === "local"}
                     icon="delete"
                     onClick={() => {
                       setError("");
@@ -392,7 +457,9 @@ export function Connections() {
             {data.personalAI && (
               <p className="connection-foot">
                 {t(
-                  "Test model sends a short message. Your provider may charge for it.",
+                  data.chatGPT
+                    ? "Test model sends a short message using the selected account’s plan, credits or API billing."
+                    : "Test model sends a short message. Your provider may charge for it.",
                 )}
               </p>
             )}
@@ -412,13 +479,20 @@ export function Connections() {
           {t("Open my projects")}
         </LinkBtn>
       </div>
-      {editor && (
-        <ConnectionEditor
-          initialKind={editor.kind}
+      {editor?.saved?.kind === "chatgpt" ? (
+        <ChatGPTModelEditor
           saved={editor.saved}
           close={() => setEditor(null)}
-          onSaved={() => setEditor(null)}
         />
+      ) : (
+        editor && (
+          <ConnectionEditor
+            initialKind={editor.kind}
+            saved={editor.saved}
+            close={() => setEditor(null)}
+            onSaved={() => setEditor(null)}
+          />
+        )
       )}
       {remove && (
         <Modal
@@ -432,7 +506,9 @@ export function Connections() {
           </p>
           <p>
             {t(
-              "This removes the stored key from this workspace and stops pending requests using it.",
+              remove.kind === "chatgpt"
+                ? "This removes the ChatGPT account from Studio and stops pending requests using it."
+                : "This removes the stored key from this workspace and stops pending requests using it.",
             )}
           </p>
           <Err error={error} />
@@ -445,10 +521,17 @@ export function Connections() {
               disabled={!!pending}
               onClick={() =>
                 perform(remove.id, async () => {
-                  await api("connections/" + remove.id, "DELETE");
+                  const { revoked } = await api(
+                    "connections/" + remove.id,
+                    "DELETE",
+                  );
                   await refresh();
                   setRemove(null);
-                  notify("AI connection removed");
+                  if (revoked === false)
+                    setError(
+                      "Signed out locally. Disconnect Studio in ChatGPT settings to confirm removal.",
+                    );
+                  else notify("AI connection removed");
                 })
               }
             >

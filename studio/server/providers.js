@@ -198,10 +198,10 @@ export async function discoverModels(endpoint, key, env) {
   return [...models].sort();
 }
 
-export async function testModel(connection, key, env) {
+export async function testModel(connection, key, env, settings) {
   try {
     const result = await generateText({
-      ...modelSettings(connection.endpoint, key, connection.model, env, "test"),
+      ...(settings ?? modelSettings(connection.endpoint, key, connection.model, env, "test")),
       prompt: "Reply with the single word OK.",
       maxRetries: 0,
       abortSignal: AbortSignal.timeout(45000),

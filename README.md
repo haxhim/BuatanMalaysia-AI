@@ -26,7 +26,15 @@ If you already have a checkout, open that folder. Run the install command below 
 | Mac or Linux | `sh ./install.sh` | `sh ./install.sh off` | `sh ./install.sh start` |
 | Windows | `.\install.cmd` | `.\install.cmd off` | `.\install.cmd start` |
 
-When Studio is ready, open the address printed in the terminal. It is usually [http://127.0.0.1:4173](http://127.0.0.1:4173/). Choose a template to create your first project. To edit with AI, add your provider key under **AI connections**.
+When Studio is ready, open the address printed in the terminal. It is usually [http://127.0.0.1:4173](http://127.0.0.1:4173/). Choose a template to create your first project. To edit with AI, open **AI connections**. Choose **Continue with ChatGPT** to use an eligible ChatGPT plan, or add a provider API key.
+
+## Use your ChatGPT subscription
+
+Open [AI connections](http://127.0.0.1:4173/?lang=en#/connections) at your local Studio port. Choose **Continue with ChatGPT**, sign in on OpenAI’s page and allow Studio to use your plan. Studio selects an available model automatically. You can change it under **Choose model**. This links AI usage to your personal workspace. Your Studio login stays separate.
+
+When you send an instruction, Studio shares the project source, recent project conversation for this connection, attachments and instruction with OpenAI. Eligible requests, including **Test model**, use your ChatGPT allowance or credits. You can [manage usage and limits](https://chatgpt.com/settings/usage). Studio never retries a failed plan request with a paid API key. Select **Sign out of ChatGPT** to end the session or **Remove** to forget the account locally.
+
+This option uses OpenAI’s [open-source sign-in flow](https://developers.openai.com/siwc/token-sharing-open-source) on local Node and Docker installations at `http://127.0.0.1`. Use the printed port. Classroom assignments keep their institution’s connection. For a paid or remotely hosted integration, [contact OpenAI](https://openai.com/form/sign-in-with-chatgpt-interest/) before enabling plan usage.
 
 ## Open Buma AI again
 

@@ -103,6 +103,12 @@ try {
   }
   await call("auth/guest", {});
   const guest = await call("overview");
+  assert.equal(guest.chatGPT, true);
+  assert.equal((await fetch(origin + "/brand/chatgpt-white.svg")).status, 200);
+  const attempt = await call("connections/chatgpt/start", {});
+  assert.equal((await call("connections/chatgpt/cancel", attempt)).cancelled, true);
+  const forwarded = await fetch(origin + "/api/overview", { headers: { cookie, "x-forwarded-for": "127.0.0.1" } });
+  assert.equal((await forwarded.json()).chatGPT, false);
   const config = {
     kind: "custom",
     endpoint: provider.origin + "/v1",

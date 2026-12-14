@@ -45,7 +45,7 @@ test("A guest connects an API in Malay, switches sources in the builder and runs
   await page.goto("/?lang=ms");
   await page
     .getByRole("main")
-    .getByRole("link", { name: ms["Use my own API key"] })
+    .getByRole("link", { name: ms["Connect ChatGPT or an API key"] })
     .click();
   await expect(heading(page, ms["AI connections"])).toBeVisible();
   for (const name of [
