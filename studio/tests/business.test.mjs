@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -94,6 +95,90 @@ async function setup(t) {
     path: "integrations/" + id + "/business/",
   };
 }
+
+test("Poster image endpoints bind to the selected provider, reject remote URLs and never follow redirects", async (t) => {
+  const { call, other, path } = await setup(t);
+  const png = readFileSync(
+    new URL("../public/brand/icon.png", import.meta.url),
+  ).toString("base64");
+  const endpoint = path + "image";
+  const request = {
+    prompt: "Fresh tea",
+    size: "1024x1536",
+    model: "gpt-image-2",
+  };
+  await call(endpoint, request, 409);
+  const saved = await call(
+    "connections",
+    { kind: "openai", apiKey: "fixture-owner-key", model: "text-model" },
+    201,
+  );
+  const {
+    connections: [connection],
+  } = await call("overview");
+  const body = {
+    ...request,
+    connectionId: saved.id,
+    revision: connection.revision,
+  };
+  await other(endpoint, body, 404);
+  await call(endpoint, { ...body, revision: 0 }, 409);
+  await call(endpoint, { ...body, size: "1x1" }, 400);
+  let payload = { data: [{ b64_json: png }] };
+  const hits = [];
+  globalThis.fetch = async (url, options) => {
+    hits.push({
+      url,
+      auth: options.headers.authorization,
+      redirect: options.redirect,
+      data: JSON.parse(options.body),
+    });
+    return Response.json(payload);
+  };
+  const image = "data:image/png;base64," + png;
+  assert.equal((await call(endpoint, body)).image, image);
+  assert.equal(hits[0].url, "https://api.openai.com/v1/images/generations");
+  assert.equal(hits[0].auth, "Bearer fixture-owner-key");
+  assert.equal(hits[0].redirect, "error");
+  assert.equal(hits[0].data.model, request.model);
+  assert.match(hits[0].data.safety_identifier, /^[0-9a-f]{64}$/);
+  payload = { data: [{ url: "https://example.invalid/file" }] };
+  await call(endpoint, body, 502);
+  payload = {
+    data: [{ b64_json: Buffer.from("<svg></svg>").toString("base64") }],
+  };
+  await call(endpoint, body, 502);
+  const router = await call(
+    "connections",
+    { kind: "openrouter", apiKey: "fixture-router-key", model: "text-model" },
+    201,
+  );
+  await call(endpoint, body, 409);
+  const selected = (await call("overview")).connections.find(
+    (c) => c.id === router.id,
+  );
+  payload = {
+    choices: [{ message: { images: [{ image_url: { url: image } }] } }],
+  };
+  assert.equal(
+    (
+      await call(endpoint, {
+        ...body,
+        model: "google/example",
+        connectionId: router.id,
+        revision: selected.revision,
+      })
+    ).image,
+    image,
+  );
+  assert.equal(hits.length, 4);
+  assert.equal(
+    hits.at(-1).url,
+    "https://openrouter.ai/api/v1/chat/completions",
+  );
+  assert.equal(hits.at(-1).data.image_config.aspect_ratio, "2:3");
+  assert.equal(hits.at(-1).auth, "Bearer fixture-router-key");
+});
 
 test("Buma Business connects one signed WhatsApp inbox, rejects replays and never guesses a recipient", async (t) => {
   const { call, other, id, env, db, path } = await setup(t);

@@ -18,6 +18,7 @@ export const businessPosClient = String.raw`(() => {
     byte => byte.toString(16).padStart(2, "0")).join("");
   const reference = id => "#" + id.slice(0, 10).toUpperCase();
   const products = new Map(), basket = new Map();
+  let shared = new Map(), linked = false, scope = "all";
   let user, editing, pending, sales = [], busy = false, registering = false;
   const unavailable = t("Check the local host and try again.", "Semak hos tempatan dan cuba lagi.");
   const expired = t("The session changed. Sign in again.", "Sesi telah berubah. Log masuk semula.");
@@ -28,11 +29,12 @@ export const businessPosClient = String.raw`(() => {
     return parts ? Number(parts[1]) * 100 + Number((parts[2] || "").padEnd(2, "0")) : null;
   }
   const totalOf = items => items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const isProduct = item => typeof item?.name === "string" && item.name.trim() &&
-    item.name.length <= 64 && Number.isSafeInteger(item.price) && item.price > 0 && item.price <= 99999999;
+  const validItem = (item, length) => typeof item?.name === "string" && item.name.trim() &&
+    item.name.length <= length && Number.isSafeInteger(item.price) && item.price > 0 && item.price <= 99999999;
+  const isProduct = item => validItem(item, 64);
   const isSale = data => typeof data?.shop === "string" && Number.isSafeInteger(data.created) &&
     data.created > 0 && data.created <= 8640000000000000 && Array.isArray(data.items) &&
-    data.items.length > 0 && data.items.every(item => isProduct(item) &&
+    data.items.length > 0 && data.items.every(item => validItem(item, item.shared ? 100 : 64) &&
       Number.isInteger(item.quantity) && item.quantity > 0 && item.quantity <= 999) &&
     Number.isSafeInteger(data.total) && data.total === totalOf(data.items) &&
     Number.isSafeInteger(data.cash) && data.cash >= data.total && data.change === data.cash - data.total;
@@ -106,6 +108,46 @@ export const businessPosClient = String.raw`(() => {
     await verify();
     return rows;
   }
+  // The host decides whether this deployment is linked. Never copy the catalog into private stock.
+  async function refreshCatalog() {
+    let next;
+    try {
+      const result = await request("pos.catalog", {});
+      if (!Array.isArray(result?.products)) throw Error("Missing catalog");
+      next = new Map();
+      for (const { id, name, priceSen } of result.products) {
+        const item = { id, name, price: priceSen, shared: true };
+        if (typeof id !== "string" || !/^[\w-]{1,64}$/.test(id) || next.has(id) || !validItem(item, 100))
+          throw Error("Invalid catalog");
+        next.set(id, item);
+      }
+    } catch (error) {
+      if (/Sign in to this app/i.test(error.message)) throw error;
+      // Standalone packages and older hosts have no catalog action.
+      $("catalog-error").hidden = !linked;
+      return false;
+    }
+    await verify();
+    shared = next;
+    // Unlinked hosts may answer with an empty list rather than a missing action.
+    linked = linked || next.size > 0;
+    $("catalog-error").hidden = true;
+    $("sources").hidden = !linked;
+    return true;
+  }
+  const changed = item => item.shared &&
+    (shared.get(item.id)?.price !== item.price || shared.get(item.id)?.name !== item.name);
+  const keyOf = item => (item.shared ? "shared:" : "private:") + item.id;
+  function refreshCounter() {
+    if (!user || busy || document.hidden) return;
+    run(async () => {
+      await verify();
+      await refreshCatalog();
+      renderProducts();
+      renderBasket();
+    });
+  }
+  $("refresh-catalog").onclick = refreshCounter;
 
   function mode(signup) {
     registering = signup;
@@ -124,6 +166,11 @@ export const businessPosClient = String.raw`(() => {
   function lock() {
     user = pending = editing = null;
     products.clear();
+    shared.clear();
+    linked = false;
+    scope = "all";
+    $("sources").hidden = $("catalog-error").hidden = $("review").hidden = true;
+    $("shared-hint").hidden = true;
     basket.clear();
     sales = [];
     $("editor").close();
@@ -132,6 +179,7 @@ export const businessPosClient = String.raw`(() => {
     $("auth").reset();
     $("product-form").reset();
     $("payment").reset();
+    $("find-sale").value = "";
     $("search").value = "";
     for (const key of ["shop", "products", "items", "sales", "paper", "today", "all-sales",
       "sale-count", "product-count", "units", "balance", "total", "jump"]) $(key).replaceChildren();
@@ -141,7 +189,8 @@ export const businessPosClient = String.raw`(() => {
     if (!account) return;
     user = account;
     const rows = await readAll(catalog, isProduct);
-    rows.forEach((product, id) => products.set(id, product));
+    await refreshCatalog();
+    rows.forEach(({ name, price }, id) => products.set(id, { id, name, price }));
     $("shop").textContent = user.name;
     $("auth").reset();
     $("welcome").hidden = true;
@@ -194,12 +243,13 @@ export const businessPosClient = String.raw`(() => {
     const rows = await readAll(ledger, isSale);
     if (pending && rows.has(pending.id)) clearBasket();
     sales = Array.from(rows.values()).sort((a, b) => b.created - a.created);
+    $("find-sale").value = "";
     renderHistory();
     showView(true);
   }, t("Could not read all sales. Check the host and retry.", "Semua jualan belum dapat dibaca. Semak hos dan cuba lagi."));
 
   function editProduct(product) {
-    if (pending) return;
+    if (pending || product?.shared) return;
     editing = product?.id || uid();
     $("edit-title").textContent = product ? t("Edit product", "Sunting produk") : t("Add product", "Tambah produk");
     $("product-name").value = product?.name || "";
@@ -223,75 +273,111 @@ export const businessPosClient = String.raw`(() => {
     run(async () => {
       await verify();
       const { id } = await request("records.save", { collection: catalog, id: editing, data });
-      products.set(id, { ...data, id });
+      const item = { ...data, id };
+      products.set(id, item);
+      const key = keyOf(item);
+      if (basket.has(key)) {
+        basket.set(key, { ...item, quantity: basket.get(key).quantity });
+        $("cash").value = "";
+      }
       $("editor").close();
       $("search").value = "";
+      scope = "all";
       renderProducts();
-      if (basket.has(id)) $("cash").value = "";
       renderBasket();
     });
   };
   function renderProducts() {
     const query = $("search").value.trim().toLocaleLowerCase();
-    const visible = Array.from(products.values())
+    const all = [...shared.values(), ...products.values()];
+    const visible = all
+      .filter(p => scope === "all" || (scope === "shared" ? p.shared : !p.shared))
       .filter(p => p.name.toLocaleLowerCase().includes(query))
       .sort((a, b) => a.name.localeCompare(b.name, ms ? "ms" : "en", { numeric: true }));
-    $("product-count").textContent = products.size;
-    $("empty").hidden = products.size > 0;
-    $("no-match").hidden = !products.size || visible.length > 0;
+    $("product-count").textContent = all.length;
+    $("empty").hidden = all.length > 0;
+    $("no-match").hidden = !all.length || visible.length > 0;
+    $("shared-hint").hidden = !linked || scope === "private";
+    for (const tab of document.querySelectorAll("[data-source]"))
+      tab.setAttribute("aria-pressed", String(tab.dataset.source === scope));
     $("products").replaceChildren();
     for (const product of visible) {
-      const { id, name, price } = product;
+      const { name, price } = product;
       const card = node("div", null, "card");
-      const add = button(t("Add ", "Tambah ") + name + " · " + money(price), "pick", () => adjust(id, 1));
-      const initial = node("span", Array.from(name)[0].toLocaleUpperCase(), "stamp");
+      card.dataset.origin = product.shared ? "shared" : "private";
+      const origin = product.shared ? t("Overview", "Ringkasan") : t("Private", "Peribadi");
+      const add = button(t("Add ", "Tambah ") + name + " · " + money(price) + " · " + origin, "pick", () => adjust(product, 1));
+      const initials = name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join("");
+      const initial = node("span", initials.toLocaleUpperCase(), "stamp");
       initial.dataset.tone = name.codePointAt(0) % 5;
-      add.append(initial, node("strong", name), node("span", money(price), "price"));
-      const edit = button(t("Edit ", "Sunting ") + name, "edit", () => editProduct(product), "edit");
-      card.append(add, edit);
+      add.append(initial, node("strong", name), node("span", origin, "source"), node("span", money(price), "price"));
+      card.append(add);
+      if (!product.shared) card.append(button(t("Edit ", "Sunting ") + name, "edit", () => editProduct(product), "edit"));
       $("products").append(card);
     }
   }
   $("search").oninput = renderProducts;
+  for (const tab of document.querySelectorAll("[data-source]")) {
+    tab.onclick = () => { scope = tab.dataset.source; renderProducts(); };
+  }
 
   function lines() {
-    return Array.from(basket, ([id, quantity]) => {
-      const { name, price } = products.get(id);
-      return { id, name, price, quantity };
-    });
+    return Array.from(basket.values());
   }
-  function adjust(id, delta) {
+  function adjust(item, delta) {
     if (pending) return;
-    const quantity = (basket.get(id) || 0) + delta;
+    const id = keyOf(item), existing = basket.get(id);
+    if (delta > 0 && existing && changed(existing)) return $("review").focus();
+    const quantity = (existing?.quantity || 0) + delta;
     if (quantity > 999 || (!basket.has(id) && basket.size >= 50)) {
       notice(t("Up to 50 products and 999 units of each per sale.", "Maksimum 50 produk dan 999 unit setiap produk bagi satu jualan."));
       return;
     }
     notice();
-    if (quantity > 0) basket.set(id, quantity);
+    if (quantity > 0) basket.set(id, { ...item, quantity });
     else basket.delete(id);
     $("cash").value = "";
     renderBasket();
   }
+  $("review").onclick = () => {
+    for (const [key, item] of basket) {
+      if (!changed(item)) continue;
+      const latest = shared.get(item.id);
+      if (latest) basket.set(key, { ...latest, quantity: item.quantity });
+      else basket.delete(key);
+    }
+    $("cash").value = "";
+    renderBasket();
+  };
   function renderBasket() {
     const items = lines();
     const count = items.reduce((sum, item) => sum + item.quantity, 0);
     $("units").textContent = count;
     $("empty-basket").hidden = items.length > 0;
-    $("cash").disabled = $("exact").disabled = !items.length || !!pending;
+    const stale = !pending && items.some(changed);
+    $("review").hidden = !stale;
+    $("cash").disabled = $("exact").disabled = !items.length || !!pending || stale;
+    for (const note of $("notes").children) note.disabled = $("cash").disabled;
     $("catalog").inert = $("items").inert = !!pending;
     $("items").replaceChildren();
-    for (const { id, name, price, quantity } of items) {
+    for (const item of items) {
+      const { id, name, price, quantity } = item;
       const line = node("div", null, "line");
       const detail = node("div");
-      detail.append(node("strong", name), node("small", money(price)));
+      detail.append(node("strong", name), node("small", money(price) + (item.shared ? t(" · Overview", " · Ringkasan") : "")));
+      if (changed(item) && !pending) {
+        const latest = shared.get(id);
+        detail.append(node("small", latest ? "→ " + latest.name + " · " + money(latest.price)
+          : t("Removed from Overview", "Dikeluarkan daripada Ringkasan"), "error"));
+      }
       const stepper = node("div", null, "stepper");
-      const minus = button(t("Decrease ", "Kurangkan ") + name, "", () => adjust(id, -1));
-      const plus = button(t("Increase ", "Tambah kuantiti ") + name, "", () => adjust(id, 1));
+      const minus = button(t("Decrease ", "Kurangkan ") + name, "", () => adjust(item, -1));
+      const plus = button(t("Increase ", "Tambah kuantiti ") + name, "", () => adjust(item, 1));
+      plus.disabled = !!changed(item);
       minus.textContent = "−";
       plus.textContent = "+";
       stepper.append(minus, node("span", quantity), plus);
-      line.append(detail, button(t("Remove ", "Buang ") + name, "remove", () => adjust(id, -quantity), "trash"),
+      line.append(detail, button(t("Remove ", "Buang ") + name, "remove", () => adjust(item, -quantity), "trash"),
         stepper, node("strong", money(price * quantity)));
       $("items").append(line);
     }
@@ -321,10 +407,16 @@ export const businessPosClient = String.raw`(() => {
     $("balance-label").textContent = invalid ? t("Enter a valid RM amount.", "Masukkan amaun RM yang sah.")
       : short ? t("Still due", "Masih perlu dibayar") : t("Change", "Baki");
     $("balance").textContent = cash == null ? "—" : money(Math.abs(cash - total));
-    $("checkout").disabled = !total || cash == null || short;
+    $("checkout").disabled = !total || cash == null || short || !pending && lines().some(changed);
     $("checkout").textContent = pending ? t("Retry sale", "Cuba lagi") : t("Complete sale", "Selesaikan jualan");
   }
   $("cash").oninput = updateCash;
+  for (const note of $("notes").children) {
+    note.onclick = () => {
+      $("cash").value = note.dataset.cash + ".00";
+      updateCash();
+    };
+  }
   $("exact").onclick = () => {
     $("cash").value = (totalOf(lines()) / 100).toFixed(2);
     updateCash();
@@ -332,6 +424,7 @@ export const businessPosClient = String.raw`(() => {
   function clearBasket() {
     pending = null;
     basket.clear();
+    scope = "all";
     $("cash").value = $("search").value = "";
     renderProducts();
     renderBasket();
@@ -339,9 +432,10 @@ export const businessPosClient = String.raw`(() => {
   $("payment").onsubmit = event => {
     event.preventDefault();
     if (busy) return;
+    const retry = !!pending;
     if (!pending) {
       const items = lines(), total = totalOf(items), cash = sen($("cash").value);
-      if (!items.length || cash == null || cash < total) return;
+      if (!items.length || cash == null || cash < total || items.some(changed)) return;
       const data = { shop: user.name, created: Date.now(), items, total, cash, change: cash - total };
       if (JSON.stringify(data).length > 16000) {
         notice(t("This receipt is too long. Split it into two sales.", "Resit terlalu panjang. Bahagikan kepada dua jualan."));
@@ -352,6 +446,26 @@ export const businessPosClient = String.raw`(() => {
     }
     run(async () => {
       await verify();
+      if (pending.data.items.some(item => item.shared)) {
+        // A failed reply might already be a completed sale at yesterday's price.
+        if (retry) {
+          const saved = (await readAll(ledger, isSale)).get(pending.id);
+          if (saved) {
+            clearBasket();
+            receipt(saved, true);
+            return;
+          }
+        }
+        const current = await refreshCatalog();
+        renderProducts();
+        if (!current || pending.data.items.some(changed)) {
+          pending = null;
+          renderBasket();
+          notice(current ? t("Review the changes in your basket.", "Semak perubahan dalam bakul.")
+            : t("Could not verify prices. Try again.", "Harga tidak dapat disahkan. Cuba lagi."));
+          return;
+        }
+      }
       // Reuse the entire snapshot if the host saved it but its response was lost.
       await request("records.save", { collection: ledger, ...pending });
       const sale = { ...pending.data, id: pending.id };
@@ -367,16 +481,27 @@ export const businessPosClient = String.raw`(() => {
     $("all-sales").textContent = money(total(sales));
     $("sale-count").textContent = sales.length;
     $("no-sales").hidden = sales.length > 0;
+    $("find-sale").parentElement.hidden = !sales.length;
+    filterSales();
+  }
+  $("find-sale").oninput = filterSales;
+  function filterSales() {
+    const query = $("find-sale").value.trim().toLocaleLowerCase();
+    const matches = sales.filter(sale => reference(sale.id).toLowerCase().includes(query) ||
+      sale.items.some(item => item.name.toLocaleLowerCase().includes(query)));
+    $("no-receipts").hidden = !sales.length || matches.length > 0;
     $("sales").replaceChildren();
     function more() {
       const start = $("sales").childElementCount;
-      for (const sale of sales.slice(start, start + 30)) {
+      for (const sale of matches.slice(start, start + 30)) {
         const ref = reference(sale.id);
         const row = button(t("Open receipt ", "Buka resit ") + ref, "sale", () => receipt(sale, false));
-        row.append(node("strong", ref), node("span", dates.format(sale.created)), node("b", money(sale.total)), node("span", "›"));
+        const summary = node("strong", ref);
+        summary.append(node("small", sale.items.map(item => item.quantity + " × " + item.name).join(", ")));
+        row.append(summary, node("span", dates.format(sale.created)), node("b", money(sale.total)), node("span", "›"));
         $("sales").append(row);
       }
-      $("more").hidden = $("sales").childElementCount >= sales.length;
+      $("more").hidden = $("sales").childElementCount >= matches.length;
     }
     $("more").onclick = more;
     more();
@@ -427,7 +552,12 @@ export const businessPosClient = String.raw`(() => {
     if (document.hidden || !user || busy) return;
     document.body.classList.add("checking");
     run(async () => {
-      try { await verify(); }
+      try {
+        await verify();
+        await refreshCatalog();
+        renderProducts();
+        renderBasket();
+      }
       catch (error) { lock(); throw error; }
       finally { document.body.classList.remove("checking"); }
     });

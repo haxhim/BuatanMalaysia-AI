@@ -110,12 +110,50 @@ test("Business dashboard drafts with the preferred provider, exports a poster an
   await expect(
     page.getByText("Product project saved.", { exact: true }),
   ).toBeVisible();
+  await button("Overview").click();
+  await button("Add product").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Product name").fill("Pandan cake");
+  await dialog.getByLabel("Price (RM)").fill("12.50");
+  await dialog.getByLabel("Description").fill("Made with coconut milk.");
+  await button("Save product").click();
+  await expect(dialog).not.toBeVisible();
+  await page.reload();
+  await button("Marketing studio").click();
+  await button("Product & market").click();
+  await expect(page.getByLabel("What are you selling?")).toHaveValue(
+    "Pandan cake",
+  );
+  const nav = page.getByRole("navigation", { name: "Business tools" });
+  const menu = await nav.getByRole("button").allTextContents();
+  expect(menu).toEqual([
+    "Overview",
+    "Marketing studio",
+    "WhatsApp AI",
+    "POS",
+    "Poster Generator",
+    "Content calendar",
+    "Business records",
+  ]);
   await button("WhatsApp AI").click();
+  await expect(button("Show QR code")).toBeVisible();
+  await expect(page.getByLabel("Featured product")).toContainText(
+    "Pandan cake",
+  );
+  const draft = page.waitForRequest((req) =>
+    req.url().endsWith("/business/generate"),
+  );
   await page.getByLabel("Customer message").fill("Are you open today?");
   await button("Draft reply").click();
+  expect((await draft).postDataJSON().prompt).toContain(
+    "Made with coconut milk.",
+  );
   await expect(page.getByLabel("Review reply")).toHaveValue(/Try tracing/);
   await expect(button("Send via WhatsApp")).toHaveCount(0);
   await button("Poster Generator").click();
+  await expect(
+    page.locator(".bp-controls").getByLabel("Product name"),
+  ).toHaveValue("Pandan cake");
   await expect(page.locator(".bp-layout canvas")).toHaveAttribute(
     "width",
     "1080",
@@ -125,7 +163,16 @@ test("Business dashboard drafts with the preferred provider, exports a poster an
   expect((await download).suggestedFilename()).toMatch(
     /^buma-poster-1080x\d+\.png$/,
   );
+  await button("Generate image with AI").click();
+  await expect(page.getByLabel("Image prompt")).toHaveValue(/Pandan cake/);
+  await button("Generate image").click();
+  await expect(
+    page.getByRole("img", { name: "Generated image" }),
+  ).toBeVisible();
+  await button("Use in poster").click();
+  await expect(page.locator(".bp-layout canvas")).toBeVisible();
   await button("POS").click();
+  expect(await nav.getByRole("button").allTextContents()).toEqual(menu);
   await page.getByLabel("Counter name").fill("Melaka");
   await button("Create and publish POS").click();
   const link = page.getByRole("link", { name: "Open counter" });
@@ -140,12 +187,23 @@ test("Business dashboard drafts with the preferred provider, exports a poster an
   await app.locator("#auth [name=email]").fill("cashier@fixture.invalid");
   await app.locator("#password").fill("counter-only-fixture");
   await app.locator("#enter").click();
+  const shared = app.locator('[data-origin="shared"] .pick');
+  await expect(shared).toContainText("12.50");
+  await page.bringToFront();
+  await button("Overview").click();
+  await button("Edit product").click();
+  await dialog.getByLabel("Price (RM)").fill("14.50");
+  await button("Save product").click();
+  await expect(dialog).not.toBeVisible();
+  await counter.bringToFront();
+  await app.locator("#refresh-catalog").click();
+  await expect(shared).toContainText("14.50");
   await app.locator("#new-product").click();
   await app.locator("#product-name").fill("Kopi");
   await app.locator("#price").fill("3.10");
   await app.locator("#product-form .primary").click();
-  await app.locator("#products .pick").click();
-  await app.locator("#products .pick").click();
+  await app.locator('[data-origin="private"] .pick').click();
+  await app.locator('[data-origin="private"] .pick').click();
   await app.locator("#cash").fill("10.00");
   await expect(app.locator("#balance")).toContainText("3.80");
   await app.locator("#checkout").click();
@@ -154,5 +212,10 @@ test("Business dashboard drafts with the preferred provider, exports a poster an
   await app.locator("#history-tab").click();
   await expect(app.locator("#all-sales")).toContainText("6.20");
   await expect(app.locator("#sale-count")).toHaveText("1");
+  await counter.reload();
+  await shared.click();
+  await app.locator("#cash").fill("20.00");
+  await app.locator("#checkout").click();
+  await expect(app.locator("#paper")).toContainText("14.50");
   expect(errors).toEqual([]);
 });

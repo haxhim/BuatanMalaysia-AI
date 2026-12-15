@@ -361,6 +361,11 @@ test("Business drafts follow the selected ChatGPT plan and never retry with a pr
   assert.equal(text,"OK");
   assert.match(JSON.stringify(fixture.last.input),/Is the shop open today/);
   assert(!fixture.last.tools);
+  await call(path,{...body,task:"design",prompt:"Design a poster."});
+  assert(!fixture.last.tools);
+  const planCall = fixture.last;
+  await call(path.replace(/generate$/, "image"),{...body,model:"gpt-image-2",size:"1024x1024"},422);
+  assert.equal(fixture.last,planCall);
   await call(path,{...body, revision:body.revision+1},409);
   env.AI_API_KEY = "must-not-be-used";
   fixture.respond = () => Response.json({error:{code:"subscription_sharing_usage_limit_exceeded"}},{status:429});

@@ -11,6 +11,8 @@ import {
 } from "./model";
 import Marketing from "./Marketing";
 import Overview from "./Overview";
+import Catalog, { ProductPicker } from "./Catalog.jsx";
+import { readCatalog } from "./catalog-data.js";
 import "./style.css";
 import "./tools.css";
 
@@ -26,10 +28,14 @@ const areas = [
   ["whatsapp", "WhatsApp AI", MessageCircle],
   ["pos", "POS", WalletCards],
   ["poster", "Poster Generator", Images],
+  ["posts", "Content calendar", CalendarDays],
+  ["records", "Business records", ReceiptText],
 ];
 
-export default function Panel({ value, save, busy, lang, t, business }) {
-  const [area, setArea] = useState("home");
+export default function Panel({ value, save, busy, lang, t, business, initialArea = "home" }) {
+  const start = business && initialArea === "whatsapp" ? "whatsapp" : "home";
+  const [area, setArea] = useState(start);
+  const [opened, setOpened] = useState({ [start]: true });
   const [pendingOnly, setPendingOnly] = useState(false);
   const hub = useRef(null);
   const today = todayMY(), thisMonth = today.slice(0, 7);
@@ -43,17 +49,30 @@ export default function Panel({ value, save, busy, lang, t, business }) {
   const writing = useRef(false);
   const { books, damaged } = useMemo(() => readBooks(value), [value]);
   const demo = example !== null;
+  const items = business ? readCatalog(value) : [];
+  const products = items && !demo ? business?.products ?? items : [];
+  const selected = products.find((item) => item.id === business?.selectedId) ?? products[0];
+  const catalog = {
+    products, selected, damaged: !items,
+    select: (id) => business?.selectProduct?.(id),
+  };
+  const activeArea = area === "records" && group === "posts" ? "posts" : area;
   const locked = busy || saving;
-  const readOnly = locked || (damaged && !demo);
+  const readOnly = locked || ((damaged || !items) && !demo);
   const rows = (example || books)[group].filter((item) => item.date.startsWith(month)
     && (!pendingOnly || item.status === "pending"));
   const defaultDate = (area === "records" && day) || (month === thisMonth ? today : month + "-01");
 
+  function addRecord(key) {
+    const product = key === "expenses" ? undefined : selected?.name.slice(0, 80);
+    setAction({ group: key, date: defaultDate, product });
+  }
   function openArea(to) {
     if (to !== "home" && to !== "records") setExample(null);
+    if (to === "whatsapp" || to === "poster") setOpened(previous => ({...previous, [to]:true}));
     setArea(to);
     requestAnimationFrame(() => {
-      if (hub.current?.getBoundingClientRect().top < 0) hub.current.scrollIntoView({block:"start"});
+      if (hub.current?.getBoundingClientRect().top < 0) hub.current.scrollIntoView({ block: "start", behavior: "instant" });
     });
   }
   function openGroup(key) {
@@ -121,14 +140,16 @@ export default function Panel({ value, save, busy, lang, t, business }) {
   const records = (
     <section className="bm-business" aria-label={t("Business records")}>
       <div className="bm-nav">
-        <div className="bm-tabs" role="group" aria-label={t("Business records")}>
-          {tabs.map(([id, title, Icon]) => (
+        {(!business || group !== "posts") && <div className="bm-tabs" role="group" aria-label={t("Business records")}>
+          {tabs.filter(([key]) => !business || key !== "posts").map(([id, title, Icon]) => (
             <button key={id} type="button" aria-pressed={group === id} disabled={locked}
               onClick={() => navigate(id, month)}>
               <Icon size={17} />{t(title)}
             </button>
           ))}
-        </div>
+        </div>}
+        {business && group === "posts" && <h3>{t("Content calendar")}</h3>}
+        {selected && group !== "expenses" && <ProductPicker {...{ catalog, t }} disabled={locked} />}
         <button className="bm-demo" type="button" onClick={toggleDemo} disabled={locked}>
           {demo ? <ArrowLeft size={16} /> : <Cookie size={16} />}
           {demo ? t("Back to my records") : t("Try kuih shop demo")}
@@ -156,7 +177,7 @@ export default function Panel({ value, save, busy, lang, t, business }) {
           )}
         </div>
         <button type="button" className="bm-primary" disabled={readOnly}
-          onClick={() => setAction({ group, date: defaultDate })}>
+          onClick={() => addRecord(group)}>
           <Plus size={17} />{t(createLabels[group])}
         </button>
       </div>
@@ -172,33 +193,40 @@ export default function Panel({ value, save, busy, lang, t, business }) {
   if (!business) return records;
   return (
     <div className="bm-business-hub" ref={hub}>
-      {area === "home" ? <section className="bm-business">
-        {notice}
-        <Overview {...{month, thisMonth, locked, readOnly, demo, toggleDemo, t, lang}}
-          books={example || books} setMonth={period => navigate(group, period)}
-          onGroup={openGroup} onArea={openArea} onEdit={setAction}
-          onAdd={group => setAction({group, date: defaultDate})}/>
-        {editor}
-      </section> : <div className="bm-business">
+      <div className="bm-business bm-hub-menu">
         <nav className="bm-areas" aria-label={t("Business tools")}>
           {areas.map(([id, label, Icon]) => (
-            <button key={id} type="button" aria-pressed={area === id} disabled={locked}
-              onClick={() => openArea(id)}>
-              <Icon size={18} />{t(label)}
+            <button key={id} type="button" aria-pressed={activeArea === id} disabled={locked}
+              onClick={() => {
+                if (id === "posts") openGroup("posts");
+                else if (id === "records") openGroup(group === "expenses" ? "expenses" : "sales");
+                else openArea(id);
+              }}>
+              <Icon size={19} strokeWidth={1.9} /><span>{t(label)}</span>
             </button>
           ))}
         </nav>
-      </div>}
+      </div>
+      {area === "home" && <section className="bm-business">
+        {notice}
+        <Overview {...{ month, thisMonth, locked, readOnly, demo, toggleDemo, t, lang }}
+          books={example || books} setMonth={(period) => navigate(group, period)}
+          onGroup={openGroup} onEdit={setAction} onAdd={addRecord}
+          catalog={!demo && <Catalog {...{ value, save, catalog, t }} disabled={readOnly} />} />
+        {editor}
+      </section>}
       {area === "records" && records}
       <div className="bm-business" hidden={area !== "marketing"}>
-        <Marketing {...{ value, save, lang, t, business }} busy={locked || demo}
+        <Marketing {...{ value, save, lang, t, business, catalog }} active={area === "marketing"} busy={locked || demo || !items}
           onCalendar={(date) => {
             navigate("posts", date.slice(0, 7));
             setDay(date);
             openArea("records");
           }} />
       </div>
-      {area !== "home" && area !== "records" && area !== "marketing" && business[area]}
+      {area === "pos" && business.pos}
+      {["poster", "whatsapp"].map(key => opened[key] &&
+        <div key={key} hidden={area !== key}>{business[key]}</div>)}
     </div>
   );
 }

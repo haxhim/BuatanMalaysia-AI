@@ -72,6 +72,8 @@ test("Business POS is an independent bilingual blank app with no public inventor
     assert.match(files["index.html"], language === "en" ? /lang="en"/ : /lang="ms"/);
     assert.match(files["README.md"], language === "en" ? /Create a POS account/ : /Daftar akaun POS/);
     assert.match(files["AGENTS.md"], /pos-products[\s\S]+pos-sales/);
+    assert.match(files["AGENTS.md"], /pos\.catalog/);
+    assert.match(files["app.js"], /request\("pos\.catalog", \{\}\)/);
     assert.doesNotMatch(files["app.js"], /innerHTML|localStorage|sessionStorage|fetch\(|shop\.pay|billing\.|https?:/);
     assert.doesNotMatch(files["index.html"], /<input[^>]*password[^>]*value=|(?:href|src)="https?:/i);
     assert.match(files["styles.css"], /@media print/);
@@ -115,6 +117,30 @@ test("Live SQLite persists private sales and products across sessions and a host
   assert.deepEqual(sales.records[0].data, sale.data);
 });
 
+test("Only signed-in cashiers at linked counters see retail fields and stale prices cannot be recorded", async t => {
+  const {db,visitor} = await setup(t,"en");
+  const cashier = visitor();
+  const product = {id:"tea",name:"Tea",priceSen:400,description:"Owner notes"};
+  const state = JSON.stringify({panel:{catalog:[product],sales:[{title:"private"}]}});
+  await db.run("INSERT INTO user_integrations(id,owner,module_id,source,digest,manifest,state,updated) VALUES('store','owner','buma-business','local','test','{}',?,0)",state);
+  const files = businessPos("en").files;
+  files["data/buma-pos.json"] = JSON.stringify({version:1});
+  await db.run("UPDATE deployments SET files=? WHERE project='pos'",JSON.stringify(files));
+  await cashier("pos.catalog",{},403);
+  await cashier("signup",account());
+  assert.deepEqual(await cashier("pos.catalog"), {products:[]});
+  await db.run("INSERT INTO business_counters(project,integration) VALUES('pos','store')");
+  assert.deepEqual(await cashier("pos.catalog"), {products:[{id:"tea",name:"Tea",priceSen:400}]});
+  const sale={collection:ledger,data:{items:[{id:"tea",name:"Tea",shared:true,price:400,quantity:1}]}};
+  await cashier("records.save",sale);
+  await db.run("UPDATE user_integrations SET state=json_set(state,'$.panel.catalog[0].priceSen',450),revision=revision+1 WHERE id='store'");
+  await cashier("records.save",sale,409);
+  await db.run("UPDATE user_integrations SET enabled=0 WHERE id='store'");
+  assert.deepEqual(await cashier("pos.catalog"),{products:[]});
+  await cashier("records.save",sale,409);
+  assert.equal((await cashier("records.list",{collection:ledger})).total,1);
+});
+
 // Optional UI checks exercise the real host bridge and published iframe, with no Studio server or build.
 // BUMA_POS_BROWSER=chrome,firefox,webkit node --test tests/business-pos.test.mjs
 for (const engine of (process.env.BUMA_POS_BROWSER || "").split(",").filter(Boolean)) {
@@ -132,6 +158,7 @@ for (const engine of (process.env.BUMA_POS_BROWSER || "").split(",").filter(Bool
         page.setDefaultTimeout(6500);
         const problems = [];
         const attempts = [];
+        let sharedCatalog = null;
         page.on("pageerror", error => problems.push(error.message));
         // A loopback server lets every engine process the real HttpOnly Set-Cookie headers.
         const server = createServer(async (req, res) => {
@@ -143,10 +170,17 @@ for (const engine of (process.env.BUMA_POS_BROWSER || "").split(",").filter(Bool
           let raw = "";
           req.setEncoding("utf8");
           for await (const chunk of req) raw += chunk;
+          const body = raw && JSON.parse(raw);
+          // Model an older export, a connected counter and a failed refresh independently of Studio.
+          if (body?.action === "pos.catalog") {
+            res.writeHead(sharedCatalog ? 200 : 404, { "Content-Type": "application/json" });
+            return res.end(JSON.stringify(sharedCatalog
+              ? { products: sharedCatalog }
+              : { error: "App action unavailable." }));
+          }
           const response = await host.serve(new Request(url, {
             method: req.method, headers: req.headers, body: raw || undefined,
           }));
-          const body = raw && JSON.parse(raw);
           if (body?.action === "records.save" && body.payload.collection === ledger) {
             attempts.push(body.payload);
             // Simulate a lost reply after SQLite committed the sale.
@@ -191,6 +225,7 @@ for (const engine of (process.env.BUMA_POS_BROWSER || "").split(",").filter(Bool
         await find("#welcome").waitFor();
         await fits();
         await authenticate(shop, true);
+        assert.ok(await find("#sources").isHidden());
         await fits();
         await click("#new-product");
         await fill("#product-name", "Kopi <b>O</b>");
@@ -282,15 +317,62 @@ for (const engine of (process.env.BUMA_POS_BROWSER || "").split(",").filter(Bool
         await find("#no-sales").waitFor();
         assert.equal(await text("#all-sales"), "RM 0.00");
         await click("#logout");
+        // Identical IDs represent distinct products in the shared and private catalogs.
+        const shared = { id: prior.items[0].id, name: "Teh " + "M".repeat(90), priceSen: 200 };
+        sharedCatalog = [shared];
         await authenticate(shop, false);
-        await find(".pick").waitFor();
+        await find("#sources").waitFor();
+        const sharedPick = '[data-origin="shared"] .pick';
+        const privatePick = '[data-origin="private"] .pick';
+        assert.equal(await find('.card[data-origin="shared"] .edit').count(), 0);
+        assert.equal(await find(".pick").count(), 2);
+        await click(sharedPick);
+        await click(privatePick);
+        assert.equal(await text("#total"), "RM 6.50");
+        await click('[data-cash="10"]');
+        shared.priceSen = 250;
+        await click("#checkout");
+        await find("#review").waitFor();
+        assert.equal(attempts.length, 2);
+        assert.ok(await find("#checkout").isDisabled());
+        assert.equal(await text("#total"), "RM 6.50");
+        await click("#review");
+        assert.equal(await text("#total"), "RM 7.00");
+        assert.equal(await find("#cash").inputValue(), "");
+        sharedCatalog = null;
+        await click("#exact");
+        await click("#checkout");
+        await find("#catalog-error").waitFor();
+        assert.equal(attempts.length, 2);
+        sharedCatalog = [shared];
+        await click("#checkout");
+        await find("#receipt").waitFor();
+        assert.equal(attempts.length, 3);
+        assert.deepEqual(attempts[2].data.items.map(i => [i.price, !!i.shared]), [[250, true], [450, false]]);
+        const privateStock = await host.db.all("SELECT data FROM app_records WHERE member=? AND collection=?", member, product);
+        assert.deepEqual(privateStock.map(r => JSON.parse(r.data)), [{ name: "Kopi <b>O</b>", price: 450 }]);
+        await click("#done");
+        await click(sharedPick);
+        sharedCatalog = [];
+        await click("#refresh-catalog");
+        await find("#review").waitFor();
+        await click("#review");
+        await find("#empty-basket").waitFor();
+        await click("#history-tab");
+        await find("#history").waitFor();
+        await fill("#find-sale", "Teh");
+        assert.equal(await find(".sale").count(), 1);
+        await click(".sale");
+        assert.match(await text("#paper"), /RM 2\.50/);
+        await click("#done");
+        await click("#counter-tab");
         // Revoking the app session must clear the UI before accepting a stale write.
         await host.db.run("DELETE FROM app_visitors WHERE member=?", member);
         await click(".pick");
         await click("#exact");
         await click("#checkout");
         await find("#welcome").waitFor();
-        assert.equal(attempts.length, 2);
+        assert.equal(attempts.length, 3);
         assert.doesNotMatch(await find("body").textContent(), /Kedai Melur|Kopi <b>/);
         assert.deepEqual(problems, []);
       });

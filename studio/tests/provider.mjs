@@ -1,5 +1,6 @@
 // A deterministic provider for protocol and UI tests. Only test entry points import it.
 import http from "node:http";
+import { readFileSync } from "node:fs";
 import {
   attendancePrompt,
   attendanceProposal,
@@ -37,6 +38,14 @@ export async function startTestProvider(port = 0) {
     }
     if (url.pathname.endsWith("/key")) {
       res.end('{"data":{"label":"fixture"}}');
+      return;
+    }
+    if (url.pathname.endsWith("/images/generations")) {
+      const parts = [];
+      for await (const part of req) parts.push(part);
+      calls.push(JSON.parse(Buffer.concat(parts).toString()));
+      const png = readFileSync(new URL("../public/brand/icon.png", import.meta.url));
+      res.end(JSON.stringify({data:[{b64_json:png.toString("base64")}]}));
       return;
     }
     if (url.pathname.endsWith("/models")) {

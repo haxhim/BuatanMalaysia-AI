@@ -1,4 +1,5 @@
 import { build } from "esbuild";
+import { createHash } from "node:crypto";
 import { zipSync, strToU8 } from "fflate";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -14,6 +15,26 @@ const publicPaths = (await readFile("../scripts/public-files.txt", "utf8"))
 const add = async (from, to = from) => {
   files["BuatanMalaysia-AI/" + to] = new Uint8Array(await readFile(from));
 };
+// The upstream WhatsApp wire dictionary includes a key-shaped string. Studio
+// never uses that entry. Reserve its index and byte length in both the JS and
+// WASM tables, without distributing the value or relaxing the release audit.
+function redactWireEntry(data) {
+  const bytes = Buffer.from(data);
+  const marker = bytes.indexOf("ptt_oot_playback");
+  const pos = bytes.indexOf("AIza", marker);
+  if (marker >= 0 && pos > marker && pos < marker + 32 &&
+      createHash("sha256").update(bytes.subarray(pos, pos + 39)).digest("hex") ===
+        "7ab242f431236c83b2aeabba8d1ea0bb79619191ea1abacb68fdad4cf6a2c99f")
+    bytes.write("unused-wire-dictionary-item".padEnd(39, "_"), pos);
+  return bytes;
+}
+// The Baileys WASM runtime resolves both variants beside the local server.
+for (const variant of ["simd", "nosimd"]) {
+  const wasm = await readFile("node_modules/baileys-core/dist/wasm/" + variant + ".wasm");
+  files["BuatanMalaysia-AI/scripts/wasm/" + variant + ".wasm"] = redactWireEntry(wasm);
+}
+await add("node_modules/baileys-core/THIRD_PARTY_LICENSES.md", "scripts/wasm/THIRD_PARTY_LICENSES.md");
+await add("node_modules/@whiskeysockets/baileys/LICENSE", "scripts/wasm/BAILEYS-LICENSE");
 for (const name of ["local-server", "studio-launcher", "admin-invite", "system-code"]) {
   const result = await build({
     entryPoints: ["scripts/" + name + ".mjs"],
@@ -27,7 +48,7 @@ for (const name of ["local-server", "studio-launcher", "admin-invite", "system-c
     },
   });
   files["BuatanMalaysia-AI/scripts/" + name + ".mjs"] =
-    result.outputFiles[0].contents;
+    name === "local-server" ? redactWireEntry(result.outputFiles[0].contents) : result.outputFiles[0].contents;
 }
 await add("local-dist/index.html");
 for (const name of await readdir("local-dist/assets"))

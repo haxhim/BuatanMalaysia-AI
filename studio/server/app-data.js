@@ -1,4 +1,5 @@
 import { pay, reconcile } from "./chip-payments.js";
+import { businessProducts } from "../shared/business-products.js";
 import { billingAction, activePlans, checkedPlans } from "./app-billing.js";
 import {
   rate,
@@ -81,6 +82,16 @@ function basket(products, cart) {
       quantity: cart[p.id],
     }));
   return { items, total: items.reduce((n, i) => n + i.price * i.quantity, 0) };
+}
+const counterSource = ` FROM business_counters c JOIN projects p ON p.id=c.project
+  JOIN user_integrations i ON i.id=c.integration AND i.owner=p.owner
+  WHERE p.id=? AND p.assignment IS NULL AND i.enabled=1 AND i.module_id='buma-business'`;
+async function counterCatalog({db,stage,files,pid}) {
+  const row = stage === "live" && files["data/buma-pos.json"] && await db.one(
+    "SELECT i.id,i.revision,json_extract(i.state,'$.panel.catalog') AS catalog" + counterSource, pid);
+  const catalog = typeof row?.catalog === "string" && row.catalog.startsWith("[")
+    ? JSON.parse(row.catalog) : [];
+  return { ...row, products: businessProducts(catalog).map(({id,name,priceSen}) => ({id,name,priceSen})) };
 }
 export async function appAction(ctx, action, b) {
   const { db, env, req, pid, stage, files, cookiePath } = ctx;
@@ -269,6 +280,12 @@ export async function appAction(ctx, action, b) {
     return reply({ id: eid });
   }
   check(member, 403, "Sign in to this app to continue.");
+  if (action === "pos.catalog") {
+    // Only live, owner-linked counters see retail fields. Editing a project
+    // file, cloning the project or importing a ZIP grants no permissions.
+    const {products} = await counterCatalog(ctx);
+    return reply({products});
+  }
   if (action === "system.overview") {
     check(
       isSystemProject(ctx) && member.role === "admin",
@@ -463,10 +480,24 @@ export async function appAction(ctx, action, b) {
       "Provide a JSON record under 16 KB.",
     );
     const revision = collection === "laras-revisions" && files["pages/editor.html"] && files["data/plans.json"];
+    // A price can change after the last refresh and before this write. Check
+    // the receipt against the catalogue, then guard that exact revision in SQL.
+    const shared = collection === "pos-sales" && files["data/buma-pos.json"] && Array.isArray(b.data.items)
+      ? b.data.items.filter(item => item?.shared) : [];
+    const stale = "The product catalog changed. Review the basket before checkout.";
+    let guard = "";
+    let args = [];
+    if (shared.length) {
+      const current = await counterCatalog(ctx);
+      check(shared.every(line => current.products.some(product => product.id === line.id &&
+        product.name === line.name && product.priceSen === line.price)),409,stale);
+      guard = " AND EXISTS(SELECT 1" + counterSource + " AND i.id=? AND i.revision=?)";
+      args = [pid, current.id, current.revision];
+    }
     const res = await db.run(
       "INSERT INTO app_records(id,project,stage,member,collection,data,updated) SELECT ?,?,?,?,?,?,? WHERE " +
         (revision ? "EXISTS(SELECT 1 FROM app_records WHERE id=? AND project=? AND stage=? AND member=? AND collection='laras-documents')" : "1") +
-        " ON CONFLICT(id) DO UPDATE SET data=excluded.data,updated=excluded.updated WHERE project=excluded.project AND stage=excluded.stage AND member=excluded.member AND collection=excluded.collection",
+        guard + " ON CONFLICT(id) DO UPDATE SET data=excluded.data,updated=excluded.updated WHERE project=excluded.project AND stage=excluded.stage AND member=excluded.member AND collection=excluded.collection",
       rid,
       pid,
       stage,
@@ -475,7 +506,9 @@ export async function appAction(ctx, action, b) {
       JSON.stringify(b.data),
       now(),
       ...(revision ? [string(b.data.documentId, "document ID", 80), pid, stage, member.id] : []),
+      ...args,
     );
+    if (shared.length) check(res.meta.changes,409,stale);
     check(res.meta.changes, 404, "Record unavailable.");
     return reply({ id: rid });
   }

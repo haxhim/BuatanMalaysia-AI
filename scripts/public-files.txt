@@ -51,10 +51,13 @@ studio/client/VisualPreview.jsx
 studio/client/WebsiteTemplates.jsx
 studio/client/Workspace.jsx
 studio/client/business/BusinessTools.jsx
+studio/client/business/Counters.jsx
 studio/client/business/Poster.jsx
 studio/client/business/WhatsApp.jsx
 studio/client/business/business.css
+studio/client/business/counters.css
 studio/client/business/poster.css
+studio/client/business/whatsapp.css
 studio/client/coding-tools.css
 studio/client/entry.jsx
 studio/client/integrations.css
@@ -62,6 +65,7 @@ studio/client/locales/en.json
 studio/client/locales/ms.json
 studio/client/module-builder.css
 studio/client/modules/business/Calendar.jsx
+studio/client/modules/business/Catalog.jsx
 studio/client/modules/business/Editor.jsx
 studio/client/modules/business/GuidedSteps.jsx
 studio/client/modules/business/Ledger.jsx
@@ -69,6 +73,8 @@ studio/client/modules/business/Marketing.jsx
 studio/client/modules/business/Overview.jsx
 studio/client/modules/business/Performance.jsx
 studio/client/modules/business/RecordActions.jsx
+studio/client/modules/business/catalog-data.js
+studio/client/modules/business/catalog.css
 studio/client/modules/business/index.jsx
 studio/client/modules/business/model.js
 studio/client/modules/business/overview.css
@@ -185,7 +191,9 @@ studio/docs/screenshots/builder.png
 studio/docs/screenshots/buma-business-dark.png
 studio/docs/screenshots/buma-business-mobile.png
 studio/docs/screenshots/buma-business.png
+studio/docs/screenshots/buma-pos.png
 studio/docs/screenshots/buma-websites.png
+studio/docs/screenshots/buma-whatsapp.png
 studio/docs/screenshots/classroom-malay.png
 studio/docs/screenshots/classroom.png
 studio/docs/screenshots/code.png
@@ -221,6 +229,7 @@ studio/drizzle/0009_project_tables.sql
 studio/drizzle/0010_user_integrations.sql
 studio/drizzle/0011_editor_workflows.sql
 studio/drizzle/0012_business_inbox.sql
+studio/drizzle/0013_business_counters.sql
 studio/drizzle/meta/0000_snapshot.json
 studio/drizzle/meta/0001_snapshot.json
 studio/drizzle/meta/0002_snapshot.json
@@ -234,6 +243,7 @@ studio/drizzle/meta/0009_snapshot.json
 studio/drizzle/meta/0010_snapshot.json
 studio/drizzle/meta/0011_snapshot.json
 studio/drizzle/meta/0012_snapshot.json
+studio/drizzle/meta/0013_snapshot.json
 studio/drizzle/meta/_journal.json
 studio/eslint.config.mjs
 studio/examples/d1/app/api/notes/route.ts
@@ -531,6 +541,8 @@ studio/server/app-billing.js
 studio/server/app-data.js
 studio/server/auth.js
 studio/server/binary-body.js
+studio/server/business-baileys.mjs
+studio/server/business-image.js
 studio/server/business-whatsapp.js
 studio/server/business.js
 studio/server/chatgpt-auth.mjs
@@ -559,6 +571,7 @@ studio/shared/billing.js
 studio/shared/business-pos-client.js
 studio/shared/business-pos-styles.js
 studio/shared/business-pos.js
+studio/shared/business-products.js
 studio/shared/catalog.js
 studio/shared/checksum.js
 studio/shared/corporate-sales-styles.js
@@ -694,6 +707,8 @@ studio/tests/browser/system.spec.mjs
 studio/tests/browser/template-library.spec.mjs
 studio/tests/browser/typed-database.spec.mjs
 studio/tests/browser/visual-edit.spec.mjs
+studio/tests/business-baileys.test.mjs
+studio/tests/business-catalog.test.mjs
 studio/tests/business-performance.test.mjs
 studio/tests/business-pos.test.mjs
 studio/tests/business-tools.test.mjs

@@ -402,5 +402,6 @@ export async function integrationsRoute(parts, b, ctx) {
         u.id,
       );
   check(result.meta.changes, 404, unavailable);
+  if (remove || !b.enabled) await ctx.env.dropWhatsApp?.(key);
   return json({ ok: true });
 }

@@ -162,6 +162,13 @@ function claimGuest(u, uid, keepConnections) {
 }
 export async function authRoute(path, b, ctx) {
   const { db, req, env, u } = ctx;
+  // An encrypted guest pairing belongs to this temporary identity. It must
+  // never follow a module into an unrelated personal account.
+  async function unlinkGuest() {
+    if (u?.role !== "guest" || !env.dropWhatsApp) return;
+    const pack = await db.one("SELECT id FROM user_integrations WHERE owner=? AND module_id='buma-business'", u.id);
+    if (pack) await env.dropWhatsApp(pack.id);
+  }
   if (path === "session" && req.method === "GET")
     return json({ user: publicUser(u), hosted: !!env.HOSTED });
   check(req.method === "POST", 405, "Use POST for this action.");
@@ -212,6 +219,7 @@ export async function authRoute(path, b, ctx) {
   }
   if (path === "logout") {
     const h = await cookieHash(req);
+    await unlinkGuest();
     if (h)
       await db.batch([
         ["DELETE FROM sessions WHERE hash=?", h],
@@ -238,6 +246,9 @@ export async function authRoute(path, b, ctx) {
   );
   if (path === "register") {
     await ensureInstitution(db);
+    check(!await db.one("SELECT 1 FROM users WHERE email=?",e),409,
+      "This email is already registered. Sign in or recover your account.");
+    await unlinkGuest();
     const uid = id(),
       recovery = token().slice(0, 32);
     const statements = [
@@ -295,6 +306,7 @@ export async function authRoute(path, b, ctx) {
     403,
     "Check your sign-in details or contact your administrator.",
   );
+  await unlinkGuest();
   const transfer = claimGuest(u, account.id, b.keepConnections === true);
   return json({ ok: true }, 200, {
     "set-cookie": await session(

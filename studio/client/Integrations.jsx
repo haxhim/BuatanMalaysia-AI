@@ -48,6 +48,7 @@ import Teens from "./modules/teens";
 import Uni from "./modules/uni";
 import Business from "./modules/business";
 import { businessTools } from "./business/BusinessTools";
+import { businessProducts } from "../shared/business-products.js";
 import { websiteModules } from "../shared/maker-kinds.js";
 import ModuleArt from "./ModuleArt";
 import { MakerShelf } from "./ModuleBuilder";
@@ -871,8 +872,6 @@ function WorkspaceBody({ pack, section, record, reload }) {
   }
   const m = pack.manifest,
     Panel = panels[m.workspace];
-  const business = m.workspace === "business" && m.id === websiteModules.business
-    ? businessTools(pack.id, studio) : undefined;
   const base = "#/module/" + pack.id,
     build = !!m.builders && (section === "build" || (!Panel && !section)),
     websites = !!pack.websites && section === "websites",
@@ -883,6 +882,13 @@ function WorkspaceBody({ pack, section, record, reload }) {
     !Array.isArray(state.panel)
       ? state.panel
       : {};
+  const [selectedId, selectProduct] = useState("");
+  const products = useMemo(() => businessProducts(value.catalog), [value.catalog]);
+  const business = m.workspace === "business" && m.id === websiteModules.business
+    ? businessTools(pack.id, studio, {
+        products, selectProduct,
+        selectedId: products.some(p => p.id === selectedId) ? selectedId : products[0]?.id || "",
+      }) : undefined;
   return (
     <section className={"mx mx-work mx-" + m.theme} data-module={m.workspace}>
       <div className="mx-banner">
@@ -951,10 +957,10 @@ function WorkspaceBody({ pack, section, record, reload }) {
         <WebsiteTemplates groups={[{ id: pack.id, name: m.name, websites: pack.websites }]} />
       ) : projects ? (
         <ProjectShelf pack={pack} state={state} store={store} busy={busy} />
-      ) : business && section === "whatsapp" ? (
-        business.whatsapp
       ) : (
         <Panel
+          key={business && section === "whatsapp" ? "whatsapp" : "dashboard"}
+          initialArea={business && section === "whatsapp" ? "whatsapp" : "home"}
           business={business}
           value={value}
           save={(panel) => store({ ...state, panel })}

@@ -226,10 +226,15 @@ function gif(data) {
   return false;
 }
 export function validUploadImage(bytes, mime) {
+  return bytes?.length <= uploadImageBytes && validRaster(bytes, mime);
+}
+// Image providers can return larger files than the editor's upload limit.
+// Validate the container and pixel count independently of the transport cap.
+export function validRaster(bytes, mime) {
   if (
     !(bytes instanceof Uint8Array) ||
     !bytes.length ||
-    bytes.length > uploadImageBytes ||
+    bytes.length > projectMediaBytes ||
     !uploadExtension(mime)
   )
     return false;

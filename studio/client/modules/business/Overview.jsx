@@ -10,13 +10,9 @@ import {
   ChevronRight,
   Clock3,
   Cookie,
-  Image,
-  Megaphone,
-  MessageCircle,
   Plus,
   ReceiptText,
   ShoppingBag,
-  Store,
   Wallet,
   CalendarCheck2,
 } from "lucide-react";
@@ -32,14 +28,6 @@ import {
 import { createLabels } from "./Editor";
 import Performance from "./Performance.jsx";
 import "./overview.css";
-
-const shortcuts = [
-  ["marketing", Megaphone, "Marketing studio", "Research & ads"],
-  ["whatsapp", MessageCircle, "WhatsApp AI", "Customer replies"],
-  ["pos", Store, "POS", "Open a counter"],
-  ["poster", Image, "Poster Generator", "Design a visual"],
-  ["posts", CalendarDays, "Content calendar", "Plan your posts"],
-];
 
 function Month({ month, thisMonth, setMonth, lang, t }) {
   return (
@@ -204,7 +192,7 @@ function Recent({ rows, t, lang, onGroup, onEdit, locked, posts }) {
           type="button"
           onClick={() => onGroup(posts ? "posts" : "sales")}
         >
-          {posts ? t("Calendar") : t("Business records")}
+          {posts ? t("Calendar") : t("View transactions")}
           <ArrowRight size={15} />
         </button>
       </div>
@@ -259,7 +247,7 @@ export default function Overview({
   onAdd,
   onEdit,
   onGroup,
-  onArea,
+  catalog,
   locked,
   readOnly,
   demo,
@@ -300,27 +288,8 @@ export default function Overview({
           <Add t={t} onAdd={onAdd} locked={readOnly} />
         </div>
       </div>
+      {catalog}
       <Metrics {...{ sales, expenses, t, onGroup }} />
-      <nav className="bo-shortcuts" aria-label={t("Business tools")}>
-        {shortcuts.map(([key, Icon, label, note]) => (
-          <button
-            type="button"
-            key={key}
-            className={"bo-go bo-" + key}
-            disabled={locked}
-            aria-label={t(label)}
-            onClick={() => (key === "posts" ? onGroup(key) : onArea(key))}
-          >
-            <i>
-              <Icon size={21} strokeWidth={1.9} />
-            </i>
-            <span>
-              <strong>{t(label)}</strong>
-              <small>{t(note)}</small>
-            </span>
-          </button>
-        ))}
-      </nav>
       <Performance
         {...{ books, month, lang, t }}
         onGroup={readOnly ? undefined : onAdd}

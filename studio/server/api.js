@@ -99,6 +99,7 @@ async function overview({ db, u, env }) {
   return json({
     personalAI: personalWorkspace(u),
     chatGPT: personalWorkspace(u) && !!env.chatGPT && !env.HOSTED,
+    baileys: personalWorkspace(u) && !!env.baileys && !env.HOSTED,
     connections,
     integrations,
     preferredConnection: u.preferred_connection,
@@ -164,6 +165,11 @@ async function projects(parts, b, ctx) {
         ...(integration ? [b.integration, u.id, integration.digest] : []),
       ],
     ];
+    if (integration && b.modulePos === true)
+      batch.push([
+        "INSERT INTO business_counters(project,integration) SELECT id,? FROM projects WHERE id=? AND owner=?",
+        b.integration, pid, u.id,
+      ]);
     if ((b.deploy ?? ctx.env.STUDIO_DEPLOY_TARGET === "docker") === true)
       batch.push([
         "INSERT INTO deployments(project,id,files,revision,updated) SELECT id,?,files,1,? FROM projects WHERE id=?",

@@ -172,4 +172,4 @@ The browser suite uses an installed Chrome, plus Playwright Firefox and WebKit. 
 
 ## Business and module navigation
 
-Kids, Teens, Uni and Business open on Dashboard. Choose Build with AI, Activities or Website templates to browse the three collections. The [Business guide](../README.md#buma-business-tools) covers guided campaigns, Malaysian product research, POS accounts, posters and the local WhatsApp Business inbox.
+Kids, Teens, Uni and Business open on Dashboard. Choose Build with AI, Activities or Website templates to browse the three collections. The [Business guide](../README.md#buma-business-tools) covers guided campaigns, Malaysian product research, POS accounts, posters and the local WhatsApp Business inbox. In Business, choose Overview → Add product to share a catalogue with the tools. New POS counters read prices directly from Studio. Local guests can link a phone through the optional Baileys QR flow. ChatGPT can design a poster. Direct image generation requires an image-capable API connection.

@@ -1,5 +1,5 @@
 .bm-business-hub {
-  scroll-margin-top: 84px;
+  scroll-margin-top: 8px;
 }
 .bm-business .bo {
   --bo-shadow: 0 2px 4px #17384904, 0 5px 18px #28584303;
@@ -19,8 +19,7 @@
     .bo-add,
     .bo-label,
     .bo-label i,
-    .bo-entry i,
-    .bo-go i
+    .bo-entry i
   ) {
   display: flex;
   align-items: center;
@@ -100,7 +99,6 @@
   gap: 10px;
 }
 .bo-metrics,
-.bo-shortcuts,
 .bo-lists {
   display: grid;
   gap: var(--bo-gap);
@@ -111,8 +109,7 @@
 .bo .bo-net {
   --accent: #caff9d;
 }
-.bo .bo-paid,
-.bo .bo-whatsapp {
+.bo .bo-paid {
   --accent: #04805b;
 }
 .bo .bo-cost {
@@ -121,20 +118,10 @@
 .bo .bo-due {
   --accent: #bf730d;
 }
-.bo .bo-marketing {
-  --accent: #7850d0;
-}
-.bo .bo-posts,
 .bo .bo-publish {
   --accent: #167f93;
 }
-.bo .bo-pos {
-  --accent: #2a67d4;
-}
-.bo .bo-poster {
-  --accent: #ce4d7d;
-}
-:root[data-theme="dark"] .bo :is(.bo-paid, .bo-whatsapp) {
+:root[data-theme="dark"] .bo .bo-paid {
   --accent: #65dfbd;
 }
 :root[data-theme="dark"] .bo .bo-cost {
@@ -143,20 +130,10 @@
 :root[data-theme="dark"] .bo .bo-due {
   --accent: #ffc96f;
 }
-:root[data-theme="dark"] .bo .bo-marketing {
-  --accent: #ba9dff;
-}
-:root[data-theme="dark"] .bo :is(.bo-posts, .bo-publish) {
+:root[data-theme="dark"] .bo .bo-publish {
   --accent: #85dff3;
 }
-:root[data-theme="dark"] .bo .bo-pos {
-  --accent: #8fb8ff;
-}
-:root[data-theme="dark"] .bo .bo-poster {
-  --accent: #f996bd;
-}
 .bm-business .bo-kpi,
-.bo-shortcuts,
 .bo-list {
   background: var(--bm-panel);
   border: 1px solid var(--bm-border);
@@ -197,8 +174,7 @@
   opacity: 0.7;
 }
 .bo .bo-label i,
-.bo .bo-entry i,
-.bo .bo-go i {
+.bo .bo-entry i {
   flex: none;
   justify-content: center;
   width: 32px;
@@ -251,55 +227,10 @@
 .bm-business .bo-net small {
   color: #c5eee3;
 }
-.bo-shortcuts {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0;
-  padding: 10px 6px;
-}
-.bm-business .bo-shortcuts .bo-go {
-  position: relative;
-  text-align: left;
-  padding: 8px clamp(6px, 1.22cqi, 16px);
-  justify-content: flex-start;
-  border-radius: 12px;
-  gap: clamp(7px, 1cqi, 12px);
-  transition: none;
-}
-.bm-business .bo-go + .bo-go:before {
-  content: "";
-  position: absolute;
-  left: -1px;
-  height: 60%;
-  width: 1px;
-  background: var(--bm-border);
-}
-.bm-business .bo-go:hover:enabled {
-  background: color-mix(in srgb, var(--accent) 7%, var(--bm-panel));
-}
-.bo .bo-go i {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  background: linear-gradient(
-    150deg,
-    color-mix(in srgb, var(--accent) 7%, var(--bm-panel)),
-    color-mix(in srgb, var(--accent) 18%, var(--bm-panel))
-  );
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent);
-}
-.bo .bo-go svg {
-  fill: color-mix(in srgb, currentColor 13%, transparent);
-}
-.bm-business .bo-go strong {
-  font-weight: 665;
-  letter-spacing: -0.015em;
-}
-.bo-go span,
 .bo-entry span {
   display: grid;
   gap: 4px;
 }
-.bm-business .bo-go small,
 .bm-business .bo-entry small {
   font-weight: 450;
   font-size: 11.5px;
@@ -340,13 +271,6 @@
   font-weight: 650;
 }
 @container bm-business (max-width: 930px) {
-  .bm-business .bo-shortcuts .bo-go {
-    flex-direction: column;
-    text-align: center;
-  }
-  .bm-business .bo-go small {
-    display: none;
-  }
   .bo .bo-kpi .bo-label i {
     width: 27px;
     height: 27px;
@@ -390,22 +314,6 @@
   }
 }
 @container bm-business (max-width: 540px) {
-  .bm-business .bo-shortcuts {
-    padding: 6px 3px;
-  }
-  .bm-business .bo-shortcuts .bo-go {
-    padding: 7px 1px;
-    gap: 6px;
-    justify-content: flex-start;
-    font-size: 11px;
-  }
-  .bm-business .bo-go + .bo-go:before {
-    display: none;
-  }
-  .bo .bo-go i {
-    width: 34px;
-    height: 34px;
-  }
   .bo-label > svg {
     display: none;
   }
@@ -441,17 +349,6 @@
   }
   .bo .bo-toolbar > div {
     flex-wrap: wrap;
-  }
-  .bo-shortcuts {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .bm-business .bo-shortcuts .bo-go {
-    grid-column: span 2;
-  }
-  .bm-business .bo-shortcuts .bo-go:nth-child(-n + 2) {
-    grid-column: span 3;
-    flex-direction: row;
-    align-items: center;
   }
   .bo .bo-label {
     min-height: 29px;

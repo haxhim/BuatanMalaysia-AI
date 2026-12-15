@@ -12,6 +12,10 @@ const paths = {
   print: "M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zm11-3h1",
   edit: "m4 16 12-12 4 4-12 12-5 1zM13 7l4 4",
   trash: "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7",
+  refresh: "M20 3v6h-6M4 21v-6h6M20 9a8.5 8.5 0 0 0-16-1M4 15a8.5 8.5 0 0 0 16 1",
+  check: "m5 12 5 5L20 6",
+  cash: "M2 5h20v14H2zM5 12h1m12 0h1M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+  receipt: "M5 3h14v18l-4-2-3 2-3-2-4 2zM9 8h6m-6 4h6m-6 4h3",
 };
 const icon = (key) =>
   `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[key]}"/></svg>`;
@@ -61,7 +65,7 @@ function page(lang, t) {
     <div class="access">
       <form id="auth" method="post">
         <h1 id="auth-title">${t("Sign in", "Log masuk")}</h1>
-        <p class="muted">${t("Use your POS account. Each account has its own products and sales.", "Gunakan akaun POS anda. Setiap akaun mempunyai produk dan rekod jualan sendiri.")}</p>
+        <p class="muted">${t("Use your cashier account. Your own stock and sales stay private.", "Gunakan akaun juruwang anda. Stok dan rekod jualan anda kekal peribadi.")}</p>
         <label id="store-field" hidden>${t("Shop name on receipts", "Nama kedai pada resit")}
           <input id="store" name="name" maxlength="60" autocomplete="organization" disabled>
         </label>
@@ -89,13 +93,21 @@ function page(lang, t) {
 
     <main id="counter" class="wrap">
       <section id="catalog" tabindex="-1">
-        <div class="row">
+        <div class="row catalog-head">
           <h1>${t("Products", "Produk")} <span class="count" id="product-count"></span></h1>
           <button id="new-product" class="primary">${icon("add")}${t("Add product", "Tambah produk")}</button>
         </div>
         <label class="search">${icon("search")}
           <input id="search" type="search" autocomplete="off" aria-label="${t("Search products", "Cari produk")}" placeholder="${t("Search by product name", "Cari mengikut nama produk")}">
         </label>
+        <div id="sources" hidden>
+          <button data-source="all" aria-pressed="true">${t("All", "Semua")}</button>
+          <button data-source="shared" aria-pressed="false">${t("Overview", "Ringkasan")}</button>
+          <button data-source="private" aria-pressed="false">${t("Private", "Peribadi")}</button>
+          <button id="refresh-catalog" aria-label="${t("Refresh catalog", "Muat semula katalog")}">${icon("refresh")}</button>
+        </div>
+        <p id="shared-hint" hidden>${t("Shared names and prices are managed in Overview.", "Nama dan harga produk kongsi diurus dalam Ringkasan.")}</p>
+        <p id="catalog-error" class="error" role="status" hidden>${t("Shared prices unavailable. Refresh the catalog to retry.", "Harga produk kongsi tidak tersedia. Muat semula katalog untuk mencuba lagi.")}</p>
         <div id="products"></div>
         <div id="empty" class="placeholder">
           <svg width="108" viewBox="0 0 108 94" aria-hidden="true" stroke="#155846" stroke-linejoin="round" stroke-width="2.5">
@@ -111,11 +123,12 @@ function page(lang, t) {
       </section>
 
       <aside id="basket" tabindex="-1">
-        <div class="row">
+        <div class="row basket-head">
           <h2>${icon("bag")}${t("Basket", "Bakul")} <span class="count" id="units"></span></h2>
           <button class="link mobile" id="back">${t("Products", "Produk")} ↑</button>
         </div>
         <div id="items"></div>
+        <button id="review" hidden>${t("Apply changes and remove unavailable items", "Gunakan perubahan dan keluarkan produk yang tiada")}</button>
         <div class="placeholder" id="empty-basket">${icon("bag")}<p>${t("Select a product to add it to the basket.", "Pilih produk untuk menambahnya ke bakul.")}</p></div>
         <form id="payment">
           <div class="row total"><strong>${t("Total", "Jumlah")}</strong><output id="total"></output></div>
@@ -124,6 +137,9 @@ function page(lang, t) {
             <button class="link" id="exact" type="button">${t("Exact cash", "Tunai tepat")}</button>
           </div>
           <input id="cash" inputmode="decimal" autocomplete="off" placeholder="0.00" maxlength="16" required aria-describedby="change">
+          <div id="notes" aria-label="${t("Quick cash amounts", "Pilihan tunai")}">
+            ${[5, 10, 20, 50, 100].map(amount => `<button type="button" data-cash="${amount}">RM ${amount}</button>`).join("")}
+          </div>
           <div class="row" id="change" aria-live="polite"><span id="balance-label"></span><strong id="balance"></strong></div>
           <button id="checkout" class="primary" disabled>${t("Complete sale", "Selesaikan jualan")}</button>
         </form>
@@ -134,11 +150,13 @@ function page(lang, t) {
     <main class="wrap" id="history" hidden>
       <h1>${t("Sales history", "Sejarah jualan")}</h1>
       <div class="stats">
-        <div>${t("Today", "Hari ini")}<strong id="today"></strong></div>
-        <div>${t("Total sales", "Jumlah jualan")}<strong id="all-sales"></strong></div>
-        <div>${t("Receipts", "Resit")}<strong id="sale-count"></strong></div>
+        <div><span>${icon("cash")}${t("Today", "Hari ini")}</span><strong id="today"></strong></div>
+        <div><span>${icon("history")}${t("Total sales", "Jumlah jualan")}</span><strong id="all-sales"></strong></div>
+        <div><span>${icon("receipt")}${t("Receipts", "Resit")}</span><strong id="sale-count"></strong></div>
       </div>
+      <label class="search">${icon("search")}<input id="find-sale" type="search" placeholder="${t("Find a receipt or product", "Cari resit atau produk")}" aria-label="${t("Search sales", "Cari jualan")}"></label>
       <div id="sales"></div>
+      <p id="no-receipts" class="placeholder" hidden>${t("No matching receipts.", "Tiada resit yang sepadan.")}</p>
       <p class="placeholder" id="no-sales">${t("Your first sale will appear here.", "Jualan pertama anda akan dipaparkan di sini.")}</p>
       <button class="link" id="more" hidden>${t("Show more", "Papar lagi")}</button>
     </main>
@@ -147,6 +165,7 @@ function page(lang, t) {
   <dialog id="editor" aria-labelledby="edit-title">
     <form id="product-form">
       <h2 id="edit-title"></h2>
+      <p class="muted">${t("Only your account can see this product.", "Hanya akaun anda boleh melihat produk ini.")}</p>
       <label>${t("Product name", "Nama produk")}<input id="product-name" maxlength="64" autocomplete="off" required></label>
       <label>${t("Price (RM)", "Harga (RM)")}<input id="price" inputmode="decimal" placeholder="0.00" maxlength="9" autocomplete="off" required></label>
       <p class="error" id="product-error" role="alert"></p>
@@ -157,6 +176,7 @@ function page(lang, t) {
     </form>
   </dialog>
   <main id="receipt" hidden>
+    <span class="paid">${icon("check")}</span>
     <h1 id="receipt-title"></h1>
     <article id="paper"></article>
     <div class="actions">
@@ -190,12 +210,12 @@ export function businessPos(language = "en") {
       "Buka URL aplikasi terbitan semasa hos tempatan berjalan. Tab Studio boleh ditutup. Untuk ZIP kendiri, jalankan `docker compose up --build -d --wait` dalam direktori yang diekstrak dan buka http://127.0.0.1:4174/ jika APP_PORT tidak diubah.",
     ),
     t(
-      "1. Create a POS account with a shop name, email and password of at least 10 characters. This sign-in is separate from Studio. Each new account starts empty.\n2. Choose Add product. Enter a name and price in RM. Use the pencil to edit it. Search for a product, select it and adjust quantities with + or −.\n3. Enter cash received or choose Exact cash. Check the change, then select Complete sale. This records cash only. No online charge or customer details are involved.\n4. Choose Print receipt and use the browser’s Print command (Ctrl+P or ⌘P). Open Sales history to reprint a receipt or review totals. Today uses Malaysian time.\n5. Sign out before leaving a shared device. Unsold baskets are kept in memory only. Use one tab per counter. If a sale is unconfirmed, retry in that tab or check history before ringing it up again.",
-      "1. Daftar akaun POS dengan nama kedai, e-mel dan kata laluan sekurang-kurangnya 10 aksara. Log masuk ini berasingan daripada Studio. Setiap akaun baharu bermula dengan kaunter kosong.\n2. Pilih Tambah produk. Masukkan nama dan harga dalam RM. Gunakan ikon pensel untuk menyunting. Cari dan pilih produk, kemudian laras kuantiti dengan + atau −.\n3. Masukkan tunai diterima atau pilih Tunai tepat. Semak baki dan pilih Selesaikan jualan. Kaunter hanya merekodkan tunai tanpa caj dalam talian atau butiran pelanggan.\n4. Pilih Cetak resit dan gunakan arahan Cetak pelayar (Ctrl+P atau ⌘P). Buka Sejarah jualan untuk mencetak semula resit atau menyemak jumlah. Hari ini mengikut waktu Malaysia.\n5. Log keluar sebelum meninggalkan peranti kongsi. Bakul yang belum dijual hanya disimpan dalam memori. Gunakan satu tab bagi setiap kaunter. Jika jualan belum disahkan, cuba lagi dalam tab yang sama atau semak sejarah sebelum merekodkannya semula.",
+      "1. Create a POS account with a shop name, email and password of at least 10 characters. This sign-in is separate from Studio. Private stock starts empty. Linked counters also show names and prices from Overview.\n2. Choose Add product. Enter a name and price in RM. Use the pencil to edit it. Search for a product, select it and adjust quantities with + or −.\n3. Enter cash received or choose Exact cash. Check the change, then select Complete sale. This records cash only. No online charge or customer details are involved.\n4. Choose Print receipt and use the browser’s Print command (Ctrl+P or ⌘P). Open Sales history to reprint a receipt or review totals. Today uses Malaysian time.\n5. Sign out before leaving a shared device. Unsold baskets are kept in memory only. Use one tab per counter. If a sale is unconfirmed, retry in that tab or check history before ringing it up again.",
+      "1. Daftar akaun POS dengan nama kedai, e-mel dan kata laluan sekurang-kurangnya 10 aksara. Log masuk ini berasingan daripada Studio. Stok peribadi bermula kosong. Kaunter yang dipautkan turut memaparkan nama dan harga daripada Ringkasan.\n2. Pilih Tambah produk. Masukkan nama dan harga dalam RM. Gunakan ikon pensel untuk menyunting. Cari dan pilih produk, kemudian laras kuantiti dengan + atau −.\n3. Masukkan tunai diterima atau pilih Tunai tepat. Semak baki dan pilih Selesaikan jualan. Kaunter hanya merekodkan tunai tanpa caj dalam talian atau butiran pelanggan.\n4. Pilih Cetak resit dan gunakan arahan Cetak pelayar (Ctrl+P atau ⌘P). Buka Sejarah jualan untuk mencetak semula resit atau menyemak jumlah. Hari ini mengikut waktu Malaysia.\n5. Log keluar sebelum meninggalkan peranti kongsi. Bakul yang belum dijual hanya disimpan dalam memori. Gunakan satu tab bagi setiap kaunter. Jika jualan belum disahkan, cuba lagi dalam tab yang sama atau semak sejarah sebelum merekodkannya semula.",
     ),
     t(
-      "Each sale supports up to 50 distinct products and 999 units per product. Prices range from RM 0.01 to RM 999,999.99. Editing an item updates its price in the open basket and clears the cash entry. Saved receipts retain the original price.",
-      "Setiap jualan boleh mengandungi sehingga 50 produk berbeza dan 999 unit bagi setiap produk. Julat harga ialah RM 0.01 hingga RM 999,999.99. Apabila produk dalam bakul disunting, harganya dikemas kini dan ruangan tunai dikosongkan. Resit yang disimpan mengekalkan harga asal.",
+      "Shared products are read-only and do not affect private stock. Return to this tab to refresh. If names or prices change, review the basket, apply changes and enter cash again. Standalone exports work with private products. Each sale supports up to 50 distinct products and 999 units per product. Prices range from RM 0.01 to RM 999,999.99. Editing an item updates its price in the open basket and clears the cash entry. Saved receipts retain the original price.",
+      "Produk kongsi hanya boleh dibaca dan tidak menjejaskan stok peribadi. Kembali ke tab ini untuk memuat semula katalog. Jika nama atau harga berubah, semak bakul, gunakan perubahan dan masukkan tunai semula. Eksport kendiri menggunakan produk peribadi. Setiap jualan boleh mengandungi sehingga 50 produk berbeza dan 999 unit bagi setiap produk. Julat harga ialah RM 0.01 hingga RM 999,999.99. Apabila produk dalam bakul disunting, harganya dikemas kini dan ruangan tunai dikosongkan. Resit yang disimpan mengekalkan harga asal.",
     ),
     databaseOperatorGuide(lang, false),
   ].join("\n\n") + "\n";
@@ -206,8 +226,8 @@ export function businessPos(language = "en") {
       "`index.html` mengandungi paparan akaun, kaunter, penyunting produk, sejarah dan resit. `styles.css` mengawal susun atur dan cetakan. `app.js` memanggil StudioApp.request untuk session, signup, login dan logout. SQLite menyimpan app_members dan app_visitors pada hos.",
     ),
     t(
-      "records.list and records.save use app_records scoped by project, stage and signed-in member. No public seed data. Keep the catalogue, sales and passwords out of source files. The host operator can manage the database.",
-      "records.list dan records.save menggunakan app_records mengikut projek, persekitaran dan ahli yang log masuk. Tiada data benih awam. Jangan letakkan katalog, jualan atau kata laluan dalam fail sumber. Pengendali hos boleh mengurus pangkalan data.",
+      "records.list and records.save use app_records scoped by project, stage and signed-in member. pos.catalog returns shared names and prices on linked hosts after login. Each sale stores shared: true on shared lines. Never copy these into private stock. Keep passwords and records out of source files.",
+      "records.list dan records.save menggunakan app_records mengikut projek, persekitaran dan ahli yang log masuk. pos.catalog memulangkan nama dan harga produk kongsi selepas log masuk pada hos terpaut. Setiap jualan merekodkan shared: true bagi produk kongsi. Jangan salin produk ini ke stok peribadi. Jangan simpan kata laluan atau rekod dalam fail sumber.",
     ),
     "- `pos-products` → { name, price }\n- `pos-sales` → { shop, created, items: [{ id, name, price, quantity }], total, cash, change }",
     t(

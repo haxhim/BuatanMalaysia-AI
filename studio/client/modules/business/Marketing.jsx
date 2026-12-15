@@ -4,6 +4,8 @@ import {
   Plus, Radar, Save, Sparkles, Trash2,
 } from "lucide-react";
 import { makeId } from "./model";
+import { ProductPicker } from "./Catalog.jsx";
+import { marketingDraft, productKey } from "./catalog-data.js";
 import { checkStep, fields, makePrompt, newProduct, profile, tools } from "./questions";
 import { addDrafts, checkPanel, cleanSources, planPosts, productChange, readCaptions, readProjects, sourceLimit } from "./tools";
 import { CopyButton, PlanEditor, Questions, Research } from "./GuidedSteps";
@@ -12,8 +14,12 @@ const icons = { market: Radar, website: Globe, ads: Megaphone, social: CalendarP
 const saveFailure = "Could not save. Your draft is still here.";
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-export default function Marketing({ value, save, busy, business, onCalendar, lang, t }) {
-  const [original, setOriginal] = useState(newProduct);
+export default function Marketing({ value, save, busy, business, catalog, active = true, onCalendar, lang, t }) {
+  const chosen = catalog?.selected;
+  const selection = productKey(chosen);
+  const [seen, setSeen] = useState(selection);
+  const [preserved, setPreserved] = useState(false);
+  const [original, setOriginal] = useState(() => marketingDraft(chosen));
   const [product, setProduct] = useState(original);
   const [task, setTask] = useState("market");
   const [step, setStep] = useState(0);
@@ -33,6 +39,7 @@ export default function Marketing({ value, save, busy, business, onCalendar, lan
   const conflict = id && !same(original, selected);
   const dirty = !same(product, original);
   const locked = busy || !!pending;
+  const unsaved = dirty || posts.length > 0 || !!description || !!query || !!found?.length;
   const tool = tools[task];
   const steps = [["Product details", ...profile], ...tool.steps, ["Review & generate"]];
   const [title, ...ids] = steps[step];
@@ -57,14 +64,22 @@ export default function Marketing({ value, save, busy, business, onCalendar, lan
     clear();
     setProduct(next);
     setOriginal(next);
+    setPreserved(false);
     setStep(0);
     setPosts([]);
     setQuery(null);
     setFound(null);
   }
   function open(next) {
-    if (dirty || posts.length) setConfirm({ type: "open", next });
+    if (unsaved) setConfirm({ type: "open", next });
     else load(next);
+  }
+  // A catalog item seeds a fresh project. A running request, unsaved input or
+  // calendar drafts must not be rebound to a different product in the background.
+  if (seen !== selection && !locked) {
+    setSeen(selection);
+    if (unsaved || confirm) setPreserved(true);
+    else load(marketingDraft(chosen));
   }
   function showStep(index) {
     setStep(index);
@@ -73,7 +88,7 @@ export default function Marketing({ value, save, busy, business, onCalendar, lan
       const heading = guide.current;
       if (!heading || !heading.getClientRects().length) return;
       heading.focus({ preventScroll: true });
-      if (heading.getBoundingClientRect().top < 0) heading.scrollIntoView({ block: "center" });
+      if (heading.getBoundingClientRect().top < 165) heading.scrollIntoView({ block: "center" });
     });
   }
   function go(index) {
@@ -193,8 +208,20 @@ export default function Marketing({ value, save, busy, business, onCalendar, lan
     replace: "Replace your current calendar drafts with this plan?",
   };
 
+  if (!active) return null;
   return (
     <section className="bm-studio" aria-label={t("Marketing studio")}>
+      {chosen && <div className="bc-marketing">
+        <ProductPicker {...{ catalog, t }} disabled={locked} />
+        <button className="bm-outline" type="button" disabled={locked}
+          onClick={() => open(marketingDraft(chosen))}>
+          {t("Use selected product")}
+        </button>
+      </div>}
+      {preserved && <p role="status" className="bm-summary">
+        {chosen ? t("The selected product changed. Your draft is intact. Use the selected product when you are ready.")
+          : t("This product is no longer in the catalog. Your draft is intact.")}
+      </p>}
       <div className="bm-shelf">
         <label>
           <span><FolderOpen size={16} />{t("Product projects")} · {projects?.length ?? 0}</span>
