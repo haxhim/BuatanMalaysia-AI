@@ -9,7 +9,7 @@ Use **BM** for Bahasa Melayu or **EN** for English in the top bar. The first vis
 
 ## Start in Docker on macOS, Windows or Linux
 
-Open a terminal beside the root `compose.yaml`. Use `sh ./install.sh` on macOS or Linux or `.\install.cmd` on Windows. Open the URL printed by **BuatanMalaysia AI by Hex**. Run the same command with `off`, `start` or `status` to control the host. **Account settings → System settings → Turn off Studio** opens the host-confirmation flow. [Download and installation guide](../README.md#install-on-your-computer)
+Open a terminal beside the root `compose.yaml`. Use `sh ./install.sh` on macOS or Linux or `.\install.cmd` on Windows. Open the URL printed by **BuatanMalaysia AI by Hex**. Run the same command with `off`, `start` or `status` to control the host. **Account settings → System settings → Turn off host and apps** opens the host-confirmation flow. [Download and installation guide](../README.md#install-on-your-computer)
 
 Extract the portable Studio ZIP, open the directory containing `compose.yaml` and run `docker compose up --build -d --wait`. From a source checkout the same command runs at the repository root. `docker compose port studio 4173` reports the local address. The default host port is 4173. Set `STUDIO_PORT` in `.env` to change it. Docker publishes on loopback and stores Studio and application data in the `studio-state` volume. On a Docker Studio, the project creation form enables deployment by default and opens the local URL in the Deploy panel. [Local template catalog](http://127.0.0.1:4173/?lang=en#/templates)
 
@@ -118,7 +118,7 @@ In **Developer** mode the assistant can propose a project database, pages and wo
 
 Open **Database** in a project’s left navigation. Select the deployed database to edit live records. The preview uses its own database. The sign-in presets show the initial password once and let the owner rotate it. Changing a password invalidates the old login sessions. The SaaS starter generates separate admin and user accounts. A standalone installation uses its own account management command, `docker compose exec app npm run members -- presets`.
 
-**Account settings → System settings** reports active deployments. Owners can deactivate their own apps. At the local loopback address, any Studio session, including a guest session, can choose **Turn off Studio** and confirm or cancel. Shutdown stops hosted apps and active AI requests for everyone. It preserves saved projects and deployment settings. Other connections need an unlocked host session to turn off Studio. For those sessions, updates and cross-workspace deactivation, choose **Unlock host controls** and enter a ten-minute single-use code from `docker compose exec studio npm run --silent system:code` or `npm run --silent system:code` on a direct Node installation. Use `docker compose start studio` or `npm start` to restart. Re-deploy an individually deactivated app from its project to restore the same URL.
+**Account settings → System settings** reports active deployments. Owners can stop or start their own deployments without changing their URL, data or published revision. **Turn off Studio only** suspends Studio until a local owner session or one-time operator code resumes it. The app runtime and verified WhatsApp callback stay online while the device and service run. At the local loopback address, any Studio session, including a guest session, can choose **Turn off host and apps** and confirm or cancel. Shutdown stops hosted apps and active AI requests for everyone. It preserves saved projects and deployment settings. Other connections need an unlocked host session to turn off Studio. For those sessions, updates and cross-workspace deactivation, choose **Unlock host controls** and enter a ten-minute single-use code from `docker compose exec studio npm run --silent system:code` or `npm run --silent system:code` on a direct Node installation. Use `docker compose start studio` or `npm start` to restart. Use **Start app** to restore an individually stopped deployment.
 
 ### CHIP Collect
 
@@ -169,3 +169,7 @@ npm run test:docker
 The browser suite uses an installed Chrome, plus Playwright Firefox and WebKit. To use Playwright’s bundled Chromium, install it and set **STUDIO_CHROMIUM_CHANNEL=chromium**. Tests start their own temporary database and deterministic provider contract fixture on loopback. Production code never selects that fixture.
 
 [Verification and screenshots](docs/VERIFICATION.md) · [Third-party notices](public/notices.txt) · [Original artwork and prompts](public/art/ARTWORK.md)
+
+## Business and module navigation
+
+Kids, Teens, Uni and Business open on Dashboard. Choose Build with AI, Activities or Website templates to browse the three collections. The [Business guide](../README.md#buma-business-tools) covers guided campaigns, Malaysian product research, POS accounts, posters and the local WhatsApp Business inbox.

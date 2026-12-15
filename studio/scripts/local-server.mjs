@@ -1,12 +1,16 @@
 import { uploadImageBytes } from "../shared/upload-image.js";
 import http from "node:http";
+import { randomBytes } from "node:crypto";
+import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { publishedApp } from "../server/deployment.js";
 import { createChatGPT } from "../server/chatgpt.mjs";
 import { api } from "../server/api.js";
+import { cookieHash } from "../server/auth.js";
 import { stopActiveRuns } from "../server/agent.js";
-import { check, dbOps } from "../server/core.js";
+import { check, dbOps, rate } from "../server/core.js";
+import { isArtworkPath } from "../public/app-files.js";
 import { localDatabase, root } from "../server/local-db.mjs";
 import { prepareStarterDatabase } from "./export-database.mjs";
 import { installationControl } from "./installation-control.mjs";
@@ -48,6 +52,32 @@ let draining = false;
 let installing = false;
 let nextVersion;
 let ready = !supervised;
+// Persist only the initiating session's hash. A restart must not silently
+// expose the Studio workspace. An operator can recover even after expiry.
+const pauseFile = path.join(dataFolder, "studio-paused");
+const pauseState = session => ({ session, csrf: randomBytes(32).toString("hex") });
+let paused = null;
+let studioRequests = new AbortController();
+try {
+  paused = pauseState(readFileSync(pauseFile, "utf8"));
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
+}
+async function pauseStudio(session) {
+  check(!paused && !stopping && !installing, 409, "A host operation is already in progress.");
+  const pending = pauseState(session);
+  writeFileSync(pauseFile, session, { flag: "wx", mode: 0o600 });
+  paused = pending;
+  try {
+    await stopActiveRuns(dbOps(state.DB));
+    studioRequests.abort();
+    studioRequests = new AbortController();
+  } catch (error) {
+    unlinkSync(pauseFile);
+    paused = null;
+    throw error;
+  }
+}
 process.on("message", message => {
   if (supervised && message?.type === "studio:serve") ready = true;
 });
@@ -57,7 +87,7 @@ async function checkIdle() {
 }
 async function requestUpdate(out, version) {
   check(supervised, 409, "Updates are unavailable on this host.");
-  check(!stopping && !installing, 409, "A host operation is already in progress.");
+  check(!paused && !stopping && !installing, 409, "A host operation is already in progress.");
   installing = true;
   try {
     await checkIdle();
@@ -69,11 +99,14 @@ async function requestUpdate(out, version) {
   }
 }
 async function requestShutdown(out, version) {
-  check(!stopping && (!installing || version), 409, "A host operation is already in progress.");
+  check(!paused && !stopping && (!installing || version), 409, "A host operation is already in progress.");
   stopping = true;
   try {
     if (version) await checkIdle();
-    else await stopActiveRuns(dbOps(state.DB));
+    else {
+      await stopActiveRuns(dbOps(state.DB));
+      studioRequests.abort();
+    }
     nextVersion = version;
   } catch (error) {
     stopping = false;
@@ -100,6 +133,137 @@ function drain() {
     }
   });
 }
+// Application pages fetch these two modules and the host artwork directly.
+// Keep the rest of local-dist (including the editor and export kit) private.
+function availableWhilePaused(pathname, method) {
+  if (pathname.startsWith("/apps/")) return true;
+  // api.js dispatches this single path segment to the signed hook handler.
+  if (/^\/api\/business-hook\/[^/]+\/?$/.test(pathname))
+    return method === "GET" || method === "POST";
+  return (method === "GET" || method === "HEAD") &&
+    (pathname === "/app-runtime.js" || pathname === "/app-files.js" || isArtworkPath(pathname));
+}
+
+// The HTTP gate is authoritative. Replace already-open editor tabs as well,
+// including a tab restored from the browser's back/forward cache.
+const watchStudio = `<script>
+  async function checkStudio() {
+    if (document.hidden) return;
+    try {
+      const result = await fetch("/", { method: "HEAD", cache: "no-store" });
+      if (result.headers.get("x-studio-paused") === "1")
+        location.replace("/?lang=" + (document.documentElement.lang === "ms" ? "ms" : "en"));
+    } catch {}
+  }
+  addEventListener("pageshow", checkStudio);
+  document.addEventListener("visibilitychange", checkStudio);
+  setInterval(checkStudio, 4000);
+</script>`;
+
+function pausedPage(ms, local, owner, csrf, failed) {
+  const tr = (en, my) => ms ? my : en;
+  const title = tr("Studio is off", "Studio ditutup");
+  const command = env.STUDIO_DEPLOY_TARGET === "docker"
+    ? "docker compose exec studio npm run --silent system:code"
+    : "npm run --silent system:code";
+  return `<!doctype html><html lang="${tr("en","ms")}"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · BuatanMalaysia AI</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;padding:20px;background:#f3f6fa;color:#14283f;font:16px/1.55 system-ui}
+  main{max-width:490px;margin:10vh auto;padding:clamp(20px,5vw,36px);background:white;border:1px solid #dfe5ec;border-radius:18px}
+  a{float:right;color:#21578d}h1{margin:28px 0 0;font-size:1.7rem}p{color:#465a73;margin:6px 0 20px}
+  button,input,code{display:block;width:100%;margin:8px 0 16px;padding:12px;border-radius:8px;border:1px solid #becbd7;font-size:1rem}
+  code{background:#f3f6fa;font-size:.87rem;overflow-wrap:anywhere;user-select:all}
+  button{background:#14283f;color:white;font-weight:600;cursor:pointer;margin:18px 0 0}p[role=alert]{color:#982a23}
+</style><main><a href="/?lang=${tr("ms","en")}">${tr("BM","EN")}</a><strong>BuatanMalaysia AI</strong>
+<h1>${title}</h1><p>${tr("Published apps are still running.", "Aplikasi yang diterbitkan masih berjalan.")}</p>
+${local ? `<form action="/_studio/resume?lang=${tr("en","ms")}" method="post">
+<input type="hidden" name="csrf" value="${csrf}">
+${failed ? `<p role="alert">${tr("Unable to resume. Refresh or generate a new host code.", "Studio gagal dibuka. Muat semula atau jana kod hos baharu.")}</p>` : ""}
+${owner ? "" : `<p>${tr("In the Studio folder, run this command and enter the single-use code within 10 minutes.", "Dalam folder Studio, jalankan arahan ini dan masukkan kod sekali guna dalam masa 10 minit.")}</p>
+<code>${command}</code><label>${tr("Host control code","Kod kawalan hos")}<input type="password" name="code" autocomplete="off" maxlength="32" required></label>`}
+<button type="submit">${tr("Turn on Studio", "Hidupkan Studio")}</button></form>`
+    : `<p>${tr("Open Studio on the host computer to turn it back on.", "Buka Studio pada komputer hos untuk menghidupkannya semula.")}</p>`}
+</main></html>`;
+}
+
+function unavailable(out) {
+  out.writeHead(503, {
+    "content-type": "application/json",
+    "cache-control": "no-store",
+    "x-studio-paused": "1",
+  });
+  out.end(JSON.stringify({ error: "Studio is off." }));
+}
+
+async function servePaused(incoming, out, url) {
+  const lock = paused;
+  const rootPage = url.pathname === "/" || url.pathname === "/index.html";
+  const resume = url.pathname === "/_studio/resume" && incoming.method === "POST";
+  if (!resume && !(rootPage && ["GET", "HEAD"].includes(incoming.method)))
+    return unavailable(out);
+  out.setHeader("cache-control", "no-store");
+  out.setHeader("x-studio-paused", "1");
+  out.setHeader("content-type", "text/html; charset=utf-8");
+  out.setHeader("x-frame-options", "DENY");
+  out.setHeader("content-security-policy",
+    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+  if (incoming.method === "HEAD") return out.end();
+  // Use the direct listener even if PUBLIC_ORIGIN points to a reverse proxy.
+  const request = new Request("http://" + incoming.headers.host + "/", {
+    method: incoming.method, headers: incoming.headers,
+  });
+  const controls = env.installationControl;
+  const local = controls.localRequest(request, incoming.socket.remoteAddress);
+  const db = dbOps(state.DB);
+  const language = url.searchParams.get("lang");
+  const ms = language ? language === "ms" : /^ms\b/i.test(incoming.headers["accept-language"]);
+  let params;
+  if (resume) {
+    if (!local || !/^application\/x-www-form-urlencoded(?:;|$)/i.test(incoming.headers["content-type"]) ||
+        (incoming.headers["sec-fetch-site"] && incoming.headers["sec-fetch-site"] !== "same-origin")) {
+      out.writeHead(403);
+      return out.end();
+    }
+    let raw = "";
+    for await (const chunk of incoming) {
+      if (raw.length + chunk.length > 512) {
+        out.writeHead(413);
+        return out.end();
+      }
+      raw += chunk.toString("latin1");
+    }
+    params = new URLSearchParams(raw);
+    if (params.get("csrf") !== lock.csrf) {
+      out.writeHead(403);
+      return out.end();
+    }
+  }
+  const session = local && await cookieHash(request);
+  const owner = session && (session === lock.session || controls.authorized(session)) &&
+    await db.one("SELECT 1 FROM sessions s JOIN users u ON u.id=s.user WHERE s.hash=? AND s.expires>? AND u.disabled=0", session, Date.now());
+  if (resume) {
+    if (!owner) {
+      try {
+        await rate(db, "studio-resume", 12, 600000);
+      } catch (error) {
+        if (error.status !== 429) throw error;
+        out.writeHead(429);
+        return out.end(pausedPage(ms, true, false, lock.csrf, true));
+      }
+    }
+    if (lock === paused && (owner || controls.consumeCode(params.get("code")))) {
+      unlinkSync(pauseFile);
+      paused = null;
+      out.removeHeader("x-studio-paused");
+      out.writeHead(303, { location: ms ? "/?lang=ms" : "/?lang=en" });
+      return out.end();
+    }
+    out.statusCode = 403;
+  }
+  out.end(pausedPage(ms, local, owner, lock.csrf, resume));
+}
+
 const server = http.createServer(async (incoming, out) => {
   if (stopping || !ready) {
     out.writeHead(503, {
@@ -112,6 +276,8 @@ const server = http.createServer(async (incoming, out) => {
   try {
     const base = process.env.PUBLIC_ORIGIN || "http://" + incoming.headers.host;
     const url = new URL(incoming.url, base);
+    const appTraffic = availableWhilePaused(url.pathname, incoming.method);
+    if (paused && !appTraffic) return await servePaused(incoming, out, url);
     if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/apps/")) {
       const chunks = [];
       const limit =
@@ -131,6 +297,7 @@ const server = http.createServer(async (incoming, out) => {
         }
         chunks.push(chunk);
       }
+      if (paused && !appTraffic) return unavailable(out);
       const headers = new Headers();
       for (const [k, v] of Object.entries(incoming.headers))
         if (!k.startsWith("oai-") && !k.startsWith("cf-") && v != null)
@@ -141,18 +308,26 @@ const server = http.createServer(async (incoming, out) => {
         ...(chunks.length ? { body: Buffer.concat(chunks) } : {}),
       });
       const handler = url.pathname.startsWith("/apps/") ? publishedApp : api;
+      let pausedHere = false;
       const res = await handler(req, {
         ...env,
+        studioSignal: studioRequests.signal,
         // OpenAI's public-client redirect requires the literal HTTP loopback host.
         chatGPT: url.protocol === "http:" && url.hostname === "127.0.0.1" &&
           env.installationControl.localRequest(req, incoming.socket.remoteAddress)
           ? chatGPT : null,
         requestShutdown: () => requestShutdown(out),
+        pauseStudio: async session => {
+          await pauseStudio(session);
+          pausedHere = true;
+        },
         requestUpdate: supervised ? version => requestUpdate(out, version) : undefined,
         CLIENT_IP: incoming.socket.remoteAddress,
       });
+      const body = Buffer.from(await res.arrayBuffer());
+      if (paused && !appTraffic && !pausedHere) return unavailable(out);
       out.writeHead(res.status, Object.fromEntries(res.headers));
-      out.end(Buffer.from(await res.arrayBuffer()));
+      out.end(body);
       return;
     }
     if (incoming.method !== "GET" && incoming.method !== "HEAD") {
@@ -168,6 +343,10 @@ const server = http.createServer(async (incoming, out) => {
       file = path.resolve(folder, filename);
     if (!file.startsWith(folder + path.sep) || !(await stat(file)).isFile())
       throw new Error("missing");
+    let body = incoming.method === "HEAD" ? undefined : await readFile(file);
+    if (paused && !appTraffic) return await servePaused(incoming, out, url);
+    if (body && file === path.join(folder, "index.html"))
+      body = body.toString().replace("</body>", watchStudio + "</body>");
     out.writeHead(200, {
       "content-type": mime[path.extname(file)] || "application/octet-stream",
       "x-content-type-options": "nosniff",
@@ -175,7 +354,7 @@ const server = http.createServer(async (incoming, out) => {
       "x-frame-options": "SAMEORIGIN",
       "cache-control": "no-cache",
     });
-    out.end(incoming.method === "HEAD" ? undefined : await readFile(file));
+    out.end(body);
   } catch {
     if (!out.headersSent) out.writeHead(404);
     out.end("Page unavailable");

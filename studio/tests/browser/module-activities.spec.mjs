@@ -23,6 +23,12 @@ for (const [lang, width] of [["ms", 680], ["en", 320]]) {
   test("All six activities run offline in an opaque frame at " + width + "px", async ({ page }) => {
     const errors = [], requests = [];
     page.on("pageerror", (error) => errors.push(error.message));
+    // Anchor srcdoc to a local document. Some Chromium builds crash when a
+    // sandboxed frame is assigned to the initial, site-less about:blank.
+    await page.route("**/activity-test", route => route.fulfill({
+      contentType: "text/html", body: "<!doctype html><body></body>",
+    }));
+    await page.goto("/activity-test");
     page.on("request", (request) => requests.push(request.url()));
     await page.context().setOffline(true);
     await page.setContent('<iframe sandbox="allow-scripts" height="540" width="' + width + '"></iframe>');

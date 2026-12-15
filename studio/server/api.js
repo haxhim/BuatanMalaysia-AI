@@ -14,6 +14,7 @@ import {
 import { identify, publicUser, authRoute } from "./auth.js";
 import { adminRoute } from "./admin.js";
 import { systemSettings } from "./system-settings.js";
+import { businessHook } from "./business-whatsapp.js";
 import { modelList } from "./providers.js";
 import {
   listConnections,
@@ -129,7 +130,7 @@ async function projects(parts, b, ctx) {
   if (!pid && m === "POST") {
     const integration = Object.hasOwn(b, "integration") ||
       Object.hasOwn(b, "moduleTemplate") || Object.hasOwn(b, "moduleBuilder") ||
-      Object.hasOwn(b, "moduleWebsite")
+      Object.hasOwn(b, "moduleWebsite") || Object.hasOwn(b, "modulePos")
       ? await integrationProject(b, ctx)
       : null;
     const key = integration ? "blank" : b.template || "blank";
@@ -321,6 +322,8 @@ export async function api(req, env) {
         .split("/")
         .filter(Boolean);
     const db = dbOps(env.DB);
+    if (parts[0] === "business-hook" && parts.length === 2)
+      return await businessHook(parts[1], req, db, env);
     let b = {};
     if (!["GET", "HEAD"].includes(req.method)) {
       const importZip =

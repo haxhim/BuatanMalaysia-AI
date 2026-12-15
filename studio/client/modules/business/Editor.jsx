@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Trash2, X } from "lucide-react";
 import {
-  categories, channels, decimal, formatDay, MAX_DATE, MIN_DATE, parseRM, rm, statuses, validDate, validRow,
+  categories, channels, decimal, makeId, formatDay, MAX_DATE, MIN_DATE, parseRM, rm, statuses, validDate, validRow,
 } from "./model";
 
 export const createLabels = { sales: "Add sale", expenses: "Add expense", posts: "Plan post" };
@@ -9,10 +9,6 @@ const editLabels = { sales: "Edit sale", expenses: "Edit expense", posts: "Edit 
 const deleteLabels = { sales: "Delete sale", expenses: "Delete expense", posts: "Delete post" };
 const titles = { sales: "Product or order", expenses: "Expense description", posts: "Post title" };
 const hints = { sales: "e.g. Pineapple tarts", expenses: "e.g. Gift boxes", posts: "e.g. Weekend orders" };
-
-function makeId() {
-  return Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) => n.toString(16).padStart(2, "0")).join("");
-}
 
 function Select({ label, value, options, onChange, t }) {
   return (

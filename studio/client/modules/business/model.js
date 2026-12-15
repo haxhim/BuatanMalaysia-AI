@@ -134,3 +134,7 @@ export function demoBooks(month, t) {
     })),
   };
 }
+
+export function makeId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) => n.toString(16).padStart(2, "0")).join("");
+}

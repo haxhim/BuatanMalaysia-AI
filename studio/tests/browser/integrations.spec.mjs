@@ -323,6 +323,7 @@ test("A maker opens a private draft, sends it on request and applies reviewed co
       runs.push(r.postDataJSON());
   });
   await page.goto("/?lang=en#/module/" + id);
+  await page.getByRole("link", { name: /^Build with AI/ }).click();
   await button(page, "Build with AI").click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.frameLocator("iframe").locator("h1")).toBeVisible({

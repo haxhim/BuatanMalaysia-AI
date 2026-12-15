@@ -342,3 +342,30 @@ test("An unavailable encryption key does not prevent project access or local rem
   assert.equal(result.revoked, false);
   assert.deepEqual((await call("overview")).connections, []);
 });
+
+test("Business drafts follow the selected ChatGPT plan and never retry with a provider key", async t => {
+  const {call,link,env} = studio(t);
+  const {id} = await link();
+  const words = {ms:"Contoh", en:"Example"};
+  const manifest = {
+    schema:1, id:"buma-business", name:"Buma Business", workspace:"business", theme:"jade",
+    version:"1.2.0", summary:words, templates:[{id:"shop",activity:"cards",name:words,goal:words,
+      items:[1,2].map(()=>({text:words,detail:words}))}],
+  };
+  const {modules:[pack]} = await call("integrations/review",{manifest});
+  const installed = await call("integrations",{...pack,moduleId:manifest.id},201);
+  const path = "integrations/" + installed.id + "/business/generate";
+  const {connections:[connection]} = await call("overview");
+  const body = {connectionId:id,revision:connection.revision,task:"whatsapp",prompt:"Is the shop open today?"};
+  const {text} = await call(path,body);
+  assert.equal(text,"OK");
+  assert.match(JSON.stringify(fixture.last.input),/Is the shop open today/);
+  assert(!fixture.last.tools);
+  await call(path,{...body, revision:body.revision+1},409);
+  env.AI_API_KEY = "must-not-be-used";
+  fixture.respond = () => Response.json({error:{code:"subscription_sharing_usage_limit_exceeded"}},{status:429});
+  const failed = await call(path,body,429);
+  assert.match(failed.error,/ChatGPT usage limit/);
+  env.chatGPT=null;
+  await call(path,body,403);
+});

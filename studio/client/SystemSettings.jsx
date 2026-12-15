@@ -57,9 +57,10 @@ function RestartCommands({ docker }) {
 }
 
 export default function SystemSettings() {
-  const { t } = useStudio();
+  const { t, lang } = useStudio();
   const { data, error, reload } = useLoad("system");
   const [dialog, setDialog] = useState(null);
+  const [app, setApp] = useState(null);
   const [working, setWorking] = useState(false);
   const [issue, setIssue] = useState("");
   const [deactivated, setDeactivated] = useState(null);
@@ -68,9 +69,10 @@ export default function SystemSettings() {
   const [updateVersion, setUpdateVersion] = useState("");
   const docker = (data?.host || actionHost) === "docker";
   const canShutdown = data?.canShutdown === true;
-  function openDialog(action) {
+  function openDialog(action, deployment = null) {
     setIssue("");
     setDeactivated(null);
+    setApp(deployment);
     if (data?.host) setActionHost(data.host);
     setDialog(action);
   }
@@ -112,6 +114,17 @@ export default function SystemSettings() {
           scope: action,
         });
         setDeactivated(changed);
+      } else if (action === "app") {
+        await api("system/app", "POST", {
+          id: app.id,
+          published: !app.published,
+          revision: app.revision,
+          updated: app.updated,
+        });
+      } else if (action === "pause") {
+        await api("system/pause", "POST", { confirm: true });
+        window.location.replace("/?lang=" + (lang === "ms" ? "ms" : "en"));
+        return;
       } else if (action === "shutdown") {
         await api("system/shutdown", "POST", { confirm: true });
       } else {
@@ -124,7 +137,7 @@ export default function SystemSettings() {
       setIssue(
         action === "reconnect" ? "Studio is still offline." : err.message,
       );
-      if (err.status === 403) {
+      if (err.status === 403 || (action === "app" && err.status === 409)) {
         setDialog(null);
         reload();
       }
@@ -135,7 +148,18 @@ export default function SystemSettings() {
   const titles = {
     mine: "Deactivate my apps",
     installation: "Deactivate all apps",
-    shutdown: "Turn off Studio",
+    shutdown: "Turn off host and apps",
+    pause: "Turn off Studio only",
+    app: app?.published ? "Stop app" : "Start app",
+  };
+  const explanations = {
+    shutdown: "This stops Studio, its hosted apps and any active AI requests for everyone. Saved projects and deployment settings are kept.",
+    pause: "Save your work first. Studio will close for everyone and active AI requests will stop. Published apps will stay online. Reopen Studio on the host computer with this session or a host control code.",
+    installation: "All published apps will go offline. Each owner can restart their apps here at the same addresses.",
+    mine: "All your published apps will go offline. You can restart them here at the same addresses.",
+    app: app?.published
+      ? "This app will go offline. Its address, published version and data will be kept."
+      : "The last published version will reopen at the same address with its existing data. Draft changes stay private.",
   };
   return (
     <section
@@ -168,6 +192,24 @@ export default function SystemSettings() {
         <Busy />
       ) : (
         <>
+          {data.local && (
+            <div className="system-row">
+              <div>
+                <h3>{t("Studio access")}</h3>
+                <p id="studio-pause-status">
+                  {t("Close the editor for everyone while keeping published apps online.")}
+                </p>
+              </div>
+              <Btn
+                variant="system-pause"
+                aria-describedby="studio-pause-status"
+                disabled={working || !data.canPause}
+                onClick={() => openDialog("pause")}
+              >
+                <Power size={17} aria-hidden="true" /> {t(titles.pause)}
+              </Btn>
+            </div>
+          )}
           <div className="system-row">
             <div>
               <h3>
@@ -199,9 +241,42 @@ export default function SystemSettings() {
               </Btn>
             </div>
           </div>
+          {data.apps?.length > 0 && (
+            <div className="system-apps">
+              {data.operator && <h3>{t("My deployed apps")}</h3>}
+              <ul aria-label={t("My deployed apps")}>
+                {data.apps.map((item) => (
+                  <li className="system-app" key={item.id}>
+                    <div className="system-app-info">
+                      <strong>{item.name}</strong>
+                      <span className={item.published ? "is-live" : ""}>
+                        {t(item.published ? "Online" : "Stopped")}
+                      </span>
+                      <small>{t("Published version {revision}").replace("{revision}", item.revision)}</small>
+                      {item.published ? (
+                        <a href={item.path} target="_blank" rel="noopener noreferrer">
+                          {item.path} <Icon name="external" size={13} />
+                        </a>
+                      ) : (
+                        <small className="system-app-path">{item.path}</small>
+                      )}
+                    </div>
+                    <Btn
+                      icon={item.published ? "stop" : "play"}
+                      aria-label={t(item.published ? "Stop {app}" : "Start {app}").replace("{app}", item.name)}
+                      disabled={working}
+                      onClick={() => openDialog("app", item)}
+                    >
+                      {t(item.published ? "Stop app" : "Start app")}
+                    </Btn>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="system-row system-host-row">
             <div>
-              <h3>{t("Studio host")}</h3>
+                <h3>{t("Studio host")}</h3>
               <p id="studio-host-status">
                 {t(
                   data.host === "hosted" && !data.local
@@ -209,8 +284,8 @@ export default function SystemSettings() {
                     : !canShutdown
                       ? "Studio shutdown is unavailable on this host."
                       : data.operator
-                        ? "Host controls are unlocked in this browser session."
-                        : "You’ll be asked to confirm before Studio turns off.",
+                        ? "Host controls are unlocked. Turning off the host also stops all published apps."
+                        : "Turning off the host also stops all published apps.",
                 )}
               </p>
             </div>
@@ -302,18 +377,16 @@ export default function SystemSettings() {
         dialog &&
         dialog !== "update" && (
           <Modal
-            title={t(dialog === "shutdown" ? "Turn off Studio?" : titles[dialog])}
+            title={t(dialog === "shutdown" ? "Turn off host and apps?" : titles[dialog])}
             close={closeDialog}
           >
-            <p>
-              {t(
-                dialog === "shutdown"
-                  ? "This stops Studio, its hosted apps and any active AI requests for everyone. Saved projects and deployment settings are kept."
-                  : dialog === "installation"
-                    ? "Every published app on this Studio will go offline. Project owners can use Deploy to restore each app at its existing address."
-                    : "All your published apps will go offline. Use Deploy in a project to restore it at its existing address.",
-              )}
-            </p>
+            {dialog === "app" && (
+              <div className="system-app-target">
+                <strong>{app.name}</strong>
+                <small>{app.path}</small>
+              </div>
+            )}
+            <p>{t(explanations[dialog])}</p>
             <Err error={issue} />
             <div className="actions">
               <Btn disabled={working} onClick={closeDialog}>
@@ -321,9 +394,11 @@ export default function SystemSettings() {
               </Btn>
               <Btn
                 variant={
-                  dialog === "shutdown" ? "system-power" : "system-danger"
+                  dialog === "shutdown" ? "system-power"
+                    : dialog === "app" && !app.published ? "primary" : "system-danger"
                 }
-                disabled={working || (dialog === "shutdown" && !canShutdown)}
+                disabled={working || (dialog === "shutdown" && !canShutdown) ||
+                  (dialog === "pause" && !data?.canPause)}
                 onClick={() => apply(dialog)}
               >
                 {t(working ? "Working…" : titles[dialog])}

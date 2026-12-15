@@ -40,7 +40,9 @@ for (const name of publicPaths) {
 }
 await add(".env.example");
 const readme = await readFile("../README.md", "utf8");
-files["BuatanMalaysia-AI/README.md"] = strToU8(readme.replaceAll("studio/public/", "local-dist/"));
+files["BuatanMalaysia-AI/README.md"] = strToU8(
+  readme.replaceAll("studio/public/", "local-dist/").replaceAll("studio/docs/", "docs/"),
+);
 await add("../LICENSE", "LICENSE");
 await add("release.json");
 for (const name of ["buma-setup.html", "buma-shortcut.sh", "buma.icns", "buma.ico", "buma.png"])

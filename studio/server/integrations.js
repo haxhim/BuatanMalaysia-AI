@@ -1,5 +1,7 @@
 import { websiteListing, websiteStarter } from "../shared/module-websites.js";
-import {allMakerKinds} from "../shared/maker-kinds.js";
+import { allMakerKinds, websiteModules } from "../shared/maker-kinds.js";
+import { businessPos } from "../shared/business-pos.js";
+import { businessAction } from "./business.js";
 import { z } from "zod";
 import { builderProject, moduleProject } from "../shared/module-project.js";
 import { boundedBytes } from "./binary-body.js";
@@ -272,12 +274,23 @@ function website(manifest, id, language, preview) {
   return project;
 }
 
+function requireBusiness(manifest) {
+  check(manifest.id === websiteModules.business && manifest.workspace === "business", 404, unavailable);
+}
+
 export async function integrationProject(b, ctx) {
   const { manifest, digest } = await activePack(b.integration, ctx);
   const { language } = ctx;
-  const selectors = ["moduleBuilder", "moduleTemplate", "moduleWebsite"]
+  const selectors = ["moduleBuilder", "moduleTemplate", "moduleWebsite", "modulePos"]
     .filter((key) => Object.hasOwn(b, key));
   check(selectors.length === 1, 400, "Invalid request.");
+  if (selectors[0] === "modulePos") {
+    requireBusiness(manifest);
+    check(b.modulePos === true, 400, "Invalid request.");
+    const project = businessPos(language);
+    project.files["data/buma-pos.json"] = JSON.stringify({ version: 1 });
+    return { ...project, files: safeFiles(project.files), digest };
+  }
   if (selectors[0] === "moduleWebsite") {
     const project = website(manifest, b.moduleWebsite, language, false);
     return { ...project, files: safeFiles(project.files), digest };
@@ -364,6 +377,11 @@ export async function integrationsRoute(parts, b, ctx) {
     const source = repository(b.repository);
     await rate(db, "module-review:" + u.id, 20, 60000);
     return json(await discover(source));
+  }
+  if (parts.length === 4 && action === "business") {
+    const { manifest } = await activePack(key, ctx);
+    requireBusiness(manifest);
+    return businessAction(key, parts[3], b, ctx);
   }
   if (parts.length === 4 && action === "websites" && method === "GET") {
     const { manifest } = await activePack(key, ctx);

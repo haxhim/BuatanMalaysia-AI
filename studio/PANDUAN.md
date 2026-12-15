@@ -8,7 +8,7 @@ Pilih **BM** untuk Bahasa Melayu atau **EN** untuk English pada bar atas. Piliha
 
 ## Jalankan studio
 
-Selepas mengekstrak pakej atau memuat turun kod daripada GitHub, buka terminal di sebelah fail `compose.yaml`. Jalankan `sh ./install.sh` untuk macOS atau Linux, atau `.\install.cmd` untuk Windows. Pemasang **BuatanMalaysia AI by Hex** memaparkan URL apabila Studio sedia. Tambah `off`, `start` atau `status` di hujung arahan untuk mengawal hos. Dalam pelayar, pemilik hos juga boleh memilih **Tetapan akaun → Tetapan sistem → Matikan Studio**. [Panduan muat turun dan pemasangan](../README.md#install-on-your-computer)
+Selepas mengekstrak pakej atau memuat turun kod daripada GitHub, buka terminal di sebelah fail `compose.yaml`. Jalankan `sh ./install.sh` untuk macOS atau Linux, atau `.\install.cmd` untuk Windows. Pemasang **BuatanMalaysia AI by Hex** memaparkan URL apabila Studio sedia. Tambah `off`, `start` atau `status` di hujung arahan untuk mengawal hos. Dalam pelayar, pemilik hos juga boleh memilih **Tetapan akaun → Tetapan sistem → Matikan hos dan aplikasi**. [Panduan muat turun dan pemasangan](../README.md#install-on-your-computer)
 
 Dengan Docker dan Compose, ekstrak pakej Studio, masuk ke folder yang mengandungi `compose.yaml` dan jalankan `docker compose up --build -d --wait`. Perintah `docker compose port studio 4173` menunjukkan port yang boleh dibuka. Port lalai ialah 4173. Tetapkan `STUDIO_PORT` dalam `.env` untuk menggunakan port lain. Projek dan pangkalan data disimpan dalam volume `studio-state`.
 
@@ -106,7 +106,7 @@ Dalam **Deploy → Data aplikasi**, pemilik boleh menyemak pesanan dan pertanyaa
 
 Ikon **Pangkalan data** pada bar kiri projek memaparkan struktur jadual, rekod dan akaun pratetap. Pilih data terbitan untuk mengubah pengguna aplikasi langsung. Paparkan kata laluan awal sekali atau jana kata laluan baharu. Laras Studio menyediakan dua akaun berasingan untuk pengguna dan admin.
 
-Di **Tetapan akaun → Tetapan sistem**, anda boleh menyahaktifkan aplikasi sendiri. Di alamat tempatan pada komputer hos, semua sesi Studio termasuk sesi tetamu boleh memilih **Matikan Studio** dan mengesahkan atau membatalkannya tanpa kod. Tindakan ini menghentikan aplikasi dan permintaan AI aktif untuk semua pengguna. Projek yang disimpan dan tetapan penerbitan akan kekal. Untuk mematikan Studio dari jauh, mengemas kini Studio atau menyahaktifkan aplikasi merentas ruang kerja, buka kawalan hos dengan kod daripada `docker compose exec studio npm run --silent system:code`. Hidupkan semula dengan `docker compose start studio`.
+Di **Tetapan akaun → Tetapan sistem**, anda boleh menyahaktifkan aplikasi sendiri. Di alamat tempatan pada komputer hos, semua sesi Studio termasuk sesi tetamu boleh memilih **Matikan hos dan aplikasi** dan mengesahkan atau membatalkannya tanpa kod. Tindakan ini menghentikan aplikasi dan permintaan AI aktif untuk semua pengguna. Projek yang disimpan dan tetapan penerbitan akan kekal. Untuk mematikan Studio dari jauh, mengemas kini Studio atau menyahaktifkan aplikasi merentas ruang kerja, buka kawalan hos dengan kod daripada `docker compose exec studio npm run --silent system:code`. Hidupkan semula dengan `docker compose start studio`.
 
 **Projek saya → ⋯ → Simpan sebagai templat** menyimpan versi semasa ke **Templat → Templat saya**. Pilih **Eksport templat** untuk berkongsi ZIP. Pilih **Import templat** untuk menerima pakej Studio atau laman statik dengan `index.html`. Projek baharu membawa fail asal dan asetnya. Akaun pelanggan, sesi, pesanan dan kunci rahsia kekal di pemasangan yang menyimpannya. [Buka Templat saya](http://127.0.0.1:4173/?lang=ms#/templates/mine)
 
@@ -115,3 +115,14 @@ Di **Tetapan akaun → Tetapan sistem**, anda boleh menyahaktifkan aplikasi send
 Bagi tugasan kelas, pelajar boleh menghantar satu salinan fail yang telah disimpan sebelum tarikh akhir. Pensyarah boleh menyemak salinan itu, melihat ringkasan aktiviti AI tugasan, memberi maklum balas dan merekodkan markah.
 
 [Laporan pengesahan dan tangkapan skrin](docs/VERIFICATION.md) · [English setup guide](README.md)
+
+## Papan pemuka Buma
+
+Kids, Teens, Uni dan Business dibuka pada **Papan pemuka → Bina dengan AI → Aktiviti → Templat laman web**. Modul yang sudah dipasang tidak perlu dipasang semula.
+
+- Dalam **Studio pemasaran**, simpan projek produk, cari barangan melalui [PriceCatcher](https://data.gov.my/data-catalogue/lookup_item) dan Wikipedia, pilih petikan dan semak penerangan yang dicadangkan oleh AI. Nama barang dalam katalog tidak membuktikan permintaan pasaran. Semak andaian sebelum membuat keputusan.
+- Jawab soalan untuk menghasilkan halaman jualan, cadangan Meta Ads, teks promosi atau pelan media sosial. Semak draf sebelum menambahnya ke kalendar. Iklan dan hantaran tidak disiarkan secara automatik. **Penjana Poster** menghasilkan PNG pada peranti.
+- Dalam **WhatsApp AI**, cuba draf manual atau log masuk ke akaun peribadi Studio tempatan untuk menyambungkan nombor WhatsApp Business. Sediakan ID nombor, rahsia aplikasi dan token akses Meta. Salin token pengesahan sekali guna dan sambungkan laluan panggil balik sahaja melalui HTTPS awam. Langgan medan `messages` dalam Meta. [Panduan sambungan](../README.md#connect-a-whatsapp-inbox)
+- Semasa menjana draf, mesej dan profil kedai dihantar kepada sambungan AI lalai anda. Semak balasan dan sahkan penerima dalam tempoh 24 jam. Peti masuk menyimpan sehingga 200 mesej teks pada peranti. Sambungan ChatGPT menggunakan pelan yang dibenarkan di hos tempatan dan tidak bertukar sendiri kepada kunci API.
+- Pilih **POS → Cipta dan terbitkan POS**. Buka kaunter dan daftar akaun juruwang untuk menyimpan produk, transaksi tunai serta resit sendiri. Simpan pautan kaunter. Cetak resit melalui menu pelayar.
+- Pilih **Tetapan akaun → Tetapan sistem → Tutup Studio sahaja** untuk mengekalkan aplikasi terbitan, kaunter dan penerimaan webhook. Peranti serta hos aplikasi mesti terus berjalan. Buka semula alamat Studio pada peranti hos menggunakan sesi asal atau kod hos sekali guna. **Hentikan aplikasi** dan **Hidupkan aplikasi** mengawal terbitan terakhir menggunakan URL dan data yang sama. **Matikan hos dan aplikasi** menghentikan semuanya.

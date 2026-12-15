@@ -402,3 +402,23 @@ export const appTableRows = sqliteTable("app_table_rows", {
   index("app_table_scope").on(t.project, t.stage, t.table_name, t.updated, t.id),
   index("app_table_owner").on(t.project, t.stage, t.table_name, t.member, t.updated, t.id),
 ]);
+
+// Local WhatsApp connections are bound to the installation, never to a
+// distributable project, dashboard snapshot or exported template.
+export const businessChannels = sqliteTable("business_channels", {
+  integration: text().primaryKey().references(() => userIntegrations.id, { onDelete: "cascade" }),
+  hook: text().notNull().unique(),
+  verify: text().notNull(),
+  secret: text().notNull(),
+  confirmed: integer().notNull().default(0),
+  revision: integer().notNull().default(1),
+});
+
+export const businessMessages = sqliteTable("business_messages", {
+  integration: text().notNull().references(() => businessChannels.integration, { onDelete: "cascade" }),
+  id: text().notNull(),
+  received: integer().notNull(),
+  secret: text().notNull(),
+  status: text().notNull().default("new"),
+  reply: text(),
+}, (t) => [primaryKey({ columns: [t.integration, t.id] })]);

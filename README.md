@@ -38,7 +38,13 @@ This option uses OpenAI’s [open-source sign-in flow](https://developers.openai
 
 ## Open Buma AI again
 
-Interactive setup adds a **Buma AI** shortcut after Studio is ready. Double-click it to see Buma in your default browser while Docker and Studio start. The page opens the verified local address automatically, reusing the existing container and data. You can close the tab without stopping Studio. On this computer, choose **Account settings → System settings → Turn off Studio**, then confirm or cancel. Any local Studio session, including a guest session, can do this. Turning off Studio stops hosted apps and active AI requests for everyone. Saved projects and deployment settings remain available after restart.
+Interactive setup adds a **Buma AI** shortcut after Studio is ready. Double-click it to see Buma in your default browser while Docker and Studio start. The page opens the verified local address automatically, reusing the existing container and data. You can close the tab without stopping Studio.
+
+In **Account settings → System settings**, choose how much to stop.
+
+- **Turn off Studio only** closes the editor and Studio API for everyone. Published apps, the POS and the signed WhatsApp callback stay available while the device and local host are running. Reopen the local Studio address in the same session or use a one-time host code to resume.
+- **Stop app** and **Start app** control an individual published version. The URL, accounts and data stay the same. Unpublished edits stay private.
+- **Turn off host and apps** stops the whole service. Use the desktop shortcut or installer to start it again. Save edits before either shutdown action. A local session including a guest can control Studio power.
 
 | System | Where to find Buma AI | Add a shortcut to an existing installation |
 | --- | --- | --- |
@@ -57,7 +63,27 @@ Open **Resources → Integrations** (**Sumber → Integrasi**) and choose **Add 
 | Buma Kids | Paint a symmetrical wau bulan, fly it over the fields and save a postcard. | Plan a family picnic on a RM30 budget. |
 | Buma Teens | Draw batik patterns, animate a poster and export your designs. | Plan and shoot a 30-second film. |
 | Buma Uni | Move a campus bus departure and compare passenger wait times. Keep a final-year project log. | Rehearse an internship interview. |
-| Buma Business | Track sales, refunds and expenses. Schedule marketing content. | Compare two campaigns for a kuih shop. |
+| Buma Business | Track sales and expenses, plan campaigns, design posters, review WhatsApp replies and run a POS. | Compare two campaigns for a kuih shop. |
+
+In Studio 0.5.0, every official module opens on **Dashboard**, followed by **Build with AI → Activities → Website templates**. Existing installations of the modules use the new navigation automatically.
+
+### Buma Business tools
+
+Start on **Dashboard → Overview**. Pick a month to compare paid sales after returns with expenses. Use the daily or weekly chart and select a sales channel to see its share. Open **Awaiting payment** to follow up on unpaid orders. **Try kuih shop demo** keeps example transactions separate from your records. The overview uses your Business ledger. Cashier records stay in the published POS.
+
+[View the dashboard](studio/docs/screenshots/buma-business.png) · [Mobile preview](studio/docs/screenshots/buma-business-mobile.png)
+
+- **Marketing studio** saves product projects separately from the sales ledger. Choose a product, ask a market question and search [PriceCatcher](https://data.gov.my/data-catalogue/lookup_item) and Wikipedia. The search matches item names locally against the public catalogue and submits only the query to Wikipedia in English and Malay. Check the excerpts, ask AI to draft product details and review the result. Listings describe the product. Demand in Malaysia still needs testing.
+- Use the guided **Sales page**, **Meta Ads**, **Copywriting** and **Social planner** forms. Check the prompt before generating with your default AI connection. A failed ChatGPT request never switches to a key. Add reviewed drafts to your calendar. Studio does not publish ads or social posts.
+- **Poster Generator** exports a PNG locally. Photos stay on the device. Optional headline suggestions use the product name.
+- **POS** creates a separate Studio project and publishes its counter. Open the counter URL and register a cashier account. That login owns its catalogue and sales. Enter MYR prices, add items, record cash received and print receipts with the browser print command. Keep the counter URL handy before pausing Studio. This register records cash sales without processing electronic payments.
+
+### Connect a WhatsApp inbox
+
+1. Open **Dashboard → WhatsApp AI**. Try a manual draft without a Meta connection. Drafting sends the shop profile and the message to your selected AI provider. Leave out sensitive data. Each send is reviewed separately.
+2. For incoming messages, sign in to a local personal Studio account. Choose **Connect WhatsApp Business**. Enter a Meta WhatsApp Business phone number ID, app secret and access token with messaging permission. Create the inbox and copy the one-time verification token.
+3. Route only the exact callback path shown by Studio through a public HTTPS endpoint with a valid certificate. Keep other Studio routes private. Preserve the raw body, query parameters and signature header. In your Meta app configure [webhooks](https://developers.facebook.com/docs/graph-api/webhooks/getting-started/) for the WhatsApp Business account, verify the URL and subscribe to the `messages` field. The device and the HTTPS forwarder must remain online.
+4. Review incoming texts, generate or edit a reply and confirm the recipient. The integration uses the [WhatsApp Business Platform](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages) and limits replies to the [24-hour customer service window](https://business.whatsapp.com/policy). Meta acceptance is separate from delivery. Studio stores up to 200 text messages locally. Use WhatsApp for attachments. Removing the inbox or module deletes the local inbox and credentials. Disabling the module pauses new deliveries.
 
 ### Start from a website
 
@@ -70,7 +96,7 @@ In Studio 0.4.0 or later, open **Website templates** in an active Buma module or
 
 ### Work with projects and activities
 
-Start on **Build with AI**. Try a working project, choose **Build features** for code changes or **Ask Buma** for guidance and open the AI workspace. Your first message is an editable draft. Connect a provider and press **Send instruction**. Review the proposed files and use **Apply changes** to update the preview. You can keep asking for changes, edit code yourself, and publish a saved revision with **Deploy**.
+From **Dashboard**, open **Build with AI**. Try a working project, choose **Build features** for code changes or **Ask Buma** for guidance and open the AI workspace. Your first message is an editable draft. Connect a provider and press **Send instruction**. Review the proposed files and use **Apply changes** to update the preview. You can keep asking for changes, edit code yourself, and publish a saved revision with **Deploy**.
 
 Choose **Buma AI** in AI connections to use a Buma key with `https://platform.buma-ai.com/v1`. Load your available models or enter an enabled model ID such as `bm-balanced`. Other configured providers also work. The provider receives the project source, message, attachments and relevant conversation history when you send. Include only information you intend to share. Business and Uni can copy a visible summary into a draft on request. Dashboard records are never automatically attached.
 

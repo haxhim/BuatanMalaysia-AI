@@ -67,6 +67,7 @@ The current studio runs locally. Its Deploy action publishes apps on the server 
 | Editing a page | [Hover pencil](screenshots/visual-pencil.png) · [Editing the Merlimau title](screenshots/visual-editor.png) · [Touch editing on a 390 px screen](screenshots/visual-editor-mobile.png) |
 | AI connections | [English](screenshots/ai-connections.png) · [Bahasa Melayu](screenshots/ai-connections-malay.png) |
 | Dashboard | [English](screenshots/dashboard.png) · [Bahasa Melayu](screenshots/dashboard-malay.png) · [Dark theme](screenshots/dark-dashboard.png) · [Mobile](screenshots/mobile-dashboard.png) |
+| Buma Business demo | [Overview](screenshots/buma-business.png) · [Mobile](screenshots/buma-business-mobile.png) · [Dark theme](screenshots/buma-business-dark.png) |
 | Account | [Welcome](screenshots/welcome.png) · [Sign in](screenshots/sign-in.png) · [Onboarding](screenshots/onboarding.png) |
 | Builder | [English](screenshots/builder.png) · [Bahasa Melayu](screenshots/builder-malay.png) · [Mobile preview](screenshots/mobile-builder.png) · [Code editor](screenshots/code.png) · [AI proposal](screenshots/file-proposal.png) |
 | Classroom | [Lecturer roster](screenshots/classroom.png) · [Malay assignment form](screenshots/classroom-malay.png) · [Review](screenshots/submission-review.png) · [Feedback](screenshots/assignment-feedback.png) |

@@ -42,8 +42,6 @@
 .mx-plain,
 .mx-search,
 .mx-banner,
-.mx-line,
-.mx-line a,
 .mx-badge,
 .mx-pass,
 .mx-stamps,
@@ -56,7 +54,6 @@
 }
 .mx-split,
 .mx-toolbar,
-.mx-line,
 .mx-pass {
   justify-content: space-between;
   flex-wrap: wrap;
@@ -166,9 +163,7 @@
   outline: 2px solid #588ab4;
 }
 .mx-plain,
-.mx-source,
-.mx-line,
-.mx-line a {
+.mx-source {
   font-size: 0.82rem;
   color: var(--muted);
   font-weight: 550;
@@ -186,7 +181,6 @@
 .mx-plain:hover,
 a.mx-source:hover,
 .mx-switch a:hover,
-.mx-line a:hover,
 .mx-tabs a:hover {
   color: var(--accent);
 }
@@ -356,38 +350,114 @@ a.mx-source:hover,
   white-space: normal;
   padding-top: 8px;
 }
-.mx-line {
-  margin-bottom: 10px;
+.mx-work .mx-banner {
+  border-radius: 19px 19px 0 0;
+  padding: 20px clamp(20px, 3.3cqi, 36px);
+  min-height: clamp(110px, 13cqi, 144px);
+  background:
+    radial-gradient(ellipse 40% 200% at 78% 25%, #ffffff30, transparent),
+    linear-gradient(114deg, var(--mx-from) 19%, var(--mx-to));
 }
-.mx-banner {
-  border-radius: 17px;
-  padding: 18px clamp(16px, 3.5cqi, 42px);
-  min-height: 110px;
+.mx-work .mx-banner::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-2;
+  background: repeating-radial-gradient(ellipse at 78% 160%, transparent 0 15px, #ffffff2e 16px, transparent 17px 26px);
+  mask-image:linear-gradient(90deg, transparent 15%, black);
 }
-.mx-banner .mx-headings {
-  max-width: 68%;
+.mx-work[data-module="business"] .mx-banner {
+  color:#fcfffd;
+  background:
+    radial-gradient(ellipse 32% 240% at 82% 0%, #16a18299, transparent 99%),
+    linear-gradient(109deg, #062c34, #06443e 53%, #066156);
+}
+.mx-work[data-module="business"] .mx-banner::before {
+  background:
+    radial-gradient(#caffe549 1px, transparent 1.4px) 6px 2px/17px 17px,
+    repeating-radial-gradient(ellipse at 70% 166%,transparent 0 12px,#9bffdb1f 13px,transparent 14px 20px);
+  mask-image:linear-gradient(90deg, transparent 22%, black 62%,transparent 84%);
+}
+.mx-banner .mx-headings {max-width:65%;gap:10px}
+.mx-banner .mx-eyebrow {
+  font-size: .78rem;
+  font-weight: 550;
+  opacity: .87;
+}
+.mx-banner .mx-eyebrow a {display:inline-flex;gap:6px;align-items:center;color:inherit}
+.mx-banner .mx-eyebrow a:hover {text-decoration: underline}
+.mx-module-name {display:flex;align-items:center;gap:14px}
+.mx-banner .mx-module-name small {
+  color:inherit;
+  font-size:.69rem;
+  font-weight:600;
+  padding:3px 8px;
+  border-radius:7px;
+  border:1px solid color-mix(in srgb,currentColor 23%,transparent);
+  background:#ffffff0d;
 }
 .mx-banner .mx-headings h1 {
-  font-size: clamp(1.7rem, 6cqi, 2.35rem);
+  font-size: clamp(1.55rem, 4cqi, 2.65rem);
+  letter-spacing:-.05em;
+  font-weight:750;
 }
 .mx-banner .mx-art {
-  max-height: 100%;
-  right: 0;
-  width: min(36%, 154px);
+  max-height: 110%;
+  right: 4%;
+  width: min(38%, 228px);
 }
-.mx-tabs {
-  gap: 24px;
-  border-bottom: 1px solid var(--border);
-  margin: 3px 0 20px;
+.mx-banner .mx-shop-art {
+  position:absolute;
+  top:50%;
+  transform:translateY(-50%);
+  right:2.5%;
+  width: min(47%, 430px);
+  height:100%;
+  background: url("/brand/business-scene.svg") center / contain no-repeat;
+  pointer-events:none;
+  z-index:-1;
+}
+.mx-work .mx-tabs {
+  gap: clamp(12px,3.2cqi,38px);
+  background:var(--panel);
+  border: 1px solid var(--border);
+  border-top:0;
+  padding: 0 clamp(14px,2.8cqi,32px);
+  margin:0 0 22px;
+  border-radius:0 0 17px 17px;
+  box-shadow:0 3px 6px #16374e04;
 }
 .mx-tabs a {
   border-bottom: 3px solid transparent;
-  padding: 14px 3px;
+  padding: 15px 3px 13px;
   margin-bottom: -1px;
 }
 .mx-tabs a[aria-current] {
   color: var(--ink);
   border-bottom-color: var(--mx-pop);
+}
+.mx-work[data-module="business"] .mx-tabs a[aria-current] {
+  color:var(--bm-tab,#04795f);
+  border-bottom-color:#0eab85;
+}
+:root[data-theme="dark"] .mx-work[data-module="business"] {--bm-tab:#68eabf}
+.mx-work .mx-tabs small {background:var(--soft);border-radius:7px;color:var(--muted);font-size:.69rem}
+@container modules (max-width:810px){
+ .mx-work .mx-tabs {gap:14px;font-size: .79rem;padding-inline:14px}
+ .mx-work .mx-tabs a {gap:5px}
+}
+@container modules (min-width:636px) and (max-width:722px){
+ .mx-work .mx-tabs a svg {display:none}
+}
+@container modules (max-width:635px){
+ .mx-banner .mx-eyebrow > :not(a), .mx-module-name small {display:none}
+ .mx-work .mx-banner {min-height:92px;padding:15px 18px}
+ .mx-banner .mx-shop-art {width:48%;right:0}
+ .mx-work .mx-tabs {padding-inline:8px;margin-bottom:16px}
+ .mx-work .mx-tabs a {border-bottom-width:2px}
+ .mx-work .mx-tabs a[aria-current] {background:color-mix(in srgb,var(--mx-pop) 11%,var(--panel))}
+ .mx-banner .mx-headings {max-width:57%}
+ .mx-banner .mx-headings h1 {font-size:clamp(1.25rem,6.4cqi,1.9rem)}
 }
 .mx-pass {
   border: 1px solid var(--border);

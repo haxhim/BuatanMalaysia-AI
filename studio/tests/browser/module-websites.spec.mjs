@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { websiteModules } from "../../shared/maker-kinds.js";
+import { makerKinds, websiteModules } from "../../shared/maker-kinds.js";
 import {
   websiteListing,
   websiteStarter,
@@ -98,6 +98,11 @@ test("Modules, library and project form share the same website. Saving keeps its
       theme: "sun",
       summary: words,
       name: "Buma " + pack.workspace[0].toUpperCase() + pack.workspace.slice(1),
+      builders: makerKinds[pack.workspace].map((kind) => ({
+        kind, name: words, goal: words,
+        prompt: { ms: "Tukar warna langit kepada warna biru muda.", en: "Change the colour of the sky to light blue." },
+        ideas: [{ms:"Langit cerah",en:"Clear sky"}, { ms: "Cahaya bulan", en: "Moonlight" }],
+      })),
       templates: [
         {
           id: "sky",
@@ -114,6 +119,18 @@ test("Modules, library and project form share the same website. Saving keeps its
     installed[pack.workspace] = (
       await post("integrations", { ...candidate, moduleId: pack.id })
     ).id;
+    const base = "/?lang=en#/module/" + installed[pack.workspace];
+    await page.goto(base);
+    const tabs = page.locator(".mx-tabs a");
+    await expect(tabs).toHaveText(["Dashboard", /Build with AI\s*10/, /Activities\s*1$/, /Website templates\s*10/]);
+    await expect(tabs.first()).toHaveAttribute("aria-current", "page");
+    for (const [index, route] of [[1, "/build"], [2, "/projects"], [3, "/websites"], [0, ""]]) {
+      await tabs.nth(index).click();
+      await expect(page).toHaveURL(url => url.hash === "#/module/" + installed[pack.workspace] + route);
+      await expect(tabs.nth(index)).toHaveAttribute("aria-current", "page");
+    }
+    await page.goto(base + "/dashboard");
+    await expect(tabs.first()).toHaveAttribute("aria-current", "page");
   }
   const button = (scope, name) =>
     scope.getByRole("button", { name, exact: true });

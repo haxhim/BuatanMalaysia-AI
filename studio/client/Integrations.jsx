@@ -47,6 +47,8 @@ import Kids from "./modules/kids";
 import Teens from "./modules/teens";
 import Uni from "./modules/uni";
 import Business from "./modules/business";
+import { businessTools } from "./business/BusinessTools";
+import { websiteModules } from "../shared/maker-kinds.js";
 import ModuleArt from "./ModuleArt";
 import { MakerShelf } from "./ModuleBuilder";
 import WebsiteTemplates from "./WebsiteTemplates";
@@ -838,7 +840,8 @@ function ProjectShelf({ pack, state, store, busy }) {
 }
 
 function WorkspaceBody({ pack, section, record, reload }) {
-  const { lang, t, notify } = useStudio();
+  const studio = useStudio();
+  const { lang, t, notify } = studio;
   const [state, setState] = useState(record.state),
     revision = useRef(record.revision),
     saving = useRef(false);
@@ -868,8 +871,10 @@ function WorkspaceBody({ pack, section, record, reload }) {
   }
   const m = pack.manifest,
     Panel = panels[m.workspace];
+  const business = m.workspace === "business" && m.id === websiteModules.business
+    ? businessTools(pack.id, studio) : undefined;
   const base = "#/module/" + pack.id,
-    build = !!m.builders && (!section || section === "build"),
+    build = !!m.builders && (section === "build" || (!Panel && !section)),
     websites = !!pack.websites && section === "websites",
     projects = !build && !websites && (!Panel || section === "projects");
   const value =
@@ -879,39 +884,41 @@ function WorkspaceBody({ pack, section, record, reload }) {
       ? state.panel
       : {};
   return (
-    <section className={"mx mx-work mx-" + m.theme}>
-      <div className="mx-line">
-        <a href="#/integrations/installed">
-          <ArrowLeft size={15} />
-          {t("Integrations")}
-        </a>
-        <small>v{m.version}</small>
-      </div>
+    <section className={"mx mx-work mx-" + m.theme} data-module={m.workspace}>
       <div className="mx-banner">
         <div className="mx-headings">
           <span className="mx-eyebrow">
-            <ModuleIcon workspace={m.workspace} />
-            {t(categories[m.workspace])}
+            <a href="#/integrations/installed">
+              <ArrowLeft size={15} />
+              {t("Integrations")}
+            </a>
+            <ChevronRight size={13} aria-hidden="true" />
+            <span>{t(categories[m.workspace])}</span>
           </span>
-          <h1>{m.name}</h1>
+          <div className="mx-module-name">
+            <h1>{m.name}</h1>
+            <small>v{m.version}</small>
+          </div>
         </div>
-        <ModuleArt workspace={m.workspace} />
+        {business ? (
+          <span className="mx-shop-art" aria-hidden="true" />
+        ) : <ModuleArt workspace={m.workspace} />}
       </div>
       {(Panel || m.builders) && (
         <nav className="mx-tabs" aria-label={t("Module pages")}>
-          {m.builders && (
-            <a href={base} aria-current={build ? "page" : undefined}>
-              <Sparkles size={17} />
-              {t("Build with AI")} <small>{m.builders.length}</small>
-            </a>
-          )}
           {Panel && (
             <a
-              href={base + (m.builders ? "/dashboard" : "")}
+              href={base}
               aria-current={!projects && !build && !websites ? "page" : undefined}
             >
               <PanelsTopLeft size={17} />
               {t("Dashboard")}
+            </a>
+          )}
+          {m.builders && (
+            <a href={base + "/build"} aria-current={build ? "page" : undefined}>
+              <Sparkles size={17} />
+              {t("Build with AI")} <small>{m.builders.length}</small>
             </a>
           )}
           <a
@@ -944,8 +951,11 @@ function WorkspaceBody({ pack, section, record, reload }) {
         <WebsiteTemplates groups={[{ id: pack.id, name: m.name, websites: pack.websites }]} />
       ) : projects ? (
         <ProjectShelf pack={pack} state={state} store={store} busy={busy} />
+      ) : business && section === "whatsapp" ? (
+        business.whatsapp
       ) : (
         <Panel
+          business={business}
           value={value}
           save={(panel) => store({ ...state, panel })}
           busy={busy}

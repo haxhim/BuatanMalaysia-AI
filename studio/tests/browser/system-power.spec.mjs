@@ -73,7 +73,7 @@ test("Turn off Studio confirms directly, shuts down once and reconnects to saved
     ).json();
     await page.goto(origin + "/?lang=en#/settings");
     const card = page.getByRole("region", { name: "System settings" });
-    const off = button(card, "Turn off Studio");
+    const off = button(card, "Turn off host and apps");
     await expect(off).toBeEnabled();
     await expect(button(card, "Deactivate my apps")).toBeDisabled();
     const actions = [];
@@ -84,7 +84,7 @@ test("Turn off Studio confirms directly, shuts down once and reconnects to saved
     });
     await off.click();
     const confirm = page.getByRole("dialog", {
-      name: "Turn off Studio?",
+      name: "Turn off host and apps?",
       exact: true,
     });
     await expect(confirm).toBeVisible();
@@ -92,7 +92,7 @@ test("Turn off Studio confirms directly, shuts down once and reconnects to saved
       "Saved projects and deployment settings are kept.",
     );
     await expect(confirm.locator("input, code")).toHaveCount(0);
-    await expect(button(confirm, "Turn off Studio")).toBeEnabled();
+    await expect(button(confirm, "Turn off host and apps")).toBeEnabled();
     await button(confirm, "Cancel").click();
     await expect(confirm).toHaveCount(0);
     expect(await (await get("system")).json()).toMatchObject({
@@ -103,7 +103,7 @@ test("Turn off Studio confirms directly, shuts down once and reconnects to saved
     expect(actions).toEqual([]);
     await off.click();
     await expect(confirm).toBeVisible();
-    await button(confirm, "Turn off Studio").click();
+    await button(confirm, "Turn off host and apps").click();
     await expect(
       card.getByRole("heading", { name: "Studio is shutting down." }),
     ).toBeVisible();
@@ -141,13 +141,13 @@ test("Turn off Studio confirms directly, shuts down once and reconnects to saved
       "Kept through restart",
     );
     await button(page, "Bahasa Melayu").click();
-    await expect(button(page, "Matikan Studio")).toBeEnabled();
-    await button(page, "Matikan Studio").click();
+    await expect(button(page, "Matikan hos dan aplikasi")).toBeEnabled();
+    await button(page, "Matikan hos dan aplikasi").click();
     const malay = page.getByRole("dialog", {
-      name: "Matikan Studio?",
+      name: "Matikan hos dan aplikasi?",
       exact: true,
     });
-    await expect(button(malay, "Matikan Studio")).toBeEnabled();
+    await expect(button(malay, "Matikan hos dan aplikasi")).toBeEnabled();
     await expect(malay.locator("input, code")).toHaveCount(0);
     await button(malay, "Batal").click();
     await expect(malay).toHaveCount(0);
@@ -183,7 +183,7 @@ test("Hosted system settings display the service capability while leaving deploy
   );
   await page.goto("/?lang=en#/settings");
   const card = page.getByRole("region", { name: "System settings" });
-  await expect(button(card, "Turn off Studio")).toBeDisabled();
+  await expect(button(card, "Turn off host and apps")).toBeDisabled();
   await expect(card.getByText(/The hosting provider manages/)).toBeVisible();
   await expect(button(card, "Unlock host controls")).toHaveCount(0);
   await expect(button(card, "Deactivate my apps")).toBeEnabled();

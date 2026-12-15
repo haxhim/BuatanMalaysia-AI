@@ -1,0 +1,283 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { api } from "../server/api.js";
+import { localDatabase } from "../server/local-db.mjs";
+import { dbOps, now } from "../server/core.js";
+import { installationControl } from "../scripts/installation-control.mjs";
+
+const words = { ms: "Latihan", en: "Practice" };
+const manifest = {
+  schema: 1,
+  id: "buma-business",
+  name: "Buma Business",
+  workspace: "business",
+  theme: "jade",
+  version: "1.2.0",
+  summary: words,
+  templates: [
+    {
+      id: "shop",
+      activity: "cards",
+      name: words,
+      goal: words,
+      items: [1, 2].map(() => ({ text: words, detail: words })),
+    },
+  ],
+};
+const origin = "http://127.0.0.1:4173";
+async function setup(t) {
+  const folder = mkdtempSync(join(tmpdir(), "buma-business-"));
+  const env = {
+    ...localDatabase(folder),
+    CLIENT_IP: "127.0.0.1",
+    installationControl: installationControl(folder),
+  };
+  const original = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = original;
+    env.close();
+    rmSync(folder, { recursive: true, force: true });
+  });
+  function client() {
+    let cookie = "";
+    return async (path, body, status = 200, method = body ? "POST" : "GET") => {
+      const res = await api(
+        new Request(origin + "/api/" + path, {
+          method,
+          headers: {
+            host: new URL(origin).host,
+            origin,
+            cookie,
+            "x-studio-request": "1",
+            "content-type": "application/json",
+          },
+          body: body ? JSON.stringify(body) : undefined,
+        }),
+        env,
+      );
+      cookie = res.headers.get("set-cookie")?.split(";")[0] || cookie;
+      const data = await res.json();
+      assert.equal(res.status, status, path + " " + String(data.error));
+      return data;
+    };
+  }
+  const call = client(),
+    other = client();
+  await call(
+    "auth/register",
+    {
+      name: "Shop",
+      email: "shop@fixture.invalid",
+      password: "test-only-owner",
+    },
+    201,
+  );
+  await other("auth/guest", {}, 201);
+  const {
+    modules: [candidate],
+  } = await call("integrations/review", { manifest });
+  const { id } = await call(
+    "integrations",
+    { ...candidate, moduleId: manifest.id },
+    201,
+  );
+  return {
+    call,
+    other,
+    id,
+    env,
+    db: dbOps(env.DB),
+    path: "integrations/" + id + "/business/",
+  };
+}
+
+test("Buma Business connects one signed WhatsApp inbox, rejects replays and never guesses a recipient", async (t) => {
+  const { call, other, id, env, db, path } = await setup(t);
+  const credentials = {
+    phone: "12345678",
+    access: "fixture-credential",
+    appSecret: "fixture-signature-secret",
+    profile: "Our shop",
+  };
+  const { verify } = await call(path + "inbox", credentials, 201);
+  const { channel } = await call(path + "inbox");
+  assert(!JSON.stringify(channel).includes("fixture"));
+  await other(path + "inbox", null, 404);
+  await call(path + "inbox", credentials, 409);
+  const uri = origin + channel.callback;
+  const verifyHook = (key) =>
+    api(
+      new Request(
+        uri + "?hub.mode=subscribe&hub.challenge=1024&hub.verify_token=" + key,
+      ),
+      env,
+    );
+  assert.equal((await verifyHook("wrong")).status, 403);
+  assert.equal(await (await verifyHook(verify)).text(), "1024");
+  const incoming = (n, age = 0) => ({
+    id: "msg" + n,
+    from: "60123456789",
+    timestamp: String(Math.floor((now() - age) / 1000)),
+    type: "text",
+    text: { body: "Private customer " + n },
+  });
+  async function post(
+    messages,
+    secret = credentials.appSecret,
+    phone = credentials.phone,
+  ) {
+    const body = JSON.stringify({
+      object: "whatsapp_business_account",
+      entry: [
+        {
+          changes: [
+            {
+              field: "messages",
+              value: { metadata: { phone_number_id: phone }, messages },
+            },
+          ],
+        },
+      ],
+    });
+    const signature =
+      "sha256=" + createHmac("sha256", secret).update(body).digest("hex");
+    const res = await api(
+      new Request(uri, {
+        method: "POST",
+        body,
+        headers: { "x-hub-signature-256": signature },
+      }),
+      env,
+    );
+    return res.status;
+  }
+  assert.equal(await post([incoming(1)], "bad"), 403);
+  assert.equal(await post([incoming(2)], undefined, "9000000"), 200);
+  assert.equal(
+    await post([
+      incoming(1),
+      incoming(1),
+      incoming(3, 90000000),
+      incoming(4),
+      incoming(5),
+    ]),
+    200,
+  );
+  assert.equal(await post([incoming(1)]), 200);
+  const { messages } = await call(path + "inbox");
+  assert.equal(messages.length, 3);
+  const raw = JSON.stringify([
+    await db.all("SELECT * FROM business_channels"),
+    await db.all("SELECT * FROM business_messages"),
+  ]);
+  for (const value of [
+    credentials.access,
+    credentials.appSecret,
+    verify,
+    "Private customer",
+    "60123456789",
+  ])
+    assert(!raw.includes(value));
+  const msg = {
+    id: messages[0].id,
+    text: "Reviewed reply",
+    callback: channel.callback,
+    revision: channel.revision,
+    to: "600000000",
+  };
+  await other(path + "reply", msg, 404);
+  env.CLIENT_IP = "203.0.113.1";
+  await call(path + "reply", msg, 403);
+  env.CLIENT_IP = "127.0.0.1";
+  let sent = 0;
+  globalThis.fetch = async (url, init) => {
+    sent++;
+    assert.equal(url, "https://graph.facebook.com/v27.0/12345678/messages");
+    assert.equal(init.headers.authorization, "Bearer " + credentials.access);
+    assert.equal(JSON.parse(init.body).to, "60123456789");
+    assert.equal(JSON.parse(init.body).text.body, "Reviewed reply");
+    return Response.json({ messages: [{ id: "accepted" }] });
+  };
+  assert.equal((await call(path + "reply", msg)).status, "accepted");
+  await call(path + "reply", msg, 409);
+  assert.equal(sent, 1);
+  await db.run(
+    "UPDATE business_messages SET received=0 WHERE id=?",
+    messages[1].id,
+  );
+  await call(path + "reply", { ...msg, id: messages[1].id }, 409);
+  globalThis.fetch = async () => {
+    throw Error("timeout");
+  };
+  await call(path + "reply", { ...msg, id: messages[2].id }, 502);
+  await call(path + "reply", { ...msg, id: messages[2].id }, 409);
+  await call("integrations/" + id, { enabled: false }, 200, "PATCH");
+  assert.equal(await post([incoming(6)]), 404);
+  await call("integrations/" + id, { enabled: true }, 200, "PATCH");
+  await call(path + "inbox", { ...msg, profile: "Changed" }, 200, "PUT");
+  await call(path + "inbox", msg, 409, "DELETE");
+  await call(path + "inbox", { ...msg, revision: 2 }, 200, "DELETE");
+  assert.equal((await db.all("SELECT * FROM business_messages")).length, 0);
+  assert.equal(await post([incoming(7)]), 404);
+});
+
+test("Business search filters sources, strips markup, separates accounts and never falls back to a host AI key", async (t) => {
+  const { call, other, path, env } = await setup(t);
+  let calls = 0;
+  globalThis.fetch = async (url) => {
+    calls++;
+    if (url.startsWith("https://storage.data.gov.my/"))
+      return new Response(
+        'item_code,item,unit,item_group,item_category\n1,"KOPI, SERBUK",100g,MINUMAN,KOPI\n2,TEH,5g,MINUMAN,TEH',
+      );
+    assert.equal(new URL(url).searchParams.get("srsearch"), "kopi");
+    return Response.json({
+      query: {
+        search: [{ title: "Kopi", snippet: "<b>Kopi</b> segar", pageid: 40 }],
+      },
+    });
+  };
+  await other(path + "search", { query: "kopi" }, 404);
+  env.AI_API_KEY = "host-only";
+  await call(path + "generate", { task: "market", prompt: "Coffee" }, 409);
+  assert.equal(calls, 0);
+  const { results } = await call(path + "search", { query: "kopi" });
+  assert.equal(results.length, 3);
+  assert.equal(results[0].title, "KOPI, SERBUK");
+  assert(results[1].snippet.endsWith("Kopi segar"));
+  assert.equal(calls, 3);
+});
+
+test("Only the owner sees their published POS and can restart that same deployment", async (t) => {
+  const { call, other, id, path } = await setup(t);
+  const body = {
+    integration: id,
+    modulePos: true,
+    name: "Kiosk",
+    deploy: true,
+  };
+  await other("projects", body, 404);
+  await call("projects", { ...body, moduleWebsite: "cafe" }, 400);
+  const pid = (await call("projects", body, 201)).id;
+  const {
+    counters: [counter],
+  } = await call(path + "pos");
+  assert.equal(counter.id, pid);
+  assert.equal(counter.published, 1);
+  const {
+    apps: [app],
+  } = await call("system");
+  assert.equal(app.id, counter.deployment);
+  await other("system/app", { ...app, published: false }, 409);
+  await call("system/app", { ...app, published: false });
+  assert.equal((await call(path + "pos")).counters[0].published, 0);
+  const {
+    apps: [stopped],
+  } = await call("system");
+  await call("system/app", { ...stopped, published: true });
+  assert.deepEqual((await call(path + "pos")).counters, [counter]);
+});

@@ -59,7 +59,22 @@ function dockerGateway() {
 export function installationControl(folder, { docker = false } = {}) {
   const sessions = new Map();
   const gateway = docker ? dockerGateway() : null;
+  // Resuming the local UI can consume a code without granting operator rights.
+  function consumeCode(code) {
+    if (typeof code !== "string" || !/^[A-Za-z0-9_-]{32}$/.test(code))
+      return false;
+    const file = path.join(folder, "system-codes", fingerprint(code));
+    try {
+      const { mtimeMs } = statSync(file);
+      unlinkSync(file);
+      return mtimeMs + codeLife > Date.now();
+    } catch (error) {
+      if (error.code === "ENOENT") return false;
+      throw error;
+    }
+  }
   return {
+    consumeCode,
     localRequest(req, address) {
       const peer = address?.replace(/^::ffff:/, "");
       if (!peer || !["127.0.0.1", "::1", gateway].includes(peer)) return false;
@@ -77,21 +92,7 @@ export function installationControl(folder, { docker = false } = {}) {
       return (sessions.get(session) || 0) > Date.now();
     },
     unlock(session, code) {
-      if (
-        !session ||
-        typeof code !== "string" ||
-        !/^[A-Za-z0-9_-]{32}$/.test(code)
-      )
-        return false;
-      const file = path.join(folder, "system-codes", fingerprint(code));
-      try {
-        const { mtimeMs } = statSync(file);
-        unlinkSync(file); // Only the request that consumes this code can acquire the grant.
-        if (mtimeMs + codeLife <= Date.now()) return false;
-      } catch (error) {
-        if (error.code === "ENOENT") return false;
-        throw error;
-      }
+      if (!session || !consumeCode(code)) return false;
       for (const [key, expires] of sessions)
         if (expires <= Date.now()) sessions.delete(key);
       sessions.set(session, Date.now() + grantLife);
