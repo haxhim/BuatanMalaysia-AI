@@ -288,12 +288,12 @@ export default function Overview({
           <Add t={t} onAdd={onAdd} locked={readOnly} />
         </div>
       </div>
-      {catalog}
       <Metrics {...{ sales, expenses, t, onGroup }} />
       <Performance
         {...{ books, month, lang, t }}
         onGroup={readOnly ? undefined : onAdd}
       />
+      {catalog}
       <div className="bo-lists">
         <Recent
           {...{ t, lang, onGroup, onEdit }}

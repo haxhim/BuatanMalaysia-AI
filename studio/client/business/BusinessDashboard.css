@@ -1,0 +1,274 @@
+/* Keep Studio's module links separate from the shop's day-to-day tools. */
+.mx.mx-business {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  --shop-teal: #08735c;
+  --shop-line: color-mix(in srgb, var(--border) 84%, var(--panel));
+  --shop-shadow: 0 2px 4px #0a343a03, 0 5px 16px #0a343a04;
+}
+.mx-business > :not(.mx-banner, .mx-tabs) {
+  grid-column: 1 / -1;
+}
+.mx-work.mx-business[data-module] > .mx-banner,
+.mx-work.mx-business > .mx-tabs {
+  color: var(--ink);
+  border: 0;
+  background: transparent;
+  min-height: 0;
+  margin: 0 0 22px;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+.mx-work.mx-business[data-module] .mx-banner::before,
+.mx-business .mx-banner .mx-eyebrow > :not(a),
+.mx-business .mx-module-name small {
+  display: none;
+}
+.mx-business .mx-store-mark {
+  order: -1;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: linear-gradient(140deg, #0a9070, #065748);
+  box-shadow: inset 0 0 0 1px #06413524, inset 0 2px 4px #ffffff24, 0 3px 6px #0e765023;
+  color: white;
+  margin-right: 5px;
+}
+.mx-business .mx-banner .mx-headings {
+  gap: 4px;
+  max-width: 100%;
+}
+.mx-business .mx-banner .mx-eyebrow {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+  opacity: 1;
+}
+.mx-business .mx-banner .mx-headings h1 {
+  font-size: clamp(23px, 2.45cqi, 30px);
+  font-weight: 740;
+  letter-spacing: -.047em;
+}
+.mx-work.mx-business > .mx-tabs {
+  gap: 3px;
+  justify-content: flex-end;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.mx-work.mx-business .mx-tabs a {
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 9px clamp(7px, .95cqi, 15px);
+  margin: 0;
+  gap: 7px;
+  font-weight: 580;
+  font-size: 13px;
+  transition: background .15s;
+}
+.mx-work.mx-business .mx-tabs a:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.mx-work.mx-business[data-module] .mx-tabs a[aria-current] {
+  border-color: var(--shop-line);
+  background: var(--panel);
+  color: var(--shop-teal);
+  box-shadow: 0 2px 4px #102c3910;
+}
+.mx-business .mx-tabs small {
+  line-height: 18px;
+  min-width: 19px;
+  letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums;
+}
+/* The most frequently used controls stay visible while reviewing records. */
+.mx-business .bm-business .bm-areas {
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid #0c403e;
+  background: linear-gradient(106deg, #0b3236, #0a4643 80%, #0d5149);
+  border-radius: 15px;
+  box-shadow: 0 3px 7px #0a373311, inset 0 1px 0 #ffffff0f;
+}
+.mx-business .bm-areas button {
+  color: #eefcf9;
+  font-size: clamp(12px, 1.15cqi, 14px);
+  min-height: 43px;
+  border-radius: 10px;
+  font-weight: 560;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.mx-business .bm-areas button svg {
+  color: #9be2cc;
+  width: 17px;
+}
+.mx-business .bm-areas button:hover:enabled {
+  background: #ffffff14;
+  color: white;
+}
+.mx-business .bm-areas button[aria-pressed="true"],
+.mx-business .bm-areas button[aria-pressed="true"]:hover:enabled {
+  background: #e5faf1;
+  color: #084d42;
+  border-color: transparent;
+  font-weight: 700;
+  box-shadow: 0 2px 4px #082d2966;
+}
+.mx-business .bm-areas button[aria-pressed="true"] svg { color: #096451; }
+.mx-business .bm-areas button:focus-visible { outline-color: #b7ffe7; outline-offset: 0; }
+.mx-business .bm-hub-menu { margin-bottom: 22px; }
+.mx-business .bm-business {
+  --bm-border: var(--shop-line);
+  --bm-green: var(--shop-teal);
+}
+.mx-business .bm-business .bo {
+  --bo-shadow: var(--shop-shadow);
+  --bo-gap: clamp(12px, 1.55cqi, 20px);
+  grid-template-columns: minmax(0, 1fr);
+}
+.mx-business .bo-toolbar h2 {
+  font-size: clamp(20px, 2.05cqi, 24px);
+  letter-spacing: -.035em;
+}
+.mx-business .bo-month,
+.mx-business .bo .bo-toolbar .bo-demo,
+.mx-business .bo-add .bm-primary {
+  font-weight: 600;
+  font-size: 13px;
+  min-height: 39px;
+}
+.mx-business .bo-toolbar .bo-add button:first-child { padding-inline: 15px; }
+.mx-business .bo .bo-toolbar .bo-demo {
+  color: var(--bm-muted);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.mx-business .bo .bo-toolbar .bo-demo:hover { background: var(--bm-mint); color: var(--bm-green); }
+.mx-business .bo-metrics {
+  grid-template-columns: 1.21fr repeat(3, minmax(0, 1fr));
+}
+.mx-business .bo .bo-kpi {
+  border-radius: 15px;
+}
+.mx-business .bo .bo-kpi strong {
+  font-weight: 710;
+  font-size: clamp(22px, 2.6cqi, 34px);
+  letter-spacing: -.044em;
+  font-variant-numeric: tabular-nums;
+}
+.mx-business .bo .bo-kpi strong.bo-big {font-size:clamp(16px,1.85cqi,23px)}
+.mx-business .bm-business .bo .bo-net {
+  background: radial-gradient(ellipse 98% 160% at 100% 115%, #13a27d 2%, transparent 67%),
+    linear-gradient(115deg, #075647, #087b66);
+  box-shadow: 0 5px 15px #0b836b14;
+}
+.mx-business .bo .bo-net::after {
+  transform: rotate(-21deg) scale(1.95);
+  background: repeating-radial-gradient(ellipse 84% 98% at 111% 129%,
+    transparent 0 6px, #9affde73 6.8px, transparent 7.6px 11px);
+  mask-image: linear-gradient(115deg, transparent 45%, #000 85%);
+}
+.mx-business .bo-net .bo-label i {color:#e3fff2}
+.mx-business .bo .bo-paid { --accent: #00896a; }
+.mx-business .bo .bo-cost { --accent: #d35d45; }
+.mx-business .bo .bo-due { --accent: #bb7c13; }
+.mx-business .bo .bo-label { font-weight: 630; }
+.mx-business .bo .bo-label > svg { opacity: .52; }
+.mx-business .bo .bo-label i { border-radius: 10px; }
+.mx-business .bo .bo-kpi small { font-size: 12.5px; }
+.mx-business .bo .bm-performance {
+  gap: var(--bo-gap);
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  --bp-sales: #059775;
+  --bp-expenses: #ed8161;
+}
+.mx-business .bo :is(.bm-perf-card, .bo-list, .bc-catalog) {
+  border-radius: 15px;
+  box-shadow: var(--bo-shadow);
+}
+.mx-business .bo .bm-perf-card {min-height: 304px}
+.mx-business .bo :is(.bm-perf-card, .bo-list) h3 {
+  font-size: 17px;
+  font-weight: 670;
+  letter-spacing: -.03em;
+}
+.mx-business .bo .bc-catalog {
+  background: var(--bm-panel);
+  border-color: var(--bm-border);
+}
+.mx-business .bo .bo-list .bm-line button {padding-inline:4px}
+.mx-business .bo .bo-list > p {border-top:1px solid var(--line);padding:16px 0 6px}
+.mx-business .bo .bm-perf-empty {
+  border: 1px solid var(--bm-border);
+  box-shadow: 0 2px 8px #19344509;
+  padding: 9px 14px;
+}
+/* Keep the channel breakdown for months with sales. */
+.mx-business .bm-perf-split[data-count="0"] .bm-perf-ring {
+  width: 100%;
+  height: 135px;
+  aspect-ratio: auto;
+  border-radius: 12px;
+  background:
+    url("/brand/business-scene.svg") center / contain no-repeat,
+    radial-gradient(circle, #36967d26 1px, transparent 1.2px) center / 15px 15px,
+    linear-gradient(125deg, var(--bm-mint), var(--bm-panel));
+}
+.mx-business .bm-perf-split[data-count="0"] .bm-perf-ring > * { display: none; }
+.mx-business .bo .bm-perf-invite button {
+  background: #08735c;
+  color: white;
+  padding-inline: 16px;
+}
+.mx-business .bo .bm-perf-invite button:hover { background: #055443; }
+@container bm-channels (min-width: 450px) {
+  .mx-business .bm-perf-channels .bm-perf-split[data-count="0"] {
+    grid-template-columns: 1.35fr 1fr;
+  }
+}
+:root[data-theme="dark"] .mx-business {
+  --shop-teal: #73e6c1;
+}
+:root[data-theme="dark"] .mx-business .bm-areas button[aria-pressed="true"] {
+  background:#e5faf1;
+  color:#084d42;
+}
+@container modules (max-width: 930px) {
+  .mx-work.mx-business > .mx-tabs { grid-column:1/-1;justify-content:start;gap:6px;margin-bottom:14px; }
+  .mx-work.mx-business[data-module] > .mx-banner { grid-column:1/-1;margin-bottom:14px; }
+  .mx-work.mx-business .mx-tabs a { padding:7px 9px;font-size:12px; }
+}
+@container modules (max-width: 665px) {
+  .mx-work.mx-business .mx-tabs a small,
+  .mx-work.mx-business .mx-tabs a svg { display:none }
+  .mx-work.mx-business[data-module] .mx-tabs a { padding:7px 4px;line-height:1.25;text-align:center;font-size:11.5px;justify-content:center;text-wrap:balance; }
+  .mx-work.mx-business[data-module] > .mx-tabs { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px; }
+  .mx-business .mx-store-mark {width:41px;height:41px;border-radius:12px}
+  .mx-business .bm-hub-menu {position:static;margin-bottom:16px}
+}
+@container bm-business (min-width: 924px) and (max-width: 1110px) {
+  .mx-business .bm-business .bm-areas button {flex-direction:row;gap:5px;padding:5px;}
+  .mx-business .bm-business .bm-areas button span {min-height:0}
+}
+@container bm-business (max-width: 760px) {
+  .mx-business .bo-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mx-business .bo .bm-performance {grid-template-columns:minmax(0,1fr)}
+  .mx-business .bo .bo-kpi strong {font-size:clamp(18px,4.6cqi,28px)}
+  .mx-business .bo .bo-kpi small {font-size:11px}
+  .mx-business .bo .bo-kpi strong.bo-big {font-size:15px}
+}
+@container bm-business (max-width: 550px) {
+  .mx-business .bo .bo-toolbar .bo-demo,
+  .mx-business .bo-toolbar .bo-add button:first-child {font-size:12px;padding-inline:5px}
+  .mx-business .bm-areas button {font-size:11px; gap:4px;}
+  .mx-business .bo .bo-label {line-height:1.12}
+  .mx-business .bo .bm-perf-card {min-height:265px}
+}

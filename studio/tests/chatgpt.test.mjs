@@ -6,6 +6,7 @@ import path from "node:path";
 import { api } from "../server/api.js";
 import { localDatabase } from "../server/local-db.mjs";
 import { dbOps, protect } from "../server/core.js";
+import { createAutomation } from "../server/business-automation.mjs";
 import { createChatGPT } from "../server/chatgpt.mjs";
 import { fixture, stream, completed } from "./chatgpt-fixture.mjs";
 
@@ -343,7 +344,7 @@ test("An unavailable encryption key does not prevent project access or local rem
   assert.deepEqual((await call("overview")).connections, []);
 });
 
-test("Business drafts follow the selected ChatGPT plan and never retry with a provider key", async t => {
+test("Business auto replies follow the selected ChatGPT plan and never retry with a provider key", async t => {
   const {call,link,env} = studio(t);
   const {id} = await link();
   const words = {ms:"Contoh", en:"Example"};
@@ -357,8 +358,18 @@ test("Business drafts follow the selected ChatGPT plan and never retry with a pr
   const path = "integrations/" + installed.id + "/business/generate";
   const {connections:[connection]} = await call("overview");
   const body = {connectionId:id,revision:connection.revision,task:"whatsapp",prompt:"Is the shop open today?"};
-  const {text} = await call(path,body);
-  assert.equal(text,"OK");
+  env.automation=createAutomation();
+  env.installationControl={localRequest:()=>true};
+  env.baileys={account:()=>"linked"};
+  const action=path.replace(/generate$/,"automation");
+  const grant={enabled:true,channel:"baileys",connectionId:id,revision:connection.revision};
+  const replies=[];
+  const event={account:"linked",profile:"Tea shop",current:()=>true,markManual:()=>{},send:text=>replies.push(text),
+    item:{from:"60112223333",text:body.prompt,received:Date.now()}};
+  await call(action,grant);
+  await env.automation.receive(installed.id,"baileys",event);
+  assert.equal(replies.length,1);
+  assert.match(replies[0],/^OK\s+AI assistant/);
   assert.match(JSON.stringify(fixture.last.input),/Is the shop open today/);
   assert(!fixture.last.tools);
   await call(path,{...body,task:"design",prompt:"Design a poster."});
@@ -369,6 +380,9 @@ test("Business drafts follow the selected ChatGPT plan and never retry with a pr
   await call(path,{...body, revision:body.revision+1},409);
   env.AI_API_KEY = "must-not-be-used";
   fixture.respond = () => Response.json({error:{code:"subscription_sharing_usage_limit_exceeded"}},{status:429});
+  await env.automation.receive(installed.id,"baileys",event);
+  assert.equal(replies.length,1);
+  assert((await call(action)).error);
   const failed = await call(path,body,429);
   assert.match(failed.error,/ChatGPT usage limit/);
   env.chatGPT=null;

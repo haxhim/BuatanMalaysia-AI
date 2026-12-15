@@ -1,0 +1,160 @@
+.bm-business .ma-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 6px;
+  background: var(--bm-soft);
+  border-bottom: 1px solid var(--bm-border);
+}
+.bm-business .ma-tabs button {
+  flex: 1 1 125px;
+  color: var(--bm-muted);
+  text-wrap: balance;
+  font-size: 13px;
+}
+.bm-business .ma-tabs button[aria-pressed=true] {
+  color: var(--bm-green);
+  background: var(--bm-panel);
+  border-color: var(--bm-border);
+  box-shadow: 0 1px 5px #143a320c;
+}
+.bm-business .ma-guide {
+  margin: var(--bm-pad) var(--bm-pad) 0;
+  container: ads-guide / inline-size;
+  outline: none;
+  scroll-margin-top: 162px;
+}
+.bm-business .ma-guide :is(.ma-brief,.ma-coach,.ma-lesson,.ma-report,.ma-coach form) {
+  display: grid;
+  gap: 13px;
+  grid-template-columns: minmax(0,1fr);
+  align-content: start;
+  margin: 0;
+}
+.bm-business .ma-guide h3 + p { margin-top: 4px; }
+.bm-business .ma-goals { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.bm-business .ma-goals button {
+  border: 1px solid var(--bm-border);
+  justify-content: start;
+  border-radius: 12px;
+  padding: 13px 10px;
+  text-align: left;
+  gap: 9px;
+}
+.bm-business .ma-goals button[aria-pressed=true] {
+  background: var(--bm-mint);
+  color: var(--bm-green);
+  border-color: var(--bm-green);
+  box-shadow: inset 0 0 0 .5px var(--bm-green);
+}
+.bm-business .ma-goals button svg { color: var(--bm-green); }
+.bm-business .ma-goals small { display: block; font-size: 11px; font-weight: 500; margin-top: 5px; }
+.bm-business .ma-budget .bm-questions { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.bm-business .ma-budget small { display: block; margin-top: 5px; font-size: 12px; }
+.bm-business .ma-options {
+  border: 1px solid var(--bm-border);
+  border-radius: 11px;
+  padding: 11px 14px;
+}
+.bm-business .ma-options summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--bm-green);
+  font-weight: 650;
+  font-size: 13px;
+  cursor: pointer;
+}
+.bm-business .ma-options[open] summary { margin-bottom: 12px; }
+.bm-business .ma-options[open] summary svg { transform: rotate(180deg); }
+.bm-business .ma-guide .ma-options textarea[readonly] { margin-bottom: 10px; }
+.bm-business .ma-briefline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  align-items: center;
+  color: var(--bm-muted);
+  font-size: 13px;
+}
+.bm-business .ma-briefline strong { font-size: 16px; }
+.bm-business .ma-briefline button { margin-left: auto; color: var(--bm-green); }
+.bm-business .ma-navigation {
+  display: grid;
+  grid-template-columns: minmax(0,1.7fr) minmax(0,1fr);
+  gap: 16px;
+  align-items: center;
+  margin: 12px 0 20px;
+}
+.bm-business .ma-navigation progress {
+  width: 100%;
+  display: block;
+  height: 7px;
+  accent-color: var(--bm-green);
+  margin: 7px 0 0;
+  border-radius: 10px;
+  overflow: hidden;
+  border: none;
+}
+.bm-business .ma-navigation progress::-webkit-progress-bar { background: var(--bm-soft); }
+.bm-business .ma-navigation progress::-webkit-progress-value { background: #069c78; }
+.bm-business .ma-columns {
+  display: grid;
+  grid-template-columns: minmax(0,1.2fr) minmax(285px,1fr);
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 18px;
+}
+.bm-business .ma-lesson > small { color: var(--bm-green); font-weight: 650; font-size: 12px; }
+.bm-business .ma-lesson h3 { font-size: 19px; margin-top: -7px; }
+.bm-business .ma-lesson ol { display: grid; gap: 11px; padding: 0 0 0 21px; margin: 0; }
+.bm-business .ma-lesson li { padding-left: 3px; }
+.bm-business .ma-lesson li::marker { color: var(--bm-green); font-weight: 680; }
+.bm-business .ma-lesson > a, .bm-business .ma-coach h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--bm-green);
+}
+.bm-business .ma-lesson > a { font-size: 13px; font-weight: 650; text-decoration: underline; }
+.bm-business .ma-lesson > p { font-size: 12px; margin-top: -8px; }
+.bm-business .ma-lesson .ma-mark { justify-content: start; border-color: var(--bm-border); }
+.bm-business .ma-lesson .ma-mark[aria-pressed=true] { background: var(--bm-mint); color: var(--bm-green); }
+.bm-business .ma-example, .bm-business .ma-guide .ma-coach {
+  padding: 14px;
+  background: var(--bm-soft);
+  border-radius: 14px;
+  border: 1px solid var(--bm-border);
+}
+.bm-business .ma-example > div { white-space: pre-wrap; margin: 6px 0 10px; }
+.bm-business .ma-guide .ma-coach { background: linear-gradient(155deg, var(--bm-mint), var(--bm-soft) 155px); gap: 10px; }
+.bm-business .ma-coach :is(p, small) { font-size: 12px; }
+.bm-business .ma-coach .ma-suggestion {
+  text-align: start;
+  padding: 11px;
+  color: var(--bm-green);
+  border: 1px solid var(--bm-border);
+  background: var(--bm-panel);
+}
+.bm-business .ma-chat { position: relative; overflow: auto; max-height: 320px; display: grid; gap: 14px; }
+.bm-business .ma-chat:empty { display: none; }
+.bm-business .ma-chat article { display: grid; gap: 6px; }
+.bm-business .ma-chat article div { border-radius: 11px; padding: 9px 11px; white-space: pre-wrap; font-size: 13px; }
+.bm-business .ma-sent { background: #067359; color: #fff; margin-left: 14px; }
+.bm-business .ma-reply { background: var(--bm-panel); border: 1px solid var(--bm-border); }
+.bm-business .ma-report dl { display: grid; margin: 0; padding: 10px; gap: 7px; border-radius: 10px; background: var(--bm-soft); }
+.bm-business .ma-report dl > div { display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; font-size: 13px; }
+.bm-business .ma-report dd { font-weight: 650; margin: 0; color: var(--bm-green); }
+@container ads-guide (max-width: 655px) {
+  .bm-business .ma-columns { grid-template-columns: minmax(0,1fr); }
+  .bm-business .ma-goals { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container ads-guide (max-width: 490px) {
+  .bm-business .ma-guide .bm-questions, .bm-business .ma-navigation { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .bm-business .ma-briefline button { margin: 0; }
+  .bm-business .ma-goals button { align-items: flex-start; padding: 10px 8px; }
+}
+@container ads-guide (max-width: 345px) {
+  .bm-business .ma-goals { grid-template-columns: minmax(0,1fr); }
+  .bm-business .ma-guide .ma-coach { padding: 11px; }
+  .bm-business .ma-guide .bm-line > button { flex: 1 1 auto; }
+}

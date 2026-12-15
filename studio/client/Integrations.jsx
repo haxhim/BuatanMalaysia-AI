@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from "react";
+import React, { useEffect, useState, useRef, useMemo } from "react";
 import {
   Puzzle,
   Sparkles,
@@ -48,8 +48,10 @@ import Teens from "./modules/teens";
 import Uni from "./modules/uni";
 import Business from "./modules/business";
 import { businessTools } from "./business/BusinessTools";
-import { businessProducts } from "../shared/business-products.js";
+import { useBusinessLibrary } from "./business/useBusinessLibrary";
 import { websiteModules } from "../shared/maker-kinds.js";
+import businessPack from "../shared/buma-business.json";
+import "./business/BusinessDashboard.css";
 import ModuleArt from "./ModuleArt";
 import { MakerShelf } from "./ModuleBuilder";
 import WebsiteTemplates from "./WebsiteTemplates";
@@ -883,14 +885,17 @@ function WorkspaceBody({ pack, section, record, reload }) {
       ? state.panel
       : {};
   const [selectedId, selectProduct] = useState("");
-  const products = useMemo(() => businessProducts(value.catalog), [value.catalog]);
-  const business = m.workspace === "business" && m.id === websiteModules.business
+  const isBusiness = m.workspace === "business" && m.id === websiteModules.business;
+  const library = useBusinessLibrary(isBusiness && pack.id, "products");
+  const knowledge = useBusinessLibrary(isBusiness && pack.id, "knowledge");
+  const products = library.items;
+  const business = isBusiness
     ? businessTools(pack.id, studio, {
-        products, selectProduct,
+        products, selectProduct, library, knowledge,
         selectedId: products.some(p => p.id === selectedId) ? selectedId : products[0]?.id || "",
       }) : undefined;
   return (
-    <section className={"mx mx-work mx-" + m.theme} data-module={m.workspace}>
+    <section className={"mx mx-work mx-" + m.theme + (business ? " mx-business" : "")} data-module={m.workspace}>
       <div className="mx-banner">
         <div className="mx-headings">
           <span className="mx-eyebrow">
@@ -907,7 +912,7 @@ function WorkspaceBody({ pack, section, record, reload }) {
           </div>
         </div>
         {business ? (
-          <span className="mx-shop-art" aria-hidden="true" />
+          <span className="mx-store-mark" aria-hidden="true"><Store size={25} strokeWidth={1.8} /></span>
         ) : <ModuleArt workspace={m.workspace} />}
       </div>
       {(Panel || m.builders) && (
@@ -986,6 +991,48 @@ function ModuleState({ pack, section }) {
     <Busy />
   );
 }
+// A bookmark must resolve in the current workspace, never via an integration
+// ID copied from somebody else's browser. Preserve disabled installations.
+export function BusinessShortcut({ section }) {
+  const { data, refresh, t } = useStudio();
+  const [pack, setPack] = useState(null);
+  const [error, setError] = useState(null);
+  const [attempt, retry] = useState(0);
+  const localGuest = data.baileys && data.user.role === "guest";
+  useEffect(() => {
+    let live = true;
+    async function find() {
+      const { installed } = await api("integrations");
+      return installed.find(p => p.manifest.id === websiteModules.business);
+    }
+    async function open() {
+      let installed = await find();
+      if (live && !installed && localGuest) {
+        // Use the same validated manifest and installer as a local import.
+        // Starting a WhatsApp connection still requires a separate button.
+        const { modules: [candidate] } = await api("integrations/review", "POST", { manifest: businessPack });
+        if (!live) return;
+        try {
+          await api("integrations", "POST", { ...candidate, moduleId: businessPack.id });
+        } catch (e) {
+          if (e.status !== 409) throw e; // Another tab may have installed it.
+        }
+        installed = await find();
+        if (live) await refresh();
+      }
+      if (live) setPack(installed || false);
+    }
+    open().catch(e => { if (live) setError(e); });
+    return () => { live = false; };
+  }, [attempt, localGuest, refresh]);
+  if (error) return <ModuleListError error={error} reload={() => { setError(null); retry(n => n + 1); }} />;
+  if (pack === null) return <Busy />;
+  if (!pack.enabled || pack.manifest.workspace !== "business")
+    return <Empty icon="integrations" title={t("Module unavailable.")}
+      action={<LinkBtn to={pack ? "integrations/installed" : "integrations"}>{t("Integrations")}</LinkBtn>} />;
+  return <ModuleState pack={pack} section={section === "whatsapp" ? section : undefined} />;
+}
+
 export function ModulePage({ id, section }) {
   const { t } = useStudio();
   const loaded = useLoad("integrations");

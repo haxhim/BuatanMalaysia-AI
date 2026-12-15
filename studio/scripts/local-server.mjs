@@ -6,6 +6,7 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { publishedApp } from "../server/deployment.js";
 import { createChatGPT } from "../server/chatgpt.mjs";
+import { createAutomation } from "../server/business-automation.mjs";
 import { createBaileys } from "../server/business-baileys.mjs";
 import { api } from "../server/api.js";
 import { cookieHash } from "../server/auth.js";
@@ -24,13 +25,15 @@ if (supervised) {
 }
 const state = localDatabase(dataFolder);
 const chatGPT = createChatGPT(dataFolder);
-const baileys = createBaileys(dataFolder);
+const automation = createAutomation();
+const baileys = createBaileys(dataFolder, {automation});
 const release = JSON.parse(await readFile(path.join(root, "release.json"), "utf8"));
 const studioUpdater = createStudioUpdater({ dataDir: dataFolder, release, supported: supervised });
 const env = {
   ...process.env,
   ...state,
   HOSTED: false,
+  automation,
   installationControl: installationControl(dataFolder, {
     docker: process.env.STUDIO_DEPLOY_TARGET === "docker",
   }),
@@ -316,7 +319,7 @@ const server = http.createServer(async (incoming, out) => {
         ...env,
         studioSignal: studioRequests.signal,
         baileys: env.installationControl.localRequest(req, incoming.socket.remoteAddress) ? baileys : null,
-        dropWhatsApp: (key) => baileys.drop(key),
+        dropWhatsApp: (key) => { automation.stop(key); return baileys.drop(key); },
         // OpenAI's public-client redirect requires the literal HTTP loopback host.
         chatGPT: url.protocol === "http:" && url.hostname === "127.0.0.1" &&
           env.installationControl.localRequest(req, incoming.socket.remoteAddress)

@@ -13,7 +13,7 @@
 .bm-business-hub > :not(.bm-hub-menu) :is(button,input,select,textarea,a,[tabindex]) { scroll-margin-block-start: 104px; }
 .bm-business .bm-areas {
   display: grid;
-  grid-template-columns: 1fr 1.3fr 1.18fr .7fr 1.34fr 1.34fr 1.38fr;
+  grid-template-columns: 1fr 1.3fr 1.18fr 1.22fr .7fr 1.34fr 1.34fr 1.38fr;
   gap: 4px;
   padding: 6px;
   border: 1px solid var(--bm-border);
@@ -45,15 +45,14 @@
   border-color: #2a997e;
   background: linear-gradient(135deg, #095b4c, #086955);
 }
-@container bm-business (max-width: 1110px) {
-  .bm-business .bm-areas { grid-template-columns: repeat(3, minmax(0, 1fr)) .66fr repeat(3, minmax(0, 1.06fr)); }
+@container bm-business (max-width: 1240px) {
+  .bm-business .bm-areas { grid-template-columns: repeat(4, minmax(0, 1fr)) .66fr repeat(3, minmax(0, 1.06fr)); }
   .bm-business .bm-areas button { flex-direction: column; gap: 5px; padding: 8px 3px; }
   .bm-business .bm-areas button span { min-height: 2.5em; display: grid; align-items: center; }
 }
 @container bm-business (max-width: 685px) {
   .bm-business .bm-areas { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; padding: 5px; }
   .bm-business .bm-areas button { grid-column: span 3; padding: 6px 2px; min-height: 48px; font-size: 11.5px; }
-  .bm-business .bm-areas button:nth-child(n+5) { grid-column: span 4; }
   .bm-business .bm-areas button span { min-height: 2.5em; }
 }
 @container bm-business (max-width: 367px) {

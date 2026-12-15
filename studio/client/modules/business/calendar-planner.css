@@ -1,0 +1,177 @@
+.bm-business .bcp {
+  --bcp-tint: color-mix(in srgb, var(--bm-mint) 52%, var(--bm-panel));
+  --bcp-stroke: color-mix(in srgb, var(--bm-green) 15%, var(--bm-border));
+  margin: 0 0 16px;
+  background: var(--bm-panel);
+  border: 1px solid var(--bcp-stroke);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.bcp .bcp-header, .bcp .bcp-footer, .bcp .bcp-period, .bcp .bcp-dates,
+.bcp .bcp-progress, .bcp .bcp-step, .bcp .bcp-footer small {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.bcp .bcp-header {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 18px var(--bm-pad);
+  background: linear-gradient(110deg, var(--bm-mint), var(--bcp-tint) 65%, var(--bm-panel));
+}
+.bcp .bcp-spark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: #dbffa3;
+  background: linear-gradient(135deg, #09825f, #075244);
+  border-radius: 14px;
+  box-shadow: 0 3px 8px #063c2c16, inset 0 1px 0 #ffffff4d;
+}
+.bcp .bcp-header p { margin-top: 3px; color: var(--bm-text); }
+.bcp .bcp-header .bcp-close { color: var(--bm-green); }
+.bcp .bcp-body { border-top: 1px solid var(--bcp-stroke); padding: var(--bm-pad); }
+.bcp .bcp-body .bcp-brief {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 22px;
+  margin: 0;
+}
+.bcp .bcp-period {
+  padding: 4px;
+  gap: 4px;
+  background: var(--bm-soft);
+  border: 1px solid var(--bm-border);
+  border-radius: 11px;
+}
+.bcp .bcp-period button { flex: 1; color: var(--bm-muted); }
+.bcp .bcp-period button[aria-pressed=true] {
+  background: var(--bm-panel);
+  color: var(--bm-green);
+  box-shadow: 0 2px 6px #063c2c13;
+}
+.bcp .bcp-dates { flex-wrap: wrap; font-size: 13px; color: var(--bm-green); font-weight: 650; }
+.bcp .bcp-dates span:last-child { border-radius: 16px; padding: 4px 10px; background: var(--bm-mint); }
+.bcp .bcp-product, .bcp .bcp-questions, .bcp .bcp-month { display: grid; gap: 13px; }
+.bcp .bcp-month { align-content: center; gap: 4px; }
+.bcp .bcp-product textarea { min-height: 76px; line-height: 1.45; }
+.bcp .bcp-disclosure { padding-top: 15px; border-top: 1px solid var(--bm-border); }
+.bcp .bcp-disclosure a, .bcp .bcp-choices button { font-weight: 620; color: var(--bm-green); }
+.bcp .bcp-footer { margin-top: 16px; flex-wrap: wrap; justify-content: end; }
+.bcp .bcp-footer > :first-child { margin-right: auto; }
+.bcp .bcp-footer button:not(.bm-primary), .bcp .bcp-step button { border-color: var(--bm-border); }
+.bcp .bcp-progress {
+  margin-top: 14px;
+  color: var(--bm-green);
+  font-size: 13px;
+  font-weight: 600;
+}
+.bcp .bcp-progress progress { flex: 1; accent-color: var(--bm-green); height: 9px; }
+.bcp .bcp-spin { animation: bcp-turn 1.5s linear infinite; }
+@keyframes bcp-turn { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .bcp .bcp-spin { animation: none; } }
+
+.bcp .bcp-review {
+  display: grid;
+  grid-template-columns: minmax(220px, .9fr) minmax(0, 1.75fr);
+  gap: 22px;
+}
+.bcp .bcp-choices { padding-right: 18px; border-right: 1px solid var(--bm-border); }
+.bcp .bcp-choices > .bm-line { font-size: 13px; gap: 4px; }
+.bcp .bcp-days {
+  display: grid;
+  gap: 4px;
+  max-height: 390px;
+  overflow: auto;
+  margin-top: 10px;
+  padding: 3px;
+  scroll-padding: 5px;
+}
+.bcp .bcp-days button {
+  text-align: start;
+  justify-content: start;
+  gap: 11px;
+  padding: 10px;
+  border-radius: 12px;
+}
+.bcp .bcp-days button[aria-pressed="true"] { background: var(--bm-mint); border-color: var(--bcp-stroke); }
+.bcp .bcp-day-number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 35px;
+  height: 37px;
+  font-size: 15px;
+  border-radius: 9px;
+  color: var(--bm-green);
+  background: var(--bm-soft);
+}
+.bcp .bcp-days [aria-pressed="true"] .bcp-day-number { color: white; background: #056449; }
+.bcp .bcp-summary { display: grid; gap: 4px; }
+.bcp .bcp-summary strong, .bcp .bcp-summary small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 1.4;
+}
+.bcp .bcp-summary small { font-weight: 450; font-size: 12px; }
+.bcp .bcp-editor .bcp-include {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--bm-green);
+  cursor: pointer;
+}
+.bcp .bcp-editor .bcp-include input {
+  margin: 0;
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--bm-green);
+}
+.bcp .bcp-step { font-size: 13px; color: var(--bm-muted); }
+.bcp .bcp-step button { padding: 6px; border-radius: 50%; min-height: 34px; }
+.bcp .bcp-editor textarea { line-height: 1.5; min-height: 96px; }
+.bcp .bcp-editor label { align-content: start; }
+.bcp .bm-error { margin-top: 16px; }
+
+@container bm-business (max-width: 720px) {
+  .bcp .bcp-review { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .bcp .bcp-choices { padding: 0 0 13px; border: 0; border-bottom: 1px solid var(--bm-border); }
+  .bcp .bcp-days { display: flex; overflow: auto; margin-top: 4px; }
+  .bcp .bcp-days button { flex: 0 0 183px; }
+  .bcp .bcp-body .bcp-brief { gap: 14px; }
+  .bcp .bcp-product, .bcp .bcp-questions { grid-column: 1 / -1; }
+}
+@container bm-business (max-width: 530px) {
+  .bcp .bcp-header { grid-template-columns: 35px 1fr auto; padding-block: 15px; gap: 10px; }
+  .bcp .bcp-header .bm-primary { grid-column: 1 / -1; width: 100%; }
+  .bcp .bcp-header > div:has(+ .bm-primary) { grid-column: 2 / -1; }
+  .bcp .bcp-spark { width: 35px; height: 35px; border-radius: 11px; }
+  .bcp .bcp-spark svg { width: 18px; }
+  .bcp .bcp-period, .bcp .bcp-dates { grid-column: 1 / -1; }
+  .bcp .bcp-footer button { flex: 1 1 auto; }
+  .bcp .bcp-footer small { flex-basis: 100%; }
+  .bcp .bcp-editor .bcp-include { font-size: 12px; }
+  .bcp .bcp-body label :is(input, textarea, select) { font-size: 16px; }
+}
+@container bm-business (max-width: 395px) {
+  .bcp .bcp-body .bcp-brief, .bcp .bcp-editor fieldset { grid-template-columns: minmax(0, 1fr); }
+  .bcp .bcp-footer button { flex-basis: 100%; }
+}
+
+.bcp-interview, .bcp-interview label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.bcp-interview {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--bm-soft);
+}
+.bcp-interview button { justify-self: start; }
+.bcp-interview input { width: 100%; }

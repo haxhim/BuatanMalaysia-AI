@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("Business dashboard drafts with the preferred provider, exports a poster and rings up a sale", async ({
+test("Business dashboard plans ads and posts with the preferred provider, exports a poster and rings up a sale", async ({
   page,
   baseURL,
 }, info) => {
@@ -130,6 +130,7 @@ test("Business dashboard drafts with the preferred provider, exports a poster an
     "Overview",
     "Marketing studio",
     "WhatsApp AI",
+    "Knowledge base",
     "POS",
     "Poster Generator",
     "Content calendar",
@@ -140,16 +141,61 @@ test("Business dashboard drafts with the preferred provider, exports a poster an
   await expect(page.getByLabel("Featured product")).toContainText(
     "Pandan cake",
   );
-  const draft = page.waitForRequest((req) =>
-    req.url().endsWith("/business/generate"),
+  await expect(button("Draft reply")).toHaveCount(0);
+  await expect(
+    page.getByRole("switch", { name: "Auto AI reply" }),
+  ).toHaveAttribute("aria-checked", "false");
+  await nav.getByRole("button", { name: "Knowledge base" }).click();
+  await button("Opening hours").click();
+  await page.getByLabel("Confirmed answer").fill("Open on Sunday until 5pm.");
+  await button("Save answer").click();
+  await expect(page.locator(".bk-list")).toContainText("Open on Sunday");
+  await button("Marketing studio").click();
+  await button("Meta Ads").click();
+  await button("A–Z guide").click();
+  await page.getByRole("button", { name: /Start WhatsApp chats/ }).click();
+  await page.getByLabel("Who is it for?").fill("Families in Melaka");
+  await page.getByLabel("Budget (RM)", { exact: true }).fill("25");
+  await button("Build my guide").click();
+  await expect(page.getByLabel("Jump to step").locator("option")).toHaveCount(
+    11,
   );
-  await page.getByLabel("Customer message").fill("Are you open today?");
-  await button("Draft reply").click();
-  expect((await draft).postDataJSON().prompt).toContain(
-    "Made with coconut milk.",
+  await button("Next step").click();
+  await page
+    .getByLabel("Ask a follow-up question")
+    .fill("What should I measure?");
+  await button("Send question").click();
+  await expect(page.getByRole("log")).toContainText("Try tracing");
+  await nav.getByRole("button", { name: "Content calendar" }).click();
+  await button("Plan with AI").click();
+  await page.getByLabel("What do you want to achieve?").fill("Increase orders");
+  await page.getByLabel("Who do you want to reach?").fill("Young families");
+  await page.route("**/business/generate", async (route) => {
+    const { task, prompt } = route.request().postDataJSON();
+    if (task === "calendarQuestion") return route.fulfill({json:{text:"Which ingredient can you film?"}});
+    if (task !== "calendar") return route.continue();
+    expect(prompt).toContain("Fresh pandan leaves");
+    const dates = JSON.parse(prompt.match(/dates in order: (\[.*?\])/)[1]);
+    const posts = dates.map((date) => ({
+      date,
+      time: "13:30",
+      task: "Film cake " + date,
+      caption: "Order your pandan cake",
+    }));
+    await route.fulfill({ json: { text: JSON.stringify({ posts }) } });
+  });
+  await button("Let AI ask me a question").click();
+  await page.getByLabel("Which ingredient can you film?").fill("Fresh pandan leaves");
+  await button("Generate plan").click();
+  await button("Approve and save drafts").click();
+  await expect(page.locator(".bm-post").first()).toContainText("13:30");
+  await page.reload();
+  await nav.getByRole("button", { name: "Content calendar" }).click();
+  await expect(page.locator(".bm-post").first()).toContainText(
+    "Order your pandan cake",
   );
-  await expect(page.getByLabel("Review reply")).toHaveValue(/Try tracing/);
-  await expect(button("Send via WhatsApp")).toHaveCount(0);
+  await nav.getByRole("button", { name: "Knowledge base" }).click();
+  await expect(page.locator(".bk-list")).toContainText("Open on Sunday");
   await button("Poster Generator").click();
   await expect(
     page.locator(".bp-controls").getByLabel("Product name"),

@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown, Package, Pencil, Plus, Store, Trash2, X } from "lucide-react";
 import { decimal, makeId, rm } from "./model";
-import { catalogChange, catalogError, maxProducts, productInput } from "./catalog-data.js";
+import { catalogError, productInput } from "./catalog-data.js";
 import "./catalog.css";
 
 function Visibility({ t }) {
@@ -32,17 +32,16 @@ export function ProductPicker({ catalog, disabled, t }) {
   );
 }
 
-export default function Catalog({ value, save, catalog, disabled, t }) {
+export default function Catalog({ library, catalog, disabled, t }) {
   const [action, setAction] = useState(null);
   const { products, selected, select, damaged } = catalog;
-  const full = products.length >= maxProducts;
   return (
     <section className="bc-catalog" aria-label={t("Product catalog")}>
       <div className="bc-heading">
         <i><Package size={23} strokeWidth={1.8} /></i>
         <div>
-          <h3>{t("Product catalog")} <span>{products.length}/{maxProducts}</span></h3>
-          <p>{selected ? t("Choose a product to use across your business tools.")
+          <h3>{t("Product catalog")} <span>{products.length}</span></h3>
+          <p>{library.loading ? t("Loading…") : selected ? t("Choose a product to use across your business tools.")
             : t("Add your first product to use it across your business tools.")}</p>
         </div>
       </div>
@@ -53,20 +52,20 @@ export default function Catalog({ value, save, catalog, disabled, t }) {
         <button type="button" className="bc-delete" aria-label={t("Delete product")} title={t("Delete product")}
           disabled={disabled} onClick={() => setAction({ item: selected, remove: true })}><Trash2 size={16} /></button>
       </div>}
-      <button type="button" className="bm-primary bc-add" disabled={disabled || damaged || full}
+      <button type="button" className="bm-primary bc-add" disabled={disabled || damaged || library.loading}
         onClick={() => setAction({})}><Plus size={17} />{t("Add product")}</button>
       <div className="bc-meta">
         {selected?.description && <p className="bc-description" title={selected.description}>{selected.description}</p>}
         <Visibility t={t} />
       </div>
-      {full && <p role="status">{t("The catalog holds up to 40 products.")}</p>}
+      {library.error && <button type="button" onClick={library.retry}>{t("Retry")}</button>}
       {damaged && <p className="bm-error" role="alert">{t(catalogError)}</p>}
-      {action && <ProductDialog {...{ value, save, select, disabled, t, ...action }} close={() => setAction(null)} />}
+      {action && <ProductDialog {...{ library, select, disabled, t, ...action }} close={() => setAction(null)} />}
     </section>
   );
 }
 
-function ProductDialog({ value, save, select, disabled, t, item, remove, close }) {
+function ProductDialog({ library, select, disabled, t, item, remove, close }) {
   const dialog = useRef(null);
   const writing = useRef(false);
   const title = useId();
@@ -98,16 +97,14 @@ function ProductDialog({ value, save, select, disabled, t, item, remove, close }
     if (locked || writing.current) return;
     const parsed = remove ? { item: null } : productInput(draft, item?.id ?? makeId());
     if (parsed.error) return setError(parsed.error);
-    const change = catalogChange(value, item, parsed.item);
-    if (change.error) return setError(change.error);
     writing.current = true;
     setSaving(true);
     try {
-      if (!await save(change.next)) return setError("Could not save. Your draft is still here.");
-      select(change.selectedId);
+      await library.change(item, parsed.item);
+      select(parsed.item?.id || library.items.find(p => p.id !== item.id)?.id || "");
       close();
-    } catch {
-      setError("Could not save. Your draft is still here.");
+    } catch (error) {
+      setError(error.message || "Could not save. Your draft is still here.");
     } finally {
       writing.current = false;
       setSaving(false);

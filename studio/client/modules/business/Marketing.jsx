@@ -4,6 +4,8 @@ import {
   Plus, Radar, Save, Sparkles, Trash2,
 } from "lucide-react";
 import { makeId } from "./model";
+import MetaGuide, { MetaTabs } from "./MetaGuide.jsx";
+import { campaignFields, newGuide } from "./meta-guide.js";
 import { ProductPicker } from "./Catalog.jsx";
 import { marketingDraft, productKey } from "./catalog-data.js";
 import { checkStep, fields, makePrompt, newProduct, profile, tools } from "./questions";
@@ -23,6 +25,8 @@ export default function Marketing({ value, save, busy, business, catalog, active
   const [product, setProduct] = useState(original);
   const [task, setTask] = useState("market");
   const [step, setStep] = useState(0);
+  const [manual, setManual] = useState(true);
+  const [coach, setCoach] = useState(newGuide);
   const guide = useRef(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -58,12 +62,14 @@ export default function Marketing({ value, save, busy, business, catalog, active
   }
   function change(patch) {
     clear();
+    if (patch.answers && campaignFields.some((key) => patch.answers[key] !== answers[key])) setCoach(newGuide());
     setProduct({ ...product, ...patch });
   }
   function load(next) {
     clear();
     setProduct(next);
     setOriginal(next);
+    setCoach(newGuide());
     setPreserved(false);
     setStep(0);
     setPosts([]);
@@ -87,6 +93,8 @@ export default function Marketing({ value, save, busy, business, catalog, active
     requestAnimationFrame(() => {
       const heading = guide.current;
       if (!heading || !heading.getClientRects().length) return;
+      // A fast click or tab may have reached the new step before this frame.
+      if (heading.parentElement.querySelector("input:focus, textarea:focus, select:focus")) return;
       heading.focus({ preventScroll: true });
       if (heading.getBoundingClientRect().top < 165) heading.scrollIntoView({ block: "center" });
     });
@@ -265,6 +273,12 @@ export default function Marketing({ value, save, busy, business, catalog, active
             <h3>{t(tool.name)}</h3>
             <p>{t(tool.intro)}</p>
           </header>
+          {task === "ads" && <MetaTabs {...{ t, manual }} locked={locked || !!confirm}
+            select={(mode) => { clear(); setManual(mode); setStep(0); }} />}
+          {task === "ads" && manual ? (
+            <MetaGuide {...{ t, lang, business, answers, run, pending }} state={coach} setState={setCoach}
+              change={(patch) => change({ answers: { ...answers, ...patch } })} locked={locked || !!confirm} />
+          ) : <>
           <nav className="bm-steps" aria-label={t("Guide steps")}>
             {steps.map(([label], i) => <button type="button" key={label} disabled={locked}
               aria-current={step === i ? "step" : undefined} aria-label={t(label)} onClick={() => go(i)}>
@@ -348,6 +362,7 @@ export default function Marketing({ value, save, busy, business, catalog, active
           {last && task === "social" && !!posts.length && <fieldset className="bm-workspace" disabled={locked || !!confirm}>
             <PlanEditor {...{ posts, setPosts, savePosts, t, locked }} />
           </fieldset>}
+          </>}
           {error && <p role="alert" className="bm-error">{t(error)}</p>}
         </div>
       </div>

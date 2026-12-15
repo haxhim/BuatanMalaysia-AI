@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Cookie, Plus,
+  BookOpen, ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, Cookie, Plus,
   ChartNoAxesCombined, Images, MessageCircle, ReceiptText, ShoppingBag, LayoutDashboard, WalletCards,
 } from "lucide-react";
 import Editor, { createLabels } from "./Editor";
@@ -12,7 +12,7 @@ import {
 import Marketing from "./Marketing";
 import Overview from "./Overview";
 import Catalog, { ProductPicker } from "./Catalog.jsx";
-import { readCatalog } from "./catalog-data.js";
+import Knowledge from "./Knowledge.jsx";
 import "./style.css";
 import "./tools.css";
 
@@ -26,6 +26,7 @@ const areas = [
   ["home", "Overview", LayoutDashboard],
   ["marketing", "Marketing studio", ChartNoAxesCombined],
   ["whatsapp", "WhatsApp AI", MessageCircle],
+  ["knowledge", "Knowledge base", BookOpen],
   ["pos", "POS", WalletCards],
   ["poster", "Poster Generator", Images],
   ["posts", "Content calendar", CalendarDays],
@@ -49,16 +50,15 @@ export default function Panel({ value, save, busy, lang, t, business, initialAre
   const writing = useRef(false);
   const { books, damaged } = useMemo(() => readBooks(value), [value]);
   const demo = example !== null;
-  const items = business ? readCatalog(value) : [];
-  const products = items && !demo ? business?.products ?? items : [];
+  const products = !demo ? business?.products ?? [] : [];
   const selected = products.find((item) => item.id === business?.selectedId) ?? products[0];
   const catalog = {
-    products, selected, damaged: !items,
+    products, selected, damaged: !!business?.library?.error || value.catalog !== undefined,
     select: (id) => business?.selectProduct?.(id),
   };
   const activeArea = area === "records" && group === "posts" ? "posts" : area;
   const locked = busy || saving;
-  const readOnly = locked || ((damaged || !items) && !demo);
+  const readOnly = locked || (damaged && !demo);
   const rows = (example || books)[group].filter((item) => item.date.startsWith(month)
     && (!pendingOnly || item.status === "pending"));
   const defaultDate = (area === "records" && day) || (month === thisMonth ? today : month + "-01");
@@ -115,6 +115,28 @@ export default function Panel({ value, save, busy, lang, t, business, initialAre
       setAction(null);
     } catch {
       return "Could not save. Your draft is still here.";
+    } finally {
+      writing.current = false;
+      setSaving(false);
+    }
+  }
+
+  async function savePlan(proposed) {
+    const failed = "Could not save. Your draft is still here.";
+    if (writing.current || readOnly || demo || !proposed?.length) return failed;
+    const drafts = proposed.map(({id, date, time, title, channel, caption}) =>
+      ({id, date, time, title, channel, caption, status: "draft"}));
+    const next = { ...value, posts: [...drafts, ...books.posts] };
+    if (readBooks(next).damaged) return failed;
+    if (new TextEncoder().encode(JSON.stringify(next)).length > MAX_BYTES)
+      return "The 95 KiB limit has been reached. Shorten a caption or remove an old record.";
+    writing.current = true;
+    setSaving(true);
+    try {
+      if (!await save(next)) return failed;
+      setDay("");
+    } catch {
+      return failed;
     } finally {
       writing.current = false;
       setSaving(false);
@@ -182,7 +204,7 @@ export default function Panel({ value, save, busy, lang, t, business, initialAre
         </button>
       </div>
       {group === "posts" ? (
-        <Calendar {...controls} day={day} today={today} setDay={setDay} />
+        <Calendar {...controls} business={business} savePlan={demo || !business ? undefined : savePlan} day={day} today={today} setDay={setDay} />
       ) : (
         <Ledger key={group + month + demo + ledgerVersion} {...controls} sales={group === "sales"}
           plan={(product) => setAction({ group: "posts", product, date: today })} />
@@ -207,26 +229,29 @@ export default function Panel({ value, save, busy, lang, t, business, initialAre
           ))}
         </nav>
       </div>
+      {["marketing","whatsapp","poster","posts"].includes(activeArea) && business.usage}
       {area === "home" && <section className="bm-business">
         {notice}
         <Overview {...{ month, thisMonth, locked, readOnly, demo, toggleDemo, t, lang }}
           books={example || books} setMonth={(period) => navigate(group, period)}
           onGroup={openGroup} onEdit={setAction} onAdd={addRecord}
-          catalog={!demo && <Catalog {...{ value, save, catalog, t }} disabled={readOnly} />} />
+          catalog={!demo && <Catalog library={business.library} {...{ catalog, t }} disabled={readOnly} />} />
         {editor}
       </section>}
       {area === "records" && records}
       <div className="bm-business" hidden={area !== "marketing"}>
-        <Marketing {...{ value, save, lang, t, business, catalog }} active={area === "marketing"} busy={locked || demo || !items}
+        <Marketing {...{ value, save, lang, t, business, catalog }} active={area === "marketing"} busy={locked || demo || catalog.damaged}
           onCalendar={(date) => {
             navigate("posts", date.slice(0, 7));
             setDay(date);
             openArea("records");
           }} />
       </div>
+      {area === "knowledge" && <Knowledge {...{business, t}} />}
       {area === "pos" && business.pos}
       {["poster", "whatsapp"].map(key => opened[key] &&
-        <div key={key} hidden={area !== key}>{business[key]}</div>)}
+        <div key={key} hidden={area !== key}>{key === "whatsapp" ?
+          React.cloneElement(business.whatsapp, {openKnowledge:()=>openArea("knowledge")}) : business[key]}</div>)}
     </div>
   );
 }

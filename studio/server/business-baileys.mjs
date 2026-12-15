@@ -54,8 +54,8 @@ function snapshot(s) {
     status: s.status, profile: s.profile, revision: s.revision,
     number: s.number, error: s.error,
     qr: s.status === "qr" && s.expires > now() ? s.qr : undefined,
-    messages: s.messages.map(({ id, from, text, received, status, reply }) =>
-      ({ id, from, text, received, status, reply, expired: received <= now() - 86400000 })),
+    messages: s.messages.map(({ id, from, text, received, status, reply, auto, repliedAt }) =>
+      ({ id, from, text, received, status, reply, auto, repliedAt, expired: received <= now() - 86400000 })),
   });
 }
 
@@ -85,7 +85,7 @@ async function persist(s) {
 }
 
 const phone = jid => /^(\d{5,18})(?::\d+)?@s\.whatsapp\.net$/.exec(jid)?.[1];
-function receive(s, { type, messages, requestId }) {
+function receive(s, { type, messages, requestId }, incoming) {
   if (s.status !== "connected" || type !== "notify" || requestId || !Array.isArray(messages)) return;
   for (const m of messages) {
     const k = m?.key, jid = k?.remoteJid;
@@ -104,6 +104,7 @@ function receive(s, { type, messages, requestId }) {
       text: text.slice(0, 4096), received, status: "new",
     });
     if (s.messages.length > 200) s.messages.pop();
+    incoming(s.messages[0]);
   }
 }
 
@@ -246,6 +247,7 @@ export function createBaileys(folder, options = {}) {
   }
 
   async function forget(s, logout) {
+    options.automation?.stop(s.key, "baileys");
     const socket = detach(s);
     sessions.delete(s.key);
     let warn = false;
@@ -360,7 +362,22 @@ export function createBaileys(folder, options = {}) {
         await save(s);
       });
       on("connection.update", event => connection(s, socket, event));
-      on("messages.upsert", event => receive(s, event));
+      on("messages.upsert", event => receive(s, event, item => {
+        const available = () => current(s,socket) && s.status==="connected" &&
+          s.messages.includes(item) && item.status==="new";
+        options.automation?.receive(s.key,"baileys",{
+          account:s.number, profile:s.profile, item,
+          current:available,
+          markManual() { if(available()) item.status="manual"; },
+          async send(text,signal) {
+            const claimed = await serial(s.key,()=>{
+              check(available() && !signal.aborted,409,changed);
+              return reply(s,{id:item.id,text},signal,true);
+            });
+            return claimed.done;
+          },
+        });
+      }));
       arm(s, socket, options.connectMs ?? 35000, () => stop(s, failed));
       // The close event normally handles failure (including a QR restart).
       // A rejected connection without an event must not leave the UI hanging.
@@ -372,23 +389,25 @@ export function createBaileys(folder, options = {}) {
     }
   }
 
-  function reply(s, body, signal) {
+  function reply(s, body, signal, auto=false) {
     const text = string(body.text, "reply", 4096);
     const item = s.messages.find(m => m.id === body.id);
     const socket = s.socket;
-    check(s.status === "connected" && item?.status === "new" &&
+    check(s.status === "connected" && (item?.status === "new" || (!auto && item?.status === "manual")) &&
       !s.messages.some(m => m.status === "sending"), 409, changed);
     check(item.received > now() - 86400000, 409, "The 24-hour reply window has closed.");
     // Claim under the integration lock, but release it before the network
     // operation. Baileys itself needs to persist Signal keys during a send.
     item.status = "sending";
     item.reply = text;
+    if (auto) item.auto=true;
     const done = bounded(() => {
       check(!closing && !signal?.aborted && current(s, socket), 409, changed);
       return socket.sendMessage(item.jid, { text, linkPreview: null });
     }, timeout).catch(() => null).then(result => {
       const accepted = current(s, socket) && result?.key?.id;
       item.status = accepted ? "accepted" : "unknown";
+      if(accepted) item.repliedAt=now();
       check(accepted, 502, uncertain);
       return json({ status: item.status });
     });
@@ -458,5 +477,9 @@ export function createBaileys(folder, options = {}) {
       }),
     ));
   }
-  return { action, close, drop };
+  function account(key,owner) {
+    const s=sessions.get(key);
+    return s?.owner===owner && s.status==="connected"?s.number:null;
+  }
+  return { action, close, drop, account };
 }

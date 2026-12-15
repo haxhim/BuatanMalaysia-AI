@@ -1,6 +1,6 @@
 // Never forward the dashboard state or arbitrary custom fields to another tool.
 export function businessProducts(value) {
-  if (!Array.isArray(value) || value.length > 40) return [];
+  if (!Array.isArray(value)) return [];
   const seen = new Set();
   const products = [];
   for (const item of value) {

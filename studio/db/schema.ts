@@ -369,6 +369,21 @@ export const userIntegrations = sqliteTable("user_integrations", {
   updated: integer().notNull(),
 }, (t) => [uniqueIndex("integration_owner_module").on(t.owner, t.moduleId)]);
 
+export const businessLibrary = sqliteTable("business_library", {
+  integration: text().notNull().references(() => userIntegrations.id, { onDelete: "cascade" }),
+  kind: text().notNull(),
+  id: text().notNull(),
+  name: text().notNull(),
+  description: text().notNull(),
+  priceSen: integer("price_sen"),
+  revision: integer().notNull().default(1),
+}, (t) => [primaryKey({ columns: [t.integration, t.kind, t.id] })]);
+
+export const businessHandoffs = sqliteTable("business_handoffs", {
+  integration: text().notNull().references(() => userIntegrations.id, { onDelete: "cascade" }),
+  contact: text().notNull(),
+}, (t) => [primaryKey({ columns: [t.integration, t.contact] })]);
+
 // A POS export or imported website cannot grant itself access to a shop catalogue.
 export const businessCounters = sqliteTable("business_counters", {
   project: text().primaryKey().references(() => projects.id, { onDelete: "cascade" }),
@@ -427,4 +442,5 @@ export const businessMessages = sqliteTable("business_messages", {
   secret: text().notNull(),
   status: text().notNull().default("new"),
   reply: text(),
+  auto: integer().notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.integration, t.id] })]);

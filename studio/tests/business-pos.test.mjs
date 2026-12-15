@@ -123,6 +123,7 @@ test("Only signed-in cashiers at linked counters see retail fields and stale pri
   const product = {id:"tea",name:"Tea",priceSen:400,description:"Owner notes"};
   const state = JSON.stringify({panel:{catalog:[product],sales:[{title:"private"}]}});
   await db.run("INSERT INTO user_integrations(id,owner,module_id,source,digest,manifest,state,updated) VALUES('store','owner','buma-business','local','test','{}',?,0)",state);
+  await db.run("INSERT INTO business_library(integration,kind,id,name,price_sen,description) VALUES('store','products',?,?,?,?)",product.id,product.name,product.priceSen,product.description);
   const files = businessPos("en").files;
   files["data/buma-pos.json"] = JSON.stringify({version:1});
   await db.run("UPDATE deployments SET files=? WHERE project='pos'",JSON.stringify(files));
@@ -133,7 +134,7 @@ test("Only signed-in cashiers at linked counters see retail fields and stale pri
   assert.deepEqual(await cashier("pos.catalog"), {products:[{id:"tea",name:"Tea",priceSen:400}]});
   const sale={collection:ledger,data:{items:[{id:"tea",name:"Tea",shared:true,price:400,quantity:1}]}};
   await cashier("records.save",sale);
-  await db.run("UPDATE user_integrations SET state=json_set(state,'$.panel.catalog[0].priceSen',450),revision=revision+1 WHERE id='store'");
+  await db.run("UPDATE business_library SET price_sen=450,revision=revision+1 WHERE integration='store'");
   await cashier("records.save",sale,409);
   await db.run("UPDATE user_integrations SET enabled=0 WHERE id='store'");
   assert.deepEqual(await cashier("pos.catalog"),{products:[]});

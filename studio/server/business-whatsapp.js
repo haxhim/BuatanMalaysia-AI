@@ -47,8 +47,8 @@ async function verifySignature(req, bytes, secret) {
 }
 
 // Only this endpoint needs a public HTTPS reverse proxy. There is no Studio
-// session on the inbound path. In particular, a webhook cannot trigger an
-// inference request, choose a recipient or send a message on its own.
+// session on the inbound path. Only a new signed event can enter a previously
+// enabled local owner session. The stored inbound message fixes its recipient.
 export async function businessHook(hook, req, db, env) {
   check(
     !env.HOSTED && env.installationControl && /^[0-9a-f-]{36}$/.test(hook),
@@ -90,7 +90,7 @@ export async function businessHook(hook, req, db, env) {
     400,
     invalid,
   );
-  const writes = [];
+  const writes = [], incoming=[];
   for (const entry of data.entry) {
     if (!Array.isArray(entry?.changes)) continue;
     for (const { field, value } of entry.changes) {
@@ -121,9 +121,11 @@ export async function businessHook(hook, req, db, env) {
           text: m.text.body.slice(0, 4096),
           wamid: m.id,
         };
+        const id=await digest(m.id);
+        incoming.push({...message,id,received});
         writes.push([
           "INSERT OR IGNORE INTO business_messages(integration,id,received,secret) SELECT integration,?,?,? FROM business_channels WHERE hook=?",
-          await digest(m.id),
+          id,
           received,
           await seal(env, message),
           hook,
@@ -137,7 +139,20 @@ export async function businessHook(hook, req, db, env) {
       row.integration,
       row.integration,
     ]);
-    await db.batch(writes);
+    const saved=await db.batch(writes);
+    incoming.forEach((item,i)=>{
+      if(!saved[i].meta.changes)return;
+      const current = () => db.one("SELECT 1 FROM business_messages m JOIN business_channels c ON m.integration=c.integration WHERE c.hook=? AND c.revision=? AND m.id=? AND m.status='new'",row.hook,row.revision,item.id);
+      env.automation?.receive(row.integration,"meta",{
+        account:row.hook,profile:config.profile,item,current,
+        markManual:()=>db.run("UPDATE business_messages SET status='manual' WHERE integration=? AND id=? AND status='new'",row.integration,item.id),
+        async send(text,signal) {
+          const owner=await db.one("SELECT owner FROM user_integrations WHERE id=?",row.integration);
+          check(owner && !signal.aborted,409,changed);
+          return reply({db,env,u:{id:owner.owner}},row,{id:item.id,text},signal);
+        }
+      });
+    });
   }
   return json({ ok: true });
 }
@@ -146,7 +161,7 @@ async function inbox(db, env, row) {
   if (!row) return json({ channel: null, messages: [] });
   const { phone, profile } = await open(env, row.secret);
   const rows = await db.all(
-    "SELECT id,received,secret,status,reply FROM business_messages WHERE integration=? ORDER BY received DESC,rowid DESC LIMIT 200",
+    "SELECT id,received,secret,status,reply,auto FROM business_messages WHERE integration=? ORDER BY received DESC,rowid DESC LIMIT 200",
     row.integration,
   );
   const messages = await Promise.all(
@@ -154,6 +169,7 @@ async function inbox(db, env, row) {
       const { from, text } = await open(env, secret);
       return {
         ...message,
+        auto:!!message.auto,
         from,
         text,
         expired: now() >= message.received + day,
@@ -173,7 +189,7 @@ async function inbox(db, env, row) {
   });
 }
 
-async function reply(ctx, row, b) {
+async function reply(ctx, row, b, signal) {
   const { db, env } = ctx;
   const key = row.integration;
   const text = string(b.text, "reply", 4096);
@@ -183,17 +199,19 @@ async function reply(ctx, row, b) {
     key,
     mid,
   );
-  check(m && row.confirmed && m.status === "new", 409, changed);
+  check(m && row.confirmed && (m.status === "new" || (!signal && m.status === "manual")), 409, changed);
   check(m.received > now() - day, 409, "The 24-hour reply window has closed.");
   const { from, wamid } = await open(env, m.secret);
   const { phone, access } = await open(env, row.secret);
   // Claim exactly once before contacting Meta. Timeouts are ambiguous, so
   // only a definite rejection can make this message eligible for retry.
   const claimed = await db.run(
-    "UPDATE business_messages SET status='sending',reply=? WHERE integration=? AND id=? AND status='new' AND received>? AND EXISTS (SELECT 1 FROM business_channels c JOIN user_integrations i ON c.integration=i.id WHERE c.hook=? AND c.revision=? AND i.enabled=1 AND i.owner=?)",
+    "UPDATE business_messages SET status='sending',reply=?,auto=? WHERE integration=? AND id=? AND status=? AND received>? AND EXISTS (SELECT 1 FROM business_channels c JOIN user_integrations i ON c.integration=i.id WHERE c.hook=? AND c.revision=? AND i.enabled=1 AND i.owner=?)",
     await seal(env, text),
+    signal?1:0,
     key,
     mid,
+    m.status,
     now() - day,
     row.hook,
     row.revision,
@@ -207,7 +225,7 @@ async function reply(ctx, row, b) {
       {
         method: "POST",
         redirect: "error",
-        signal: AbortSignal.timeout(15000),
+        signal: signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000),
         headers: {
           "content-type": "application/json",
           authorization: "Bearer " + access,
@@ -292,6 +310,7 @@ export async function channelAction(key, action, b, ctx) {
   check(action === "inbox", 404, "Invalid request.");
   let updated;
   if (req.method === "DELETE") {
+    env.automation?.stop(key,"meta");
     updated = await db.run(
       "DELETE FROM business_channels WHERE hook=? AND revision=?",
       row.hook,

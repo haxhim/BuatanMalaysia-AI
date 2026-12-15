@@ -1,195 +1,260 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  ArrowUpRight,
-  Check,
-  Copy,
-  MessageCircle,
-  ScanLine,
-  Package,
-  MessagesSquare,
-  Smartphone,
-  ChevronDown,
-  Wifi,
-  ShieldCheck,
-  QrCode,
-  Link2Off,
-  Loader,
-  RefreshCw,
-  Send,
-  Sparkles,
+  ArrowLeft, ArrowUpRight, BookOpen, Bot, Check, ChevronDown, CircleAlert,
+  Clock3, Hand, Link2Off, Loader, MessageCircle, MessagesSquare, Package,
+  QrCode, RefreshCw, Reply, ScanLine, Search, Send, Smartphone, UserRound, Wifi,
 } from "lucide-react";
 import { api, Err, useStudio } from "../ui";
-
 import { rm } from "../modules/business/model";
 import "./whatsapp.css";
 
 const sender = (from) => (/^\d+$/.test(from) ? "+" + from : from);
-function Composer({
-  message,
-  profile,
-  ask,
-  connectionName,
-  onSend,
-  locked,
-  products,
-  selectedId,
-}) {
-  const { t } = useStudio();
-  const [input, setInput] = useState(message?.text || "");
-  const [text, setText] = useState("");
-  const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [review, setReview] = useState(false);
-  const disabled = busy || locked;
-  async function run(fn) {
-    setError(null);
-    setBusy(true);
-    try {
-      await fn();
-    } catch (err) {
-      setError(err);
-    } finally {
-      setBusy(false);
-    }
+const canReply = (message) => !message.expired && ["new", "manual"].includes(message.status);
+const channelLabel = (channel) => channel === "meta" ? "Meta Cloud API" : "Baileys QR";
+
+function groupMessages(messages) {
+  const contacts = new Map();
+  // Both inboxes return newest first, including messages in the same second.
+  for (const message of [...messages].sort((a, b) => b.received - a.received)) {
+    const key = message.from;
+    if (!contacts.has(key)) contacts.set(key, { from: key, latest: message, items: [], pending: [] });
+    const thread = contacts.get(key);
+    thread.items.push(message);
+    if (canReply(message)) thread.pending.push(message);
   }
-  function draft() {
-    run(async () => {
-      const reply = await ask({
-        task: "whatsapp",
-        prompt: JSON.stringify({
-          shop: profile,
-          catalog: products.map(({ name, priceSen, description, id }) => ({
-            name,
-            price: rm(priceSen),
-            description,
-            featured: id === selectedId,
-          })),
-          customerMessage: input,
-        }),
-      });
-      setCopied(false);
-      setText(reply);
+  return [...contacts.values()];
+}
+
+function Automation({
+  status, mode, online, connectionId, connectionName, connectionRevision,
+  waiting, dirty, change, refresh, t,
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const active = status?.enabled === true;
+  const configured = connectionId && connectionRevision != null;
+  const canEnable = status && online && configured && !dirty;
+  const noteId = React.useId();
+  const note = active
+    ? t("Turn off automatic replies to take over. You can answer messages marked for a human at any time.")
+    : !status ? t("Checking automation status…")
+      : !online ? t("Connect WhatsApp to enable automatic replies.")
+        : !configured ? t("Choose a default AI connection to enable automatic replies.")
+          : dirty ? t("Save your shop profile before enabling automatic replies.")
+            : t("Review what is shared before turning on automatic replies.");
+  return (
+    <section className="bw-auto" data-active={active} aria-label={t("Reply settings")}>
+      <div className="bw-auto-row">
+        <span className="bw-symbol"><Bot size={21} /></span>
+        <div>
+          <strong>{t("Auto AI reply")}
+            {status && <small>{active ? t("On") + " · " + channelLabel(status.channel) : t("Off")}</small>}
+          </strong>
+          <p id={noteId}>{note}</p>
+          {!active && !configured && <a href="#/connections">{t("AI connections")}<ArrowUpRight size={14} /></a>}
+        </div>
+        <button type="button" className="bw-switch" role="switch" aria-label={t("Auto AI reply")}
+          aria-checked={active} aria-describedby={noteId} disabled={waiting || (!active && !canEnable)}
+          onClick={() => {
+            if (active) { setConfirm(false); change(false, status.channel); }
+            else setConfirm(!confirm);
+          }}><span /></button>
+      </div>
+      {status?.error && <p className="bm-error" role="alert">{t(status.error)}</p>}
+      {!status && !waiting && <button type="button" className="bw-link" onClick={refresh}>
+        <RefreshCw size={14} />{t("Refresh")}
+      </button>}
+      {confirm && canEnable && !active && (
+        <div className="bw-consent">
+          <strong>{t("Turn on automatic replies?")}</strong>
+          <p>{t("Future incoming personal messages and relevant details from your product catalog, Knowledge base and saved shop profile will go to {connection}.")
+            .replace("{connection}", () => connectionName || t("your selected AI"))}</p>
+          <p>{t("AI will reply without your review. Usage charges may apply. It runs only while the host is running and WhatsApp is connected.")}</p>
+          <p>{t("Customers can send ADMIN or STOP to pause AI in their chat, then START to resume.")}</p>
+          <div className="bb-row">
+            <button type="button" disabled={waiting} onClick={() => setConfirm(false)}>{t("Cancel")}</button>
+            <button type="button" className="bm-primary" disabled={waiting}
+              onClick={() => { setConfirm(false); change(true, mode); }}>
+              {t("Enable auto replies")}
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ReplyBox({ message, text, onChange, onSend, locked, t }) {
+  const [review, setReview] = useState(false);
+  const value = text.trim();
+  return (
+    <div className="bw-compose">
+      <div className="bw-quote">
+        <Reply size={14} />
+        <span>{message.text}</span>
+      </div>
+      <textarea rows={2} aria-label={t("Review reply")} maxLength={4096} value={text}
+        placeholder={t("Type a reply")} disabled={locked || review}
+        onChange={(event) => onChange(event.target.value)} />
+      <div className="bb-row">
+        {review ? (
+          <>
+            <button type="button" disabled={locked} onClick={() => setReview(false)}>{t("Cancel")}</button>
+            <button type="button" className="bm-primary" disabled={locked || !value}
+              onClick={() => { setReview(false); onSend(message.id, value); }}>
+              <Send size={16} />{t("Confirm send to")} {sender(message.from)}
+            </button>
+          </>
+        ) : (
+          <>
+            <small>{text.length} / 4096</small>
+            <button type="button" className="bm-primary" disabled={locked || !value}
+              onClick={() => setReview(true)}>
+              <Send size={16} />{t("Send via WhatsApp")}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Delivery({ message, t }) {
+  if (message.status === "accepted") return <span><Check size={14} />{t("Accepted by WhatsApp")}</span>;
+  if (message.status === "sending") return <span><Clock3 size={13} />{t("Sending…")}</span>;
+  return <span className="bw-warning"><CircleAlert size={14} />{t("Check delivery in WhatsApp before replying again.")}</span>;
+}
+
+function Conversation({ thread, online, back, onSend, waiting, clock, day, remember, drafts, write, t }) {
+  const [picked, pick] = useState(null);
+  const history = useRef(null);
+  const target = thread.pending.find((item) => item.id === picked) ?? thread.pending[0];
+  const { latest, from } = thread;
+  const items = [...thread.items].reverse();
+  const stick = useRef(true);
+  useEffect(() => {
+    const node = history.current;
+    if (stick.current) node.scrollTop = node.scrollHeight;
+  }, [latest.id, latest.status, items.length, target?.id]);
+  return (
+    <section className="bw-thread" aria-label={sender(from)}>
+      <div className="bw-contact">
+        <button className="bw-back" type="button" onClick={back} aria-label={t("Back to conversations")}>
+          <ArrowLeft size={18} />
+        </button>
+        <span className="bw-avatar"><UserRound size={19} /></span>
+        <strong dir="auto">{sender(from)}</strong>
+        {online && <span className="bw-online"><Wifi size={14} />{t("Connected")}</span>}
+      </div>
+      <div className="bw-history" role="log" aria-label={t("Conversation history")} ref={history}
+        onScroll={(event) => {
+          const node = event.currentTarget;
+          stick.current = node.scrollHeight - node.clientHeight - node.scrollTop < 42;
+        }}>
+        {items.map((message, index) => {
+          const date = day.format(message.received);
+          const answered = ["accepted", "unknown", "sending"].includes(message.status);
+          const replyTime = message.repliedAt ?? message.sentAt;
+          return (
+            <React.Fragment key={message.id}>
+              {(!index || day.format(items[index - 1].received) !== date) && <span className="bw-day">{date}</span>}
+              <div className="bw-bubble">
+                <div dir="auto">{message.text}</div>
+                <footer>
+                  {message.status === "manual" && <span className="bw-warning"><Hand size={13} />{t("Needs a human")}</span>}
+                  {message.expired && !answered && <span>{t("Reply window closed")}</span>}
+                  {canReply(message) && thread.pending.length > 1 &&
+                    <button type="button" aria-pressed={target?.id === message.id} disabled={waiting}
+                      onClick={() => { remember(); pick(message.id); }}>
+                      <Reply size={13} />{t("Reply")}
+                    </button>}
+                  <time>{clock.format(message.received)}</time>
+                </footer>
+              </div>
+              {(message.reply || answered) && (
+                <div className="bw-bubble bw-sent">
+                  {message.auto && <strong><Bot size={14} />{t("AI reply")}</strong>}
+                  {message.reply && <div dir="auto">{message.reply}</div>}
+                  <footer>
+                    <Delivery message={message} t={t} />
+                    {Number.isFinite(replyTime) && <time>{clock.format(replyTime)}</time>}
+                  </footer>
+                </div>
+              )}
+            </React.Fragment>
+          );
+        })}
+      </div>
+      {target ? (
+        <ReplyBox key={target.id} message={target} text={drafts.get(target.id) || ""} t={t}
+          locked={waiting || !online || thread.items.some((item) => item.status === "sending")}
+          onChange={(text) => { remember(); pick(target.id); write(target.id, text); }} onSend={onSend} />
+      ) : (
+        <p className="bw-rest">{latest.expired && ["manual", "new"].includes(latest.status)
+          ? t("The 24-hour reply window has closed.") : t("No messages awaiting a reply.")}</p>
+      )}
+    </section>
+  );
+}
+
+function Conversations({ messages, current, setCurrent, waiting, online, refresh, send, t, lang }) {
+  const [search, setSearch] = useState("");
+  const [drafts, setDrafts] = useState(() => new Map());
+  const contacts = groupMessages(messages);
+  const active = contacts.find((thread) => thread.from === current);
+  const thread = active || contacts[0];
+  const query = search.trim().toLowerCase();
+  const shown = contacts.filter((contact) => !query || sender(contact.from).toLowerCase().includes(query)
+    || contact.items.some((message) => message.text.toLowerCase().includes(query)));
+  const locale = lang === "ms" ? "ms-MY" : "en-MY";
+  const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" });
+  const day = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" });
+  function write(id, text) {
+    setDrafts((prev) => {
+      const next = new Map(prev);
+      if (text) next.set(id, text);
+      else next.delete(id);
+      return next;
     });
   }
-  const expired = message?.expired;
   return (
-    <div className="bb-stack">
-      {message ? (
-        <div className="bb-bubble">
-          <strong>{sender(message.from)}</strong>
-          <div>{input}</div>
+    <div className="bw-chats" data-reading={!!active}>
+      <section className="bw-list" aria-label={t("Conversations")}>
+        <div className="bm-line bw-top">
+          <strong><MessagesSquare size={18} />{t("Inbox")}<b>{messages.filter(canReply).length}</b></strong>
+          <button type="button" aria-label={t("Refresh")} title={t("Refresh")} disabled={waiting} onClick={refresh}>
+            <RefreshCw size={16} />
+          </button>
         </div>
-      ) : (
-        <label>
-          {t("Customer message")}
-          <textarea
-            disabled={disabled}
-            rows={3}
-            maxLength={4096}
-            value={input}
-            onChange={(e) => {
-              setInput(e.target.value);
-              setText("");
-              setCopied(false);
-            }}
-            placeholder={t("Paste a question or try a sample enquiry.")}
-          />
+        <label className="bw-search">
+          <Search size={16} />
+          <input type="search" value={search} aria-label={t("Search conversations")}
+            onChange={(event) => setSearch(event.target.value)} placeholder={t("Search conversations")} />
         </label>
-      )}
-      {message && message.status !== "new" ? (
-        <>
-          <div className="bb-bubble bb-out">{message.reply}</div>
-          <p>
-            {message.status === "accepted"
-              ? t("Accepted by WhatsApp")
-              : t("Check delivery in WhatsApp before replying again.")}
-          </p>
-        </>
+        <div className="bb-messages">
+          {shown.map((contact) => (
+            <button key={contact.from} type="button" aria-pressed={contact === thread}
+              onClick={() => setCurrent(contact.from)}>
+              <i className="bw-avatar"><UserRound size={18} /></i>
+              <strong dir="auto">{sender(contact.from)}</strong>
+              <time title={day.format(contact.latest.received)}>{clock.format(contact.latest.received)}</time>
+              <span dir="auto">{contact.latest.text}</span>
+              {contact.pending.length > 0 && <b>{contact.pending.length}</b>}
+            </button>
+          ))}
+          {!shown.length && <p>{query ? t("No matching conversations.") : t("No conversations yet.")}</p>}
+        </div>
+      </section>
+      {thread ? (
+        <Conversation key={thread.from} {...{ thread, online, waiting, clock, day, drafts, write, t }}
+          remember={() => setCurrent(thread.from)} back={() => setCurrent(null)}
+          onSend={async (id, text) => { if (await send(id, text)) write(id, ""); }} />
       ) : (
-        <>
-          <p>
-            {t(
-              "Drafting shares this message, your shop profile and catalog with the selected AI.",
-            )}{" "}
-            <a href="#/connections">{connectionName || t("AI connections")}</a>
-          </p>
-          <div>
-            <button
-              className="bw-draft"
-              type="button"
-              disabled={disabled || review || !input.trim() || !connectionName}
-              onClick={draft}
-            >
-              <Sparkles size={16} />
-              {busy ? t("Working…") : t("Draft reply")}
-            </button>
-          </div>
-          <label>
-            {t("Review reply")}
-            <textarea
-              rows={4}
-              maxLength={4096}
-              disabled={disabled || review}
-              placeholder={t("Edit the AI draft or type your own reply.")}
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                setCopied(false);
-              }}
-            />
-          </label>
-          <div className="bb-row">
-            <button
-              disabled={disabled || !text.trim()}
-              onClick={() =>
-                run(async () => {
-                  await navigator.clipboard.writeText(text);
-                  setCopied(true);
-                })
-              }
-            >
-              {copied ? <Check size={16} /> : <Copy size={16} />}
-              {copied ? t("Copied") : t("Copy reply")}
-            </button>
-            {expired ? (
-              <small>{t("The 24-hour reply window has closed.")}</small>
-            ) : (
-              message &&
-              (review ? (
-                <>
-                  <button disabled={disabled} onClick={() => setReview(false)}>
-                    {t("Cancel")}
-                  </button>
-                  <button
-                    className="bm-primary"
-                    disabled={disabled}
-                    onClick={() =>
-                      run(async () => {
-                        setReview(false);
-                        await onSend(message.id, text);
-                      })
-                    }
-                  >
-                    <Send size={16} />
-                    {t("Confirm send to")} {sender(message.from)}
-                  </button>
-                </>
-              ) : (
-                <button
-                  className="bm-primary"
-                  disabled={disabled || !text.trim() || text.length > 4096}
-                  onClick={() => setReview(true)}
-                >
-                  <Send size={16} />
-                  {t("Send via WhatsApp")}
-                </button>
-              ))
-            )}
-          </div>
-        </>
+        <div className="bw-welcome">
+          <span className="bw-symbol"><MessageCircle size={30} /></span>
+          <strong>{t("Your inbox is ready")}</strong>
+          <p>{t("New direct messages will appear here while WhatsApp is connected.")}</p>
+        </div>
       )}
-      <Err error={error} />
     </div>
   );
 }
@@ -287,7 +352,7 @@ function MetaSettings({
                       await api(path + "inbox", "DELETE", stamp);
                       setDisconnect(false);
                       setCurrent(null);
-                    })
+                    }, true)
                   : setDisconnect(true)
               }
             >
@@ -469,7 +534,7 @@ function Pair({ inbox, waiting, run, disconnect, setDisconnect, t }) {
             <h3>{t("Device linked")}</h3>
             <p>
               {t(
-                "New direct text messages appear here while the device is connected. Review every reply before sending.",
+                "New direct messages will appear here while WhatsApp is connected.",
               )}
             </p>
           </>
@@ -547,10 +612,11 @@ function Knowledge({
   profile,
   setProfile,
   saveProfile,
+  openKnowledge,
   t,
   waiting,
 }) {
-  const item = products.find((p) => p.id === selectedId);
+  const item = products.find((p) => p.id === selectedId) || products[0];
   return (
     <div className="bw-knowledge">
       <div className="bm-line">
@@ -566,6 +632,7 @@ function Knowledge({
             <select
               aria-label={t("Featured product")}
               value={item.id}
+              disabled={!selectProduct}
               onChange={(e) => selectProduct(e.target.value)}
             >
               {products.map((p) => (
@@ -578,7 +645,7 @@ function Knowledge({
           <p>{item.description}</p>
           <small>
             {t(
-              "AI can reference all products and will prioritize the selected one.",
+              "Automatic replies use relevant products from your saved catalog.",
             )}
           </small>
         </>
@@ -589,6 +656,9 @@ function Knowledge({
           )}
         </small>
       )}
+      {openKnowledge && <button type="button" className="bw-link" onClick={() => openKnowledge()}>
+        <BookOpen size={16} />{t("Knowledge base")}
+      </button>}
       <details className="bw-shop">
         <summary>
           {t("Shop profile")} <ChevronDown size={16} />
@@ -603,7 +673,7 @@ function Knowledge({
           placeholder={t("Opening hours, delivery area and return policy")}
         />
         {saveProfile && (
-          <button className="bw-link" disabled={waiting} onClick={saveProfile}>
+          <button type="button" className="bw-link" disabled={waiting} onClick={saveProfile}>
             {t("Save profile")}
           </button>
         )}
@@ -617,7 +687,7 @@ export default function WhatsApp(props) {
   const [mode, setMode] = useState(
     data.baileys ? "baileys" : data.user.role === "guest" ? "manual" : "meta",
   );
-  const href = "#/module/" + props.integration + "/whatsapp";
+  const href = data.baileys ? "#/whatsapp" : "#/module/" + props.integration + "/whatsapp";
   const [confirm, setConfirm] = useState("");
   return (
     <section className="bm-business">
@@ -628,7 +698,7 @@ export default function WhatsApp(props) {
               <MessageCircle size={22} />
             </i>
             <div>
-              <h3>WhatsApp AI</h3>
+              <h3>{t("WhatsApp AI")}</h3>
               <small>{t("Review and reply to customers")}</small>
             </div>
           </div>
@@ -675,7 +745,7 @@ export default function WhatsApp(props) {
         {confirm && (
           <div className="bm-notice">
             <p>
-              {t("Switch inbox? Unsaved drafts and settings will be cleared.")}
+              {t("Switch inbox? Unsaved replies and settings will be cleared. This does not turn off automatic replies.")}
             </p>
             <button onClick={() => setConfirm("")}>{t("Cancel")}</button>
             <button
@@ -696,16 +766,12 @@ export default function WhatsApp(props) {
 }
 
 function Inbox({
-  mode,
-  ask,
-  connectionName,
-  path,
-  products,
-  selectedId,
-  selectProduct,
+  mode, connectionName, connectionId, connectionRevision, openKnowledge,
+  path, products = [], selectedId, selectProduct,
 }) {
   const { t, lang } = useStudio();
   const [inbox, setInbox] = useState(null);
+  const [automation, setAutomation] = useState(null);
   const [current, setCurrent] = useState(null);
   const [profileDraft, setProfile] = useState(null);
   const [verify, setVerify] = useState("");
@@ -713,9 +779,10 @@ function Inbox({
   const [error, setError] = useState(null);
   const [waiting, setWaiting] = useState(false);
   const [disconnect, setDisconnect] = useState(false);
+  const [version, setVersion] = useState(0);
   const sequence = useRef(0);
-  const qr = mode === "baileys",
-    manual = mode === "manual";
+  const writing = useRef(false);
+  const qr = mode === "baileys", unavailable = mode === "manual";
   const endpoint = path + (qr ? "baileys" : "inbox");
   const channel = inbox?.channel;
   const stamp = qr
@@ -724,56 +791,68 @@ function Inbox({
   const savedProfile = (qr ? inbox?.profile : channel?.profile) || "";
   const profile = profileDraft ?? savedProfile;
   const messages = inbox?.messages || [];
-  const message = messages.find((m) => m.id === current);
-  const online = qr ? inbox?.status === "connected" : channel?.confirmed;
-  const poll = qr
-    ? online
-      ? 4000
-      : ["qr", "connecting"].includes(inbox?.status)
-        ? 1700
-        : 12000
-    : 15000;
+  const online = qr ? inbox?.status === "connected" : !!channel?.confirmed;
+  const showChats = online || messages.length > 0;
+
   useEffect(() => {
-    if (manual || waiting) return;
-    let live = true,
-      timer;
-    const first = ++sequence.current;
+    if (unavailable || waiting) return;
+    const token = ++sequence.current;
+    let timer, live = true;
     async function refresh() {
-      try {
-        const result = await api(endpoint);
-        if (live && first === sequence.current) {
-          setInbox(result);
-          setLoadError(null);
-        }
-      } catch (e) {
-        if (live && first === sequence.current) setLoadError(e);
+      const [result, settings] = await Promise.allSettled([api(endpoint), api(path + "automation")]);
+      if (!live || token !== sequence.current) return;
+      if (result.status === "fulfilled") {
+        setInbox(result.value);
+        if (!result.value.channel || result.value.channel.confirmed) setVerify("");
       }
-      if (live && first === sequence.current) timer = setTimeout(refresh, poll);
+      if (settings.status === "fulfilled") setAutomation(settings.value);
+      setLoadError(result.reason || settings.reason || null);
+      const state = result.value?.status;
+      const poll = !qr ? 15000 : state === "connected" ? 4000
+        : state === "qr" || state === "connecting" ? 1700 : 12000;
+      timer = setTimeout(refresh, poll);
     }
     refresh();
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [manual, endpoint, poll, waiting]);
+  }, [unavailable, waiting, endpoint, path, qr, version]);
+
+  function refresh() {
+    setError(null);
+    setVersion((n) => n + 1);
+  }
 
   async function update(operation, reset = false) {
-    if (waiting) return;
+    if (writing.current) return false;
+    writing.current = true;
     ++sequence.current;
     setError(null);
     setWaiting(true);
     try {
-      if (operation) await operation();
-      const next = await api(endpoint);
-      setInbox(next);
+      await operation();
       if (reset) setProfile(null);
-      if (!next.channel || next.channel.confirmed) setVerify("");
+      return true;
     } catch (e) {
       setError(e);
+      return false;
     } finally {
+      writing.current = false;
       setWaiting(false);
+      setVersion((n) => n + 1);
     }
   }
+
+  function changeAutomation(enabled, selectedChannel) {
+    return update(async () => {
+      const status = await api(path + "automation", "POST", {
+        enabled, channel: selectedChannel, connectionId, revision: connectionRevision,
+      });
+      setAutomation(status);
+    });
+  }
+
   function run(method, body) {
     return update(async () => {
       const result = await api(endpoint, method, body);
@@ -784,166 +863,77 @@ function Inbox({
       }
     }, method !== "POST");
   }
+
   function save(e) {
     e.preventDefault();
     const form = e.currentTarget;
     const body = Object.fromEntries(new FormData(form));
     update(async () => {
       const result = await api(endpoint, channel ? "PUT" : "POST", {
-        ...stamp,
-        ...body,
-        profile,
+        ...stamp, ...body, profile,
       });
       form.reset();
       if (result.verify) setVerify(result.verify);
     }, true);
   }
+
   async function send(id, text) {
-    await update(async () => {
-      await api(path + (qr ? "baileys-reply" : "reply"), "POST", {
-        ...stamp,
-        id,
-        text,
+    return update(async () => {
+      const result = await api(path + (qr ? "baileys-reply" : "reply"), "POST", {
+        ...stamp, id, text,
       });
       setInbox((old) => ({
         ...old,
-        messages: old.messages.map((m) =>
-          m.id === id ? { ...m, status: "accepted", reply: text } : m,
-        ),
+        messages: old.messages.map((message) => message.id === id
+          ? { ...message, status: result.status || "accepted", reply: text, auto: false }
+          : message),
       }));
     });
   }
-  const saveProfile =
-    qr && inbox && profile !== savedProfile
-      ? () => run("PUT", { ...stamp, profile })
-      : undefined;
+
+  const dirty = profile !== savedProfile;
+  const saveProfile = dirty && (qr ? inbox : channel)
+    ? () => update(async () => {
+        const result = await api(endpoint, "PUT", { ...stamp, profile });
+        if (qr) setInbox(result);
+        else setInbox((previous) => ({ ...previous, channel: { ...previous.channel, profile } }));
+      }, true)
+    : undefined;
+  const setup = qr ? (
+    <Pair {...{ inbox, waiting, run, disconnect, setDisconnect, t }} />
+  ) : unavailable ? (
+    <p>{t("Open your personal Studio on this computer to link WhatsApp by QR.")}</p>
+  ) : (
+    <MetaSettings {...{
+      channel, save, waiting, disconnect, setDisconnect, update, path,
+      stamp, setCurrent, verify, t,
+    }} />
+  );
   return (
     <>
       <Err error={error || loadError} />
-      <div className="bb-panel bw-inbox">
-        <div className="bw-side">
-          {qr ? (
-            <Pair {...{ inbox, waiting, run, disconnect, setDisconnect, t }} />
-          ) : manual ? (
-            <p>
-              {t(
-                "Open your personal Studio on this computer to link WhatsApp by QR.",
-              )}
-            </p>
-          ) : (
-            <MetaSettings
-              {...{
-                channel,
-                save,
-                waiting,
-                disconnect,
-                setDisconnect,
-                update,
-                path,
-                stamp,
-                setCurrent,
-                verify,
-                t,
-              }}
-            />
-          )}
-          <Knowledge
-            {...{
-              products,
-              selectedId,
-              selectProduct,
-              profile,
-              setProfile,
-              saveProfile,
-              t,
-              waiting,
-            }}
-          />
+      <div className="bw-desk" data-chats={showChats}>
+        <Automation
+          key={JSON.stringify([channel?.callback, inbox?.number, connectionId, connectionRevision])}
+          {...{ mode, online, connectionId, connectionName, connectionRevision, waiting, dirty, refresh, t }}
+          status={unavailable ? { enabled: false } : automation} change={changeAutomation} />
+        {showChats && <Conversations {...{
+          messages, current, setCurrent, waiting, online, refresh, send, t, lang,
+        }} />}
+        <div className="bw-setup">
+          {online && qr ? (
+            <details className="bw-linked">
+              <summary>
+                <span><Smartphone size={17} />{t("Device linked")} · {sender(inbox.number || "Baileys")}</span>
+                <ChevronDown size={16} />
+              </summary>
+              {setup}
+            </details>
+          ) : setup}
         </div>
-        <div className="bw-console">
-          <div className="bm-line bw-top">
-            <strong>
-              <MessagesSquare size={18} />
-              {t("Inbox")}
-              <b>{messages.filter((m) => m.status === "new").length}</b>
-            </strong>
-            <div className="bb-row">
-              {online && (
-                <span className="bw-online">
-                  <Wifi size={15} />
-                  {t("Connected")}
-                </span>
-              )}
-              {!manual && (
-                <button
-                  aria-label={t("Refresh")}
-                  title={t("Refresh")}
-                  disabled={waiting}
-                  onClick={() => update()}
-                >
-                  <RefreshCw size={15} />
-                </button>
-              )}
-            </div>
-          </div>
-          {messages.length > 0 && (
-            <div className="bb-messages">
-              <button aria-pressed={!message} onClick={() => setCurrent(null)}>
-                {t("Manual draft")}
-              </button>
-              {messages.map((m) => (
-                <button
-                  key={m.id}
-                  aria-pressed={m.id === message?.id}
-                  onClick={() => setCurrent(m.id)}
-                >
-                  <strong>
-                    {sender(m.from)} ·{" "}
-                    {m.status === "new" ? t("New") : t("Reviewed")}
-                  </strong>
-                  <small>
-                    {new Date(m.received).toLocaleString(
-                      lang === "ms" ? "ms-MY" : "en-MY",
-                    )}
-                  </small>
-                  <span>{m.text}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="bw-editor">
-            {!message && (
-              <div className="bw-tip">
-                <Sparkles size={19} />
-                <div>
-                  <strong>{t("Manual draft")}</strong>
-                  <p>
-                    {t(
-                      "Try a customer question here. Nothing is sent to WhatsApp.",
-                    )}
-                  </p>
-                </div>
-              </div>
-            )}
-            <Composer
-              key={message?.id || "manual"}
-              {...{
-                message,
-                profile,
-                ask,
-                connectionName,
-                products,
-                selectedId,
-              }}
-              onSend={send}
-              locked={waiting || !!(message && !online)}
-            />
-          </div>
-          <div className="bw-footer">
-            <ShieldCheck size={16} />
-            {t("You choose which replies to send.")}
-          </div>
-        </div>
+        {!unavailable && <Knowledge {...{
+          products, selectedId, selectProduct, profile, setProfile, saveProfile, openKnowledge, t, waiting,
+        }} />}
       </div>
     </>
   );

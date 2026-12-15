@@ -32,11 +32,13 @@ import { Workspace } from "./Workspace";
 import { StudioUpdateNotice } from "./StudioUpdates";
 import { Connections, connectionName } from "./Connections";
 
-import { Integrations, ModulePage, ModuleIcon } from "./Integrations";
+import { BusinessShortcut, Integrations, ModulePage, ModuleIcon } from "./Integrations";
 
 const labels = {
   integrations: "Integrations",
   module: "Modules",
+  business: "Buma Business",
+  whatsapp: "WhatsApp AI",
   dashboard: "Dashboard",
   projects: "My projects",
   classrooms: "My classrooms",
@@ -195,7 +197,10 @@ function Sidebar({ page, close }) {
           <div className="nav-group">
             <p>{t("Modules")}</p>
             {data.integrations.map((m) => {
-              const active = page === "module" && activeId === m.id;
+              const active =
+                (page === "module" && activeId === m.id) ||
+                (["business", "whatsapp"].includes(page) &&
+                  m.workspace === "business" && !!m.websites);
               return (
                 <a
                   key={m.id}
@@ -577,6 +582,10 @@ export default function App() {
         content = (
           <ModulePage id={id} section={section} key={data.user.id + id} />
         );
+        break;
+      case "business":
+      case "whatsapp":
+        content = <BusinessShortcut section={page} key={data.user.id} />;
         break;
       case "templates":
         content = <Projects templates />;

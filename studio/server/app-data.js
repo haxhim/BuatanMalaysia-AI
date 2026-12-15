@@ -1,5 +1,4 @@
 import { pay, reconcile } from "./chip-payments.js";
-import { businessProducts } from "../shared/business-products.js";
 import { billingAction, activePlans, checkedPlans } from "./app-billing.js";
 import {
   rate,
@@ -87,11 +86,9 @@ const counterSource = ` FROM business_counters c JOIN projects p ON p.id=c.proje
   JOIN user_integrations i ON i.id=c.integration AND i.owner=p.owner
   WHERE p.id=? AND p.assignment IS NULL AND i.enabled=1 AND i.module_id='buma-business'`;
 async function counterCatalog({db,stage,files,pid}) {
-  const row = stage === "live" && files["data/buma-pos.json"] && await db.one(
-    "SELECT i.id,i.revision,json_extract(i.state,'$.panel.catalog') AS catalog" + counterSource, pid);
-  const catalog = typeof row?.catalog === "string" && row.catalog.startsWith("[")
-    ? JSON.parse(row.catalog) : [];
-  return { ...row, products: businessProducts(catalog).map(({id,name,priceSen}) => ({id,name,priceSen})) };
+  const products = stage === "live" && files["data/buma-pos.json"] ? await db.all(
+    "SELECT id,name,price_sen AS priceSen FROM business_library WHERE kind='products' AND integration=(SELECT i.id" + counterSource + ") ORDER BY rowid", pid) : [];
+  return { products };
 }
 export async function appAction(ctx, action, b) {
   const { db, env, req, pid, stage, files, cookiePath } = ctx;
@@ -481,18 +478,21 @@ export async function appAction(ctx, action, b) {
     );
     const revision = collection === "laras-revisions" && files["pages/editor.html"] && files["data/plans.json"];
     // A price can change after the last refresh and before this write. Check
-    // the receipt against the catalogue, then guard that exact revision in SQL.
+    // the current products inside the same SQL statement as the receipt.
     const shared = collection === "pos-sales" && files["data/buma-pos.json"] && Array.isArray(b.data.items)
       ? b.data.items.filter(item => item?.shared) : [];
     const stale = "The product catalog changed. Review the basket before checkout.";
     let guard = "";
     let args = [];
     if (shared.length) {
-      const current = await counterCatalog(ctx);
-      check(shared.every(line => current.products.some(product => product.id === line.id &&
-        product.name === line.name && product.priceSen === line.price)),409,stale);
-      guard = " AND EXISTS(SELECT 1" + counterSource + " AND i.id=? AND i.revision=?)";
-      args = [pid, current.id, current.revision];
+      check(stage === "live",409,stale);
+      guard = ` AND NOT EXISTS (SELECT 1 FROM json_each(?) line WHERE NOT EXISTS (
+        SELECT 1 FROM business_library item WHERE item.kind='products'
+          AND item.integration=(SELECT i.id` + counterSource + `)
+          AND item.id=json_extract(line.value,'$.id')
+          AND item.name=json_extract(line.value,'$.name')
+          AND item.price_sen=json_extract(line.value,'$.price')))`;
+      args = [JSON.stringify(shared),pid];
     }
     const res = await db.run(
       "INSERT INTO app_records(id,project,stage,member,collection,data,updated) SELECT ?,?,?,?,?,?,? WHERE " +

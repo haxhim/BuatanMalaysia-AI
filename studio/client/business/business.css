@@ -134,3 +134,14 @@
     max-width: none;
   }
 }
+
+.bb-plan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0 4px 12px;
+}

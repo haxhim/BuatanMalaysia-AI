@@ -12,6 +12,7 @@ import { createBaileys } from "../server/business-baileys.mjs";
 import { installationControl } from "../scripts/installation-control.mjs";
 import { localDatabase } from "../server/local-db.mjs";
 import { dbOps } from "../server/core.js";
+import { createAutomation } from "../server/business-automation.mjs";
 import { api } from "../server/api.js";
 
 const account = { id: "601122334455:2@s.whatsapp.net" };
@@ -124,6 +125,7 @@ test("Studio API accepts a local guest with an enabled business integration, den
   assert.equal((await request(first, url, "GET", null, { via: "proxy" })).status, 403);
   assert.equal((await request(first, url, "POST", {})).status, 200);
   f.sockets[0].pair();
+  assert.equal((await (await request(first, url)).json()).status, "connected");
   f.sockets[0].notify(message("real-api"));
   const inbox = await (await request(first, url)).json();
   assert.equal(inbox.status, "connected");
@@ -227,6 +229,7 @@ test("Only live direct texts can receive one reviewed reply at their original ad
   await call("POST");
   const [s] = sockets;
   s.pair();
+  assert.equal((await call()).status, "connected");
   const incoming = message("incoming");
   const altered = extra => ({ ...incoming, key: { ...incoming.key, id: "out", ...extra } });
   s.ev.emit("messages.upsert", { type: "append", messages: [message("old")] });
@@ -264,6 +267,8 @@ test("Unconfirmed delivery is never retried. Logout, removal and old socket even
   await call("POST");
   const [s] = sockets;
   s.pair();
+  // Wait until the socket has recorded its opening time before dating the live event.
+  assert.equal((await call()).status, "connected");
   s.notify(message("target"));
   const state = await call();
   const body = { id: state.messages[0].id, revision: state.revision, text: "approved" };
@@ -300,6 +305,7 @@ test("Lost connections rotate the revision. Delayed sends and events cannot cros
   await call("POST");
   const [first] = sockets;
   first.pair();
+  assert.equal((await call()).status, "connected");
   first.notify(message("first"), message("second"));
   const state = await call();
   assert.equal(state.profile, "Before connecting");
@@ -332,4 +338,74 @@ test("Lost connections rotate the revision. Delayed sends and events cannot cros
   assert.equal((await call()).status, "disconnected");
   await wait(30);
   assert.equal(sockets.length, 2);
+});
+test("Live Baileys auto reply uses only the opted-in model, handles opt-out, deduplicates and cancels in-flight work", async t=>{
+  const automation=createAutomation();
+  const f=await fixture(t,{automation});
+  const state=localDatabase(f.folder);
+  const env={...state,CLIENT_IP:"127.0.0.1",installationControl:installationControl(f.folder),baileys:f.service,automation};
+  const original=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=original;state.close()});
+  const origin="http://127.0.0.1:4173";
+  let cookie="";
+  const request=async(route,body,status=200)=>{
+    const response=await api(new Request(origin+"/api/"+route,{method:body?"POST":"GET",
+      headers:{host:"127.0.0.1:4173",origin,cookie,"x-studio-request":"1","content-type":"application/json"},
+      body:body?JSON.stringify(body):undefined}),env);
+    cookie=response.headers.get("set-cookie")?.split(";")[0]||cookie;
+    const data=await response.json();
+    assert.equal(response.status,status,JSON.stringify(data));
+    return data;
+  };
+  await request("auth/guest",{},201);
+  const db=dbOps(state.DB);
+  await db.run("INSERT INTO user_integrations(id,owner,module_id,source,digest,manifest,updated) SELECT 'alpha',id,'buma-business','fixture','test',?,0 FROM users WHERE role='guest'",JSON.stringify({id:"buma-business",workspace:"business"}));
+  const path="integrations/alpha/business/";
+  await request("connections",{kind:"openai",apiKey:"fixture-owner-key",model:"text-model"},201);
+  const {connections:[conn]}=await request("overview");
+  const toggle=(enabled,revision=conn.revision,status=200)=>request(path+"automation",{enabled,channel:"baileys",connectionId:conn.id,revision},status);
+  await request(path+"baileys",{});
+  const s=f.sockets[0];
+  s.pair();
+  assert.equal((await request(path+"baileys")).status,"connected");
+  s.notify(message("before"));
+  assert.equal((await request(path+"baileys")).status,"connected");
+  assert(!(await request(path+"automation")).enabled);
+  await request(path+"products",{id:"tea",name:"Tea",priceSen:650,description:"Hot tea"});
+  await request(path+"knowledge",{id:"delivery",name:"Delivery",description:"Melaka only"});
+  await toggle(true,998,409);
+  assert((await toggle(true)).enabled);
+  const calls=[];
+  let release;
+  globalThis.fetch=async(url,options)=>{
+    calls.push(JSON.stringify(options.body));
+    if(calls.length===2)await new Promise(resolve=>{release=resolve});
+    return Response.json({id:"completion",created:1,model:"text-model",choices:[{index:0,message:{role:"assistant",content:"Tea is RM 6.50."},finish_reason:"stop"}]});
+  };
+  async function until(predicate) {
+    for(let n=0;n<150;n++){if(await predicate())return;await wait(10)}
+    assert.fail("Timed out waiting for automatic reply");
+  }
+  const inbox=async()=> (await request(path+"baileys")).messages;
+  s.notify(message("live","Tea delivery?"),message("live","Tea delivery?"));
+  await until(()=>s.sends.length===1);
+  assert.deepEqual(calls.length,1);
+  assert.match(calls[0],/6.50/);assert.match(calls[0],/Melaka only/);assert(!calls[0].includes("60123456789"));
+  assert.equal(s.sends[0][0],jid);
+  assert.match(s.sends[0][1].text,/Tea is RM 6.50.*\n\n.*ADMIN/);
+  assert.equal((await inbox())[0].auto,true);
+  s.notify(message("stop","STOP"),message("after-stop","Another product?"));
+  await until(async()=> (await inbox())[0].status==="manual");
+  assert.equal(calls.length,1);
+  s.notify(message("start","START"),message("last","Tea?"));
+  await until(()=>!!release);
+  await toggle(false);
+  release();
+  await until(async()=> (await inbox())[0].status==="manual");
+  assert.equal(s.sends.length,1);
+  await toggle(true);
+  await db.run("UPDATE ai_connections SET revision=revision+1");
+  s.notify(message("revoked"));
+  assert.equal((await request(path+"automation")).enabled,false);
+  assert.equal(calls.length,2);
 });

@@ -1,4 +1,5 @@
 import React from "react";
+import { ManageUsage } from "../ChatGPT";
 import { api } from "../ui";
 import Poster from "./Poster";
 import WhatsApp from "./WhatsApp";
@@ -40,6 +41,10 @@ export function businessTools(integration, { data, t, lang }, catalog) {
       : "";
   return {
     ...catalog,
+    integration,
+    usage: connection?.kind==="chatgpt" && <div className="bb-plan">
+      <span>{t("Using ChatGPT plan")}</span> <ManageUsage />
+    </div>,
     connectionName,
     ask,
     search,
@@ -57,7 +62,7 @@ export function businessTools(integration, { data, t, lang }, catalog) {
       />
     ),
     whatsapp: (
-      <WhatsApp {...catalog} {...{ ask, connectionName, path, integration }} />
+      <WhatsApp {...catalog} {...{ connectionName, path, integration }} connectionId={connection?.id} connectionRevision={connection?.revision} />
     ),
   };
 }

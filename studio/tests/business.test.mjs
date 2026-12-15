@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createAutomation } from "../server/business-automation.mjs";
+import { businessContext } from "../server/business-library.js";
 import { api } from "../server/api.js";
 import { localDatabase } from "../server/local-db.mjs";
 import { dbOps, now } from "../server/core.js";
@@ -34,6 +36,7 @@ async function setup(t) {
   const folder = mkdtempSync(join(tmpdir(), "buma-business-"));
   const env = {
     ...localDatabase(folder),
+    automation: createAutomation(),
     CLIENT_IP: "127.0.0.1",
     installationControl: installationControl(folder),
   };
@@ -300,6 +303,33 @@ test("Buma Business connects one signed WhatsApp inbox, rejects replays and neve
   };
   await call(path + "reply", { ...msg, id: messages[2].id }, 502);
   await call(path + "reply", { ...msg, id: messages[2].id }, 409);
+  await call("connections",{kind:"openai",apiKey:"fixture-owner-key",model:"text-model"},201);
+  const {connections:[conn]}=await call("overview");
+  let requests=0;
+  globalThis.fetch=async(url,options)=>{
+    if(url.includes("graph.facebook.com")){
+      sent++;
+      const outbound=JSON.parse(options.body);
+      assert.equal(outbound.context.message_id,"msg8");
+      assert.equal(outbound.to,"60123456789");
+      assert.match(outbound.text.body,/ADMIN/);
+      return Response.json({messages:[{id:"confirmed"}]});
+    }
+    requests++;
+    return Response.json({id:"test",created:1,model:"text-model",choices:[{index:0,message:{role:"assistant",content:"How can I help?"},finish_reason:"stop"}]});
+  };
+  const enable={enabled:true,channel:"meta",connectionId:conn.id,revision:conn.revision};
+  await other(path+"automation",enable,404);
+  assert((await call(path+"automation",enable)).enabled);
+  await post([incoming(8),incoming(8)]);
+  await post([incoming(8)]);
+  for(let k=0;k<100 && sent<2;k++)await new Promise(resolve=>setTimeout(resolve,10));
+  assert.equal(requests,1);
+  assert.equal(sent,2);
+  const automatic=(await call(path+"inbox")).messages.find(m=>m.auto);
+  assert.equal(automatic.status,"accepted");
+  assert.match(automatic.reply,/ADMIN/);
+  await call(path+"automation",{enabled:false});
   await call("integrations/" + id, { enabled: false }, 200, "PATCH");
   assert.equal(await post([incoming(6)]), 404);
   await call("integrations/" + id, { enabled: true }, 200, "PATCH");
@@ -366,3 +396,45 @@ test("Only the owner sees their published POS and can restart that same deployme
   await call("system/app", { ...stopped, published: true });
   assert.deepEqual((await call(path + "pos")).counters, [counter]);
 });
+test("Product and answer storage is owner-scoped, versioned, paged and independent of panel size", async t=>{
+  const {db,id,call,other,path}=await setup(t);
+  const product={id:"tea",name:"Oolong",priceSen:1250,description:"Hot tea"};
+  await other(path+"products",product,404);
+  await other(path+"knowledge",undefined,404);
+  await call(path+"products",{...product,priceSen:0},400);
+  const {item}=await call(path+"products",product);
+  await call(path+"products",product,409);
+  const {item:updated}=await call(path+"products",{...item,priceSen:1700},200,"PUT");
+  await call(path+"products",item,409,"DELETE");
+  assert.equal(updated.revision,2);
+  await db.batch(Array.from({length:285},(_,i)=>["INSERT INTO business_library(integration,kind,id,name,price_sen,description) VALUES(?, 'products',?,?,?,?)",id,"p"+i,i===277?"Kombucha":"Black tea",350,"a".repeat(440)]));
+  const products=[];
+  let cursor=null;
+  do {
+    const page=await call(path+"products"+(cursor?"?after="+cursor:""));
+    products.push(...page.items);
+    cursor=page.next;
+  }while(cursor);
+  assert.equal(new Set(products.map(p=>p.id)).size,286);
+  const {item:answer}=await call(path+"knowledge",{id:"tea",name:"Shipping",description:"RM 5"});
+  const {owner,state}=await db.one("SELECT owner,state FROM user_integrations WHERE id=?",id);
+  assert(!state.includes("Oolong"));
+  const info=await businessContext(db,id,owner,"Kombucha shipping?");
+  assert.equal(info.knowledge[0].description,"RM 5");
+  assert.deepEqual(info.products.map(p=>p.name),["Kombucha"]);
+  assert.deepEqual((await businessContext(db,id,"not-owner","Oolong")).products,[]);
+  await call(path+"knowledge",answer,200,"DELETE");
+  assert.equal((await call(path+"knowledge")).items.length,0);
+  await call(path+"products",updated,200,"DELETE");
+});
+
+test("0014 migrates existing product IDs, prices and descriptions while preserving other panel data", async t=>{
+  const {db,id}=await setup(t);
+  const item={id:"Tea_1",name:"Tea",description:"Jasmine",priceSen:450};
+  await db.run("UPDATE user_integrations SET state=? WHERE id=?",JSON.stringify({panel:{sales:[1],catalog:[item]}}),id);
+  const sql=readFileSync(new URL("../drizzle/0014_business_library.sql",import.meta.url),"utf8");
+  for(const statement of sql.split("--> statement-breakpoint").slice(-2))await db.run(statement);
+  const result=await db.one("SELECT id,name,description,price_sen AS priceSen FROM business_library WHERE integration=?",id);
+  assert.deepEqual({...result},item);
+  assert.deepEqual(JSON.parse((await db.one("SELECT state FROM user_integrations WHERE id=?",id)).state),{panel:{sales:[1]}});
+})

@@ -1,0 +1,131 @@
+.bk-top,
+.bk-top i,
+.bk-top span,
+.bk-buttons,
+.bk-search,
+.bk-list article,
+.bk-privacy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bk-top {
+  padding: var(--bm-pad);
+  border-radius: 18px;
+  background: linear-gradient(112deg, #063c35, #0b6555 68%, #0e7463);
+  gap: 16px;
+  flex-wrap: wrap;
+  color: #fff;
+}
+.bk-top i,
+.bk-top span {
+  border: 1px solid #ffffff32;
+  background: #ffffff10;
+  border-radius: 14px;
+  padding: 12px;
+}
+.bk-top div {
+  flex: 1 1 280px;
+}
+.bk-top span {
+  font-size: 13px;
+  padding: 8px 13px;
+  border-radius: 20px;
+}
+.bm-business .bk-top h3 {
+  font-size: clamp(20px, 2.5cqi, 27px);
+  color: white;
+  margin-bottom: 4px;
+}
+.bm-business .bk-top p {
+  color: #dcfff3;
+}
+.bk-grid {
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  gap: 18px;
+  margin-top: 18px;
+  align-items: start;
+}
+.bk-grid .bm-box,
+.bk-start,
+.bk-grid label:not(.bk-search) {
+  display: grid;
+  gap: 14px;
+}
+.bk-grid label:not(.bk-search) {
+  gap: 6px;
+  font-weight: 600;
+}
+.bk-grid label :is(input, textarea) {
+  width: 100%;
+  font-weight: 400;
+  padding: 11px;
+}
+.bk-grid textarea {
+  resize: vertical;
+}
+.bk-grid .bk-start button {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 14px;
+}
+.bk-start button svg:first-child,
+.bk-search svg,
+.bk-privacy svg {
+  color: var(--bm-green);
+}
+.bk-start button svg:last-child {
+  margin-left: auto;
+}
+.bk-search {
+  position: relative;
+}
+.bk-search svg {
+  position: absolute;
+  left: 12px;
+}
+.bk-grid .bk-search input {
+  padding-left: 38px;
+}
+.bk-list {
+  max-height: 55vh;
+  overflow: auto;
+}
+.bk-list article {
+  padding: 14px 8px;
+  border-top: 1px solid var(--bm-border);
+  align-items: start;
+}
+.bk-list article[data-active="true"] {
+  background: var(--bm-mint);
+}
+.bk-list article div {
+  flex: 1;
+}
+.bk-list article p {
+  white-space: pre-line;
+}
+.bk-privacy {
+  align-items: start;
+  padding: 12px;
+  background: var(--bm-soft);
+  border-radius: 10px;
+}
+.bk-buttons {
+  justify-content: end;
+}
+@container bm-business (max-width:740px) {
+  .bk-grid {
+    grid-template-columns: 1fr;
+  }
+  .bk-list {
+    max-height: 30vh;
+  }
+  .bk-start {
+    gap: 8px;
+  }
+  .bk-grid .bk-start button {
+    padding: 9px;
+  }
+}

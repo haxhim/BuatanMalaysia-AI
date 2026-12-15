@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { CalendarDays, Check, Copy, X } from "lucide-react";
 import { dayOf, formatDay, monthDays, statuses } from "./model";
 import { RecordActions } from "./RecordActions";
+import CalendarPlanner from "./CalendarPlanner";
 
 function Post({ row, lang, edit, busy, t }) {
   const [copied, setCopied] = useState("");
@@ -35,7 +36,7 @@ function Post({ row, lang, edit, busy, t }) {
   );
 }
 
-export default function Calendar({ rows, month, day, setDay, today, lang, t, busy, edit }) {
+export default function Calendar({ rows, month, day, setDay, today, lang, t, busy, edit, business, savePlan }) {
   const first = dayOf(month, 1);
   const offset = (new Date(first + "T00:00:00Z").getUTCDay() + 6) % 7;
   const ordered = [...rows].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
@@ -43,7 +44,7 @@ export default function Calendar({ rows, month, day, setDay, today, lang, t, bus
   const days = monthDays(month);
   const count = (n) => t("Posts · {count}").replace("{count}", String(n));
 
-  return (
+  const schedule = (
     <div className="bm-schedule">
       <section className="bm-box bm-calendar">
         <div className="bm-line">
@@ -104,5 +105,13 @@ export default function Calendar({ rows, month, day, setDay, today, lang, t, bus
         ))}
       </section>
     </div>
+  );
+  return (
+    <>
+      {business && typeof savePlan === "function" && (
+        <CalendarPlanner key={month} {...{ business, month, day, today, lang, t, busy, savePlan }} />
+      )}
+      {schedule}
+    </>
   );
 }
