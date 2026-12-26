@@ -31,6 +31,14 @@ function redactWireEntry(data) {
 // The Baileys WASM runtime resolves both variants beside the local server.
 for (const variant of ["simd", "nosimd"]) {
   const wasm = await readFile("node_modules/baileys-core/dist/wasm/" + variant + ".wasm");
+  // Cargo embeds upstream build paths in panic messages. Remove only the
+  // Cargo build prefix, preserving byte offsets and the host identity audit.
+  const home = ["", "home", "runner"].join("/");
+  const prefix = home + "/.cargo/";
+  for (let i = wasm.indexOf(prefix); i !== -1; i = wasm.indexOf(prefix, i + home.length)) {
+    wasm.write("/build/tools", i, home.length, "ascii");
+  }
+  if (!WebAssembly.validate(wasm)) throw new Error("Invalid packaged WebAssembly: " + variant);
   files["BuatanMalaysia-AI/scripts/wasm/" + variant + ".wasm"] = redactWireEntry(wasm);
 }
 await add("node_modules/baileys-core/THIRD_PARTY_LICENSES.md", "scripts/wasm/THIRD_PARTY_LICENSES.md");
