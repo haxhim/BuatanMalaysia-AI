@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { McpAccess } from "./McpAccess";
 import {
   ChatGPTButton,
   ChatGPTIntro,
@@ -289,6 +290,7 @@ export function Connections() {
           "Choose the AI service that will answer in your personal projects.",
         )}
       />
+      <McpAccess />
       {data.personalAI ? (
         <section className="surface provider-catalog">
           {data.chatGPT && !editor && <ChatGPTIntro />}

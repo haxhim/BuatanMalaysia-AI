@@ -20,6 +20,8 @@ import {
   formatDay,
   MAX_DATE,
   MIN_DATE,
+  monthDays,
+  todayMY,
   net,
   rm,
   shiftMonth,
@@ -128,7 +130,33 @@ function Add({ onAdd, t, locked }) {
 }
 
 const amount = (value) => (value < 0 ? "−" : "") + rm(Math.abs(value));
-function Metrics({ sales, expenses, t, onGroup }) {
+function RunningTotal({ rows, costs, month, t }) {
+  const days = new Map();
+  for (const [list, sign] of [[rows, 1], [costs, -1]]) {
+    for (const row of list) {
+      const day = Number(row.date.slice(-2));
+      days.set(day, (days.get(day) || 0) + sign * net(row));
+    }
+  }
+  if (days.size < 2) return null;
+  const today = todayMY();
+  const end = today.startsWith(month) ? Math.max(Number(today.slice(-2)), ...days.keys()) : monthDays(month);
+  const running = [0];
+  for (let d = 1; d <= end; d++) running.push(running.at(-1) + (days.get(d) || 0));
+  const min = Math.min(...running), range = Math.max(...running) - min;
+  if (!range) return null;
+  const y = n => 21 - (n - min) / range * 18;
+  return (
+    <svg className="bs-trace" aria-hidden="true" viewBox="0 0 72 24" fill="none">
+      <title>{t("Running total by day")}</title>
+      <polyline points={running.map((n, i) => (1 + i * 68 / end) + "," + y(n)).join(" ")}
+        stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx="69" cy={y(running.at(-1))} r="2.3" fill="currentColor" />
+    </svg>
+  );
+}
+
+function Metrics({ sales, expenses, month, t, onGroup }) {
   const paid = sales.filter((r) => r.status === "paid"),
     pending = sales.filter((r) => r.status === "pending");
   const balance = total(paid) - total(expenses);
@@ -176,6 +204,8 @@ function Metrics({ sales, expenses, t, onGroup }) {
               {money}
             </strong>
             <small>{note}</small>
+            <RunningTotal rows={id === "due" ? pending : id === "cost" ? expenses : paid}
+              costs={id === "net" ? expenses : []} month={month} t={t} />
           </Tag>
         );
       })}
@@ -248,6 +278,7 @@ export default function Overview({
   onEdit,
   onGroup,
   catalog,
+  directory,
   locked,
   readOnly,
   demo,
@@ -288,7 +319,8 @@ export default function Overview({
           <Add t={t} onAdd={onAdd} locked={readOnly} />
         </div>
       </div>
-      <Metrics {...{ sales, expenses, t, onGroup }} />
+      <Metrics {...{ sales, expenses, month, t, onGroup }} />
+      {directory}
       <Performance
         {...{ books, month, lang, t }}
         onGroup={readOnly ? undefined : onAdd}

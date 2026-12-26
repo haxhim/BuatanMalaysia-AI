@@ -1,0 +1,142 @@
+.ph-suite {
+  --ph-line: var(--border, var(--line));
+  --ph-soft: var(--side, #f6f7f9);
+  --ph-faint: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  --ph-alert: #b13434;
+  --ph-success: #087457;
+  container: ph / inline-size;
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+:root[data-theme="dark"] .ph-suite { --ph-alert: #ffa1a1; --ph-success: #6ce2b7; color-scheme: dark; }
+.ph-suite *, .ph-suite *::before, .ph-suite *::after { min-width: 0; box-sizing: border-box; }
+.ph-suite :is(dl,dd,h3,h4,p) { margin: 0; }
+.ph-suite :is(h3,h4,strong,dd) { color: var(--ink); font-weight: 650; }
+.ph-suite :is(h3,h4) { display: flex; gap: 7px; align-items: center; line-height: 1.32; letter-spacing: -.018em; }
+.ph-suite h3 { font-size: 17px; }
+.ph-suite h4 { font-size: 14px; }
+.ph-suite p, .ph-suite small, .ph-suite dt { font-size: 13px; color: var(--muted); }
+.ph-suite p { white-space: pre-wrap; line-height: 1.52; }
+.ph-suite svg { flex: none; }
+.ph-suite a { color: var(--accent); display: inline-flex; align-items: center; gap: 6px; }
+.ph-suite summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.ph-suite details[open] summary { margin-bottom: 8px; }
+.ph-suite :is(button,input,select,textarea) {
+  font: inherit;
+  color: var(--ink);
+  border: 1px solid var(--ph-line);
+  background: var(--panel);
+  padding: 8px 11px;
+  border-radius: 9px;
+  min-height: 38px;
+  max-width: 100%;
+}
+.ph-suite :is(select,input,textarea) { width: 100%; font-size: 14px; font-weight: 450; }
+.ph-suite textarea { resize: vertical; min-height: 58px; }
+.ph-suite :is(input,select,textarea):disabled { color: var(--muted); background: var(--ph-soft); }
+.ph-suite input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--accent); }
+.ph-suite label { display: grid; align-content: start; gap: 6px; font-weight: 560; font-size: 13px; color: var(--text); }
+.ph-suite label.ph-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.ph-suite button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.32;
+}
+.ph-suite button:enabled:hover { color: var(--ink); background: var(--ph-soft); }
+.ph-suite button:disabled { cursor: not-allowed; opacity: .55; }
+.ph-suite :is(button,input,select,textarea,a,summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ph-suite button.ph-primary { color: var(--panel); background: var(--ink); border-color: var(--ink); padding-inline: 16px; }
+.ph-suite button.ph-primary:hover:enabled { color: var(--panel); background: color-mix(in srgb, var(--ink) 85%, var(--panel)); }
+.ph-suite .ph-line, .ph-suite .ph-options, .ph-suite .ph-footer, .ph-suite .ph-tools, .ph-suite .ph-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.ph-suite .ph-line { justify-content: space-between; }
+.ph-suite .ph-options button { text-align: start; font-weight: 500; border-radius: 14px; }
+.ph-suite .ph-tabs { justify-self: start; border-radius: 12px; gap: 3px; background: var(--ph-soft); padding: 4px; }
+.ph-suite .ph-tabs button { flex: auto; color: var(--muted); min-height: 33px; background: transparent; border-color: transparent; }
+.ph-suite .ph-tabs button[aria-pressed="true"] { color: var(--ink); background: var(--panel); box-shadow: 0 1px 4px #10233916; }
+.ph-suite .ph-card, .ph-suite .ph-figures {
+  background: var(--panel);
+  border: 1px solid var(--ph-line);
+  border-radius: 17px;
+}
+.ph-suite .ph-figures { display: flex; flex-wrap: wrap; padding: 14px 0; gap: 15px 0; }
+.ph-suite .ph-figures > div { flex: 1 0 135px; padding: 2px clamp(14px, 2.2cqi, 28px); }
+.ph-suite .ph-figures > div + div { border-left: 1px solid var(--line); }
+.ph-suite .ph-figures dd { font-size: clamp(19px, 2.25cqi, 26px); letter-spacing: -.035em; line-height: 1.25; margin-top: 4px; }
+.ph-suite .ph-detail .ph-figures dd { font-size: 17px; }
+.ph-suite .ph-register { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: 16px; }
+.ph-suite .ph-index { overflow: hidden; }
+.ph-suite .ph-tools { padding: 14px; border-bottom: 1px solid var(--line); }
+.ph-suite .ph-search { position: relative; flex: 1 0 118px; }
+.ph-suite .ph-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.ph-suite .ph-search input { padding-left: 34px; }
+.ph-suite .ph-results { max-height: min(65vh, 680px); overflow-y: auto; padding: 7px; }
+.ph-suite .ph-results button { width: 100%; border: none; text-align: left; justify-content: start; padding: 12px 9px; gap: 9px; flex-wrap: wrap; }
+.ph-suite .ph-results button[aria-pressed="true"] { background: var(--ph-faint); }
+.ph-suite .ph-name { flex: 1 1 90px; display: grid; gap: 3px; }
+.ph-suite .ph-name strong { font-size: 14px; }
+.ph-suite .ph-name small { font-weight: 450; font-size: 12px; }
+.ph-suite .ph-initial {
+  display: grid;
+  flex: 0 0 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--ph-faint);
+  font-size: 15px;
+}
+.ph-suite .ph-status { display: inline-block; color: var(--muted); background: var(--ph-soft); padding: 4px 8px; border-radius: 30px; font-size: 12px; font-weight: 570; }
+.ph-suite .ph-status:is([data-status=active],[data-status=approved],[data-status=completed],[data-status=final],[data-status=open],[data-status=hired]) {
+  color: var(--ph-success); background: color-mix(in srgb, var(--ph-success) 9%, var(--panel));
+}
+.ph-suite .ph-status:is([data-status=pending],[data-status=probation],[data-status=interview]) { background: var(--ph-faint); color: var(--accent); }
+.ph-suite .ph-empty { display: grid; place-items: center; gap: 12px; padding: 28px 14px; text-align: center; color: var(--muted); }
+.ph-suite .ph-detail { display: grid; gap: 16px; padding: clamp(16px, 2cqi, 24px); scroll-margin-top: 12px; }
+.ph-suite .ph-detail .ph-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 0; padding: 0; margin: 0; gap: 15px 12px; min-width: 0; }
+.ph-suite .ph-grid > h4 { border-top: 1px solid var(--line); padding-top: 15px; }
+.ph-suite .ph-full { grid-column: 1 / -1; }
+.ph-suite .ph-inset { display: grid; gap: 10px; background: var(--ph-soft); border-radius: 12px; padding: 14px; }
+.ph-suite .ph-item { display: grid; grid-template-columns: 1fr 1fr 1fr auto; align-items: end; gap: 8px; }
+.ph-suite .ph-item.ph-rubric { grid-template-columns: minmax(0,2fr) 1fr 1fr auto; }
+.ph-suite .ph-slip h4 { margin: 18px 0 6px; }
+.ph-suite .ph-slip > div { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding: 7px 0; }
+.ph-suite .ph-footer { justify-content: end; border-top: 1px solid var(--line); padding-top: 15px; }
+.ph-suite .ph-footer:empty { display: none; }
+.ph-suite .ph-delete { margin-right: auto; }
+.ph-suite .ph-delete, .ph-suite .ph-error { color: var(--ph-alert); }
+.ph-suite .ph-success { color: var(--ph-success); }
+.ph-suite audio { max-width: 100%; }
+@container ph (max-width: 920px) {
+  .ph-suite .ph-item, .ph-suite .ph-item.ph-rubric { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container ph (max-width: 760px) {
+  .ph-suite .ph-register { grid-template-columns: minmax(0, 1fr); }
+  .ph-suite .ph-results { max-height: 246px; }
+  .ph-suite .ph-empty { padding: 17px 12px; }
+  .ph-suite .ph-figures > div { flex-basis: 40%; }
+  .ph-suite .ph-detail .ph-figures > div { flex-basis: 100%; }
+}
+@container ph (max-width: 500px) {
+  .ph-suite .ph-detail .ph-grid { grid-template-columns: minmax(0, 1fr); }
+  .ph-suite .ph-figures dd { font-size: 18px; }
+  .ph-suite .ph-line { align-items: start; }
+  .ph-suite .ph-options button { justify-content: start; }
+  .ph-suite .ph-item:not(.ph-rubric) { grid-template-columns: minmax(0,1fr); }
+  .ph-suite .ph-item.ph-rubric > label:first-child { grid-column: 1 / -1; }
+}

@@ -42,6 +42,12 @@ export function businessTools(integration, { data, t, lang }, catalog) {
   return {
     ...catalog,
     integration,
+    followups: (record,enable) => api(path + "followups", "POST", { recordId:record.id,version:record.version,confirmed:true,enable }),
+    deliver: (input) => api(path + "delivery", "POST", input),
+    telegramReceipts: (photoId) => api(path + "telegram-receipts", "POST", { photoId, confirmed: true }),
+    readReceiptPhoto: connection && connection.kind !== "chatgpt" ? async (prompt, photo) =>
+      (await generate("generate", { task: "finance", prompt, photo, confirmPhoto: true })).text : null,
+    myInvoisSandbox: (input) => api(path + "myinvois", "POST", { ...input, confirmed: true }),
     usage: connection?.kind==="chatgpt" && <div className="bb-plan">
       <span>{t("Using ChatGPT plan")}</span> <ManageUsage />
     </div>,

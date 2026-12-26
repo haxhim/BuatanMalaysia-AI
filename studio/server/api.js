@@ -11,11 +11,12 @@ import {
   PUBLIC_PROJECT,
   allowedModes,
 } from "./core.js";
-import { identify, publicUser, authRoute } from "./auth.js";
+import { identify, publicUser, authRoute, cookieHash } from "./auth.js";
 import { automationRoute } from "./automation.js";
 import { adminRoute } from "./admin.js";
 import { systemSettings } from "./system-settings.js";
 import { businessHook } from "./business-whatsapp.js";
+import { leadForm } from "./business-forms.js";
 import { modelList } from "./providers.js";
 import {
   listConnections,
@@ -99,6 +100,7 @@ async function overview({ db, u, env }) {
     ]);
   return json({
     personalAI: personalWorkspace(u),
+    mcp: personalWorkspace(u) && !!env.mcp && !env.HOSTED,
     chatGPT: personalWorkspace(u) && !!env.chatGPT && !env.HOSTED,
     baileys: personalWorkspace(u) && !!env.baileys && !env.HOSTED,
     connections,
@@ -329,6 +331,8 @@ export async function api(req, env) {
         .split("/")
         .filter(Boolean);
     const db = dbOps(env.DB);
+    if (parts[0] === "lead-forms" && parts.length === 2)
+      return await leadForm(req, db, env, parts[1]);
     if (parts[0] === "business-hook" && parts.length === 2)
       return await businessHook(parts[1], req, db, env);
     let b = {};
@@ -378,6 +382,19 @@ export async function api(req, env) {
     if (parts[0] === "auth") return await authRoute(parts[1], b, ctx);
     if (parts[0] === "invites") return await invitation(parts, b, ctx);
     check(u, 401, "Your session has expired. Sign in again to continue.");
+    if (parts[0] === "mcp") {
+      check(
+        !env.HOSTED && env.mcp && personalWorkspace(u) && b.accountId === u.id &&
+          req.method === "POST" && req.headers.get("origin") === url.origin,
+        403,
+        "MCP is only available in a local personal workspace.",
+      );
+      check(parts.length === 2 && ["servers", "connect", "call", "disconnect"].includes(parts[1]), 404, "Unavailable.");
+      const session = await cookieHash(req);
+      check(session, 401, "Your session has expired. Sign in again to continue.");
+      const result = await env.mcp.handle(parts[1], b, session, Number(url.port));
+      return json(result, result.error ? 400 : 200);
+    }
     if (parts[0] === "automation") return await automationRoute(parts,b,ctx);
     if (parts[0] === "system") return await systemSettings(parts, b, ctx);
     if (parts[0] === "overview" && req.method === "GET")

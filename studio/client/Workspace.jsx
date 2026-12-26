@@ -33,6 +33,7 @@ import { DeploymentPanel } from "./DeploymentPanel";
 import { ProjectDatabase } from "./ProjectDatabase";
 import { ManageUsage, planStatus } from "./ChatGPT";
 import { ConnectionEditor, connectionName } from "./Connections";
+import { McpAccess } from "./McpAccess";
 import "./workspace-design.css";
 
 // Only an exact, short insertion can be accepted from the editor with Tab.
@@ -865,6 +866,13 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
               label={t("Attach files")}
               onClick={() => fileInput.current.click()}
             />
+            {allowPersonal && (
+              <McpAccess disabled={sending || !!active || attachments.length >= 3}
+                onAttach={(file) => {
+                  setAttachments((items) => [...items, file]);
+                  requestAnimationFrame(() => draftRef.current?.focus());
+                }} />
+            )}
             <label className="ws-select ws-model" title={connection?.modelName || model || t("No model configured")}>
               <select
                 aria-label={t("AI model")}

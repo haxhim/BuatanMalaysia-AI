@@ -76,6 +76,19 @@ try {
     models: ["fixture-model"],
   });
   const owner = (await call("learner", "overview")).user;
+  await call("learner","mcp/servers","POST",{accountId:owner.id},403);
+  const manifest = JSON.parse(readFileSync("shared/buma-business.json","utf8"));
+  const {modules:[reviewed]} = await call("learner","integrations/review","POST",{manifest});
+  const pack = await call("learner","integrations","POST",{...reviewed,moduleId:manifest.id},201);
+  const business = "integrations/" + pack.id + "/business/";
+  const {row:deal} = await call("learner",business+"records","POST",{
+    kind:"deal",data:{name:"Pesanan kopi",stage:"won",amountSen:5000}
+  });
+  await call("operator",business+"records","GET",undefined,404);
+  await call("learner",business+"records","PUT",{...deal,data:{...deal.data,amountSen:6000}});
+  await call("learner",business+"records","DELETE",deal,409);
+  assert.equal((await call("learner",business+"records")).rows[0].data.amountSen,6000);
+  await call("learner",business+"delivery","POST",{confirmed:true},403);
   const workflow = await call("learner", "automation", "POST", {
     name: "Check Worker automation",
     nodes: [
@@ -330,7 +343,7 @@ try {
   assert.equal((await call("learner", route + "/deployment")).deployment.revision, 2);
   await call("learner", route + "/runs/" + q.id + "/undo", "POST", {}, 409);
   console.log(
-    "Hosted Worker and D1 passed migrations, identity, permissions, model configuration, Malay source, single-use question answers, and atomic proposal approval.",
+    "Hosted Worker and D1 passed migrations, business isolation, local-only MCP restrictions, identity, permissions, model configuration, Malay source, single-use question answers, and atomic proposal approval.",
   );
 } finally {
   await worker.dispose();

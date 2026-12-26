@@ -383,6 +383,36 @@ export const businessLibrary = sqliteTable("business_library", {
   revision: integer().notNull().default(1),
 }, (t) => [primaryKey({ columns: [t.integration, t.kind, t.id] })]);
 
+// Private operational records never enter the exportable module state or AI catalogue.
+export const businessRecords = sqliteTable("business_records", {
+  id: text().primaryKey(),
+  integration: text().notNull().references(() => userIntegrations.id, { onDelete: "cascade" }),
+  kind: text().notNull(),
+  data: text().notNull(),
+  version: integer().notNull().default(1),
+  updated: integer().notNull(),
+  scopeKey: text("scope_key"),
+  sourceKey: text("source_key"),
+  formToken: text("form_token"),
+}, (t) => [
+  index("business_records_page").on(t.integration, t.id),
+  uniqueIndex("business_record_scope").on(t.integration, t.kind, t.scopeKey),
+  uniqueIndex("business_record_source").on(t.integration, t.kind, t.sourceKey),
+  uniqueIndex("business_public_form").on(t.formToken),
+]);
+
+export const businessSandboxInvoices = sqliteTable("business_sandbox_invoices", {
+  integration: text().notNull().references(() => userIntegrations.id, { onDelete: "cascade" }),
+  number: text().notNull(),
+  documentHash: text("document_hash").notNull(),
+  uuid: text(),
+  submission: text(),
+  created: integer().notNull(),
+}, (t) => [
+  primaryKey({ columns: [t.integration, t.number] }),
+  uniqueIndex("business_sandbox_invoice_uuid").on(t.integration, t.uuid),
+]);
+
 export const businessHandoffs = sqliteTable("business_handoffs", {
   integration: text().notNull().references(() => userIntegrations.id, { onDelete: "cascade" }),
   contact: text().notNull(),

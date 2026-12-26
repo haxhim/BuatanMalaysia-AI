@@ -51,6 +51,7 @@ for (const name of ["local-server", "studio-launcher", "admin-invite", "system-c
     name === "local-server" ? redactWireEntry(result.outputFiles[0].contents) : result.outputFiles[0].contents;
 }
 await add("local-dist/index.html");
+await add("scripts/mcp-example.mjs");
 for (const name of await readdir("local-dist/assets"))
   if (name === "studio.js" || name === "studio.css" || name.endsWith(".woff2"))
     await add("local-dist/assets/" + name);

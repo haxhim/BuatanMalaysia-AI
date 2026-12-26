@@ -222,6 +222,8 @@ export async function authRoute(path, b, ctx) {
   }
   if (path === "logout") {
     const h = await cookieHash(req);
+    if (h && env.businessFollowups) await env.businessFollowups.close(h);
+    if (h && env.mcp) await env.mcp.close(h);
     await unlinkGuest();
     if (h)
       await db.batch([

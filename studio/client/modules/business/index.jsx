@@ -13,8 +13,18 @@ import Marketing from "./Marketing";
 import Overview from "./Overview";
 import Catalog, { ProductPicker } from "./Catalog.jsx";
 import Knowledge from "./Knowledge.jsx";
+import { useSuite } from "./SuiteStore.js";
+import { SuiteBar, SuiteLauncher, SuiteHome } from "./SuiteHome.jsx";
+import { directory } from "./SuiteHomeData.js";
+import SuiteLeadership from "./SuiteLeadership.jsx";
+import SuiteSales from "./SuiteSales.jsx";
+import SuitePeople from "./SuitePeople.jsx";
+import SuiteFinance from "./SuiteFinance.jsx";
 import "./style.css";
 import "./tools.css";
+import "./SuiteDesign.css";
+
+const specialist = { leadership: SuiteLeadership, sales: SuiteSales, people: SuitePeople, finance: SuiteFinance };
 
 const tabs = [
   ["sales", "Sales", ShoppingBag],
@@ -34,6 +44,9 @@ const areas = [
 ];
 
 export default function Panel({ value, save, busy, lang, t, business, initialArea = "home" }) {
+  const store = useSuite(business?.integration);
+  const [tool, setTool] = useState("");
+  const Tool = specialist[directory.get(tool)?.group];
   const start = business && initialArea === "whatsapp" ? "whatsapp" : "home";
   const [area, setArea] = useState(start);
   const [opened, setOpened] = useState({ [start]: true });
@@ -67,11 +80,30 @@ export default function Panel({ value, save, busy, lang, t, business, initialAre
     const product = key === "expenses" ? undefined : selected?.name.slice(0, 80);
     setAction({ group: key, date: defaultDate, product });
   }
-  function openArea(to) {
+  function openTool(id) {
+    if (!directory.has(id) || locked) return;
+    setTool(id);
+    openArea("suite");
+  }
+  function openArea(to, period = thisMonth) {
+    const focusCatalog = to === "catalog";
+    if (focusCatalog) to = "home";
+    if (["sales", "expenses", "posts", "pending"].includes(to)) {
+      navigate(to === "pending" ? "sales" : to, period);
+      setPendingOnly(to === "pending");
+      to = "records";
+    }
+    if (to !== "records" && to !== "suite" && !areas.some(([id]) => id === to)) return;
     if (to !== "home" && to !== "records") setExample(null);
     if (to === "whatsapp" || to === "poster") setOpened(previous => ({...previous, [to]:true}));
     setArea(to);
     requestAnimationFrame(() => {
+      if (focusCatalog) {
+        const panel = hub.current?.querySelector(".bc-catalog");
+        panel?.scrollIntoView({ block: "center", behavior: "instant" });
+        panel?.querySelector("select,button")?.focus({ preventScroll: true });
+        return;
+      }
       if (hub.current?.getBoundingClientRect().top < 0) hub.current.scrollIntoView({ block: "start", behavior: "instant" });
     });
   }
@@ -214,7 +246,7 @@ export default function Panel({ value, save, busy, lang, t, business, initialAre
   );
   if (!business) return records;
   return (
-    <div className="bm-business-hub" ref={hub}>
+    <div className="bm-business-hub bs-suite" ref={hub}>
       <div className="bm-business bm-hub-menu">
         <nav className="bm-areas" aria-label={t("Business tools")}>
           {areas.map(([id, label, Icon]) => (
@@ -228,16 +260,28 @@ export default function Panel({ value, save, busy, lang, t, business, initialAre
             </button>
           ))}
         </nav>
+        <SuiteLauncher {...{ t, locked, openTool }} active={area === "suite"} />
       </div>
-      {["marketing","whatsapp","poster","posts"].includes(activeArea) && business.usage}
+      {["marketing","whatsapp","poster","posts","suite"].includes(activeArea) && business.usage}
       {area === "home" && <section className="bm-business">
         {notice}
         <Overview {...{ month, thisMonth, locked, readOnly, demo, toggleDemo, t, lang }}
           books={example || books} setMonth={(period) => navigate(group, period)}
           onGroup={openGroup} onEdit={setAction} onAdd={addRecord}
+          directory={!demo && <SuiteHome {...{ t, locked, openTool }} />}
           catalog={!demo && <Catalog library={business.library} {...{ catalog, t }} disabled={readOnly} />} />
         {editor}
       </section>}
+      {area === "suite" && Tool && (
+        <div className="bs-active">
+          <div className="bm-business">
+            <SuiteBar {...{ tool, t, store, openArea, openTool }} />
+            {notice}
+          </div>
+          <Tool key={tool} {...{ tool, t, lang, business, books, products, openTool, store, damaged }}
+            openArea={(id, period) => openArea(id === "records" ? "sales" : id, period)} />
+        </div>
+      )}
       {area === "records" && records}
       <div className="bm-business" hidden={area !== "marketing"}>
         <Marketing {...{ value, save, lang, t, business, catalog }} active={area === "marketing"} busy={locked || demo || catalog.damaged}

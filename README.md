@@ -40,6 +40,25 @@ When you send an instruction, Studio shares the project source, recent project c
 
 This option uses OpenAI’s [open-source sign-in flow](https://developers.openai.com/siwc/token-sharing-open-source) on local Node and Docker installations at `http://127.0.0.1`. Use the printed port. Classroom assignments keep their institution’s connection. For a paid or remotely hosted integration, [contact OpenAI](https://openai.com/form/sign-in-with-chatgpt-interest/) before enabling plan usage.
 
+## Use MCP tools in project chat
+
+In a personal workspace on the Studio device, open **AI connections → Open MCP tools** or choose **MCP** beside the project prompt. Select **Buma local tools** to try it without credentials. Choose a tool, review its inputs and run it. From a project, **Attach to chat** adds the result as a removable text attachment. The model sees that text when you send the prompt. Project edits still need review.
+
+A tool may read or change data on its server. Use a trusted [MCP server](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http). Enter its public HTTPS endpoint or a loopback URL with an explicit port above 1023. Keep tokens out of the URL. The optional bearer token is held in memory. Idle sessions close after ten minutes. OAuth sign-in and automatic model-initiated calls are unavailable.
+
+For command-based tools, the host operator can create `mcp.json` under `STUDIO_DATA_DIR` and restart Studio. The default directory is `data` under the runtime, or `/app/data` in the Docker volume. The executable and its arguments must exist inside that environment. A local personal session can use these tools, so register only commands and credentials appropriate for everyone who can use the device.
+
+```json
+{
+  "mcpServers": {
+    "stock": { "command": "node", "args": ["/opt/tools/stock.mjs"], "env": ["STOCK_READ_TOKEN"] },
+    "reports": { "url": "https://example.com/mcp", "bearerEnv": "REPORTS_TOKEN" }
+  }
+}
+```
+
+Use the environment variable names above as examples. Supply their values on the host. Keep the configuration file, keys and local databases out of version control. Docker Desktop must be able to reach a local HTTP server through `host.docker.internal`.
+
 ## Open Buma AI again
 
 Interactive setup adds a **Buma AI** shortcut after Studio is ready. Double-click it to see Buma in your default browser while Docker and Studio start. The page opens the verified local address automatically, reusing the existing container and data. You can close the tab without stopping Studio.
@@ -79,13 +98,34 @@ Select **Add product** to save a name, MYR price and description. There is no fi
 
 Use **Knowledge base** for customer-facing answers about opening hours, delivery, returns and ordering. Keep private information out of product descriptions and answers. Relevant entries can be included in requests to the selected AI.
 
-[View the dashboard](studio/docs/screenshots/buma-business.png) · [Mobile preview](studio/docs/screenshots/buma-business-mobile.png)
+[View the dashboard](studio/docs/screenshots/buma-business.png) · [Dark mode](studio/docs/screenshots/buma-business-dark.png) · [Mobile preview](studio/docs/screenshots/buma-business-mobile.png)
 
 - **Marketing studio** saves product projects separately from the sales ledger. Choose a product, ask a market question and search [PriceCatcher](https://data.gov.my/data-catalogue/lookup_item) and Wikipedia. The search matches item names locally against the public catalogue and submits only the query to Wikipedia in English and Malay. Check the excerpts, ask AI to draft product details and review the result. Listings describe the product. Demand in Malaysia still needs testing.
 - **Marketing studio → Meta Ads → A–Z guide** asks for a goal, audience, location and budget. Follow the 11 steps offline or ask the connected AI about the current step. Review the settings in [Meta Ads Manager](https://adsmanager.facebook.com/) before publishing there. The guide and chat do not publish or spend ad money. Sales page, Copywriting and Social planner remain available.
 - **Content calendar → Plan with AI** creates a week or month of daily tasks, captions and suggested Malaysia times. Answer the brief and optionally let AI ask up to three follow-up questions. Review, edit or skip days before saving as drafts. A week ends at the selected month boundary. Publishing is manual.
 - **Poster Generator** offers a manual editor, a ChatGPT design brief and direct image generation with a compatible API. The selected plan can suggest copy, palette and typography. [ChatGPT plan connections do not support image generation](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations). Copy the prompt to ChatGPT and import the downloaded picture, or explicitly choose an image-capable API. Studio sends the prompt to the selected provider when you request an image. Charges may apply. OpenAI and compatible services must return inline raster data via `/images/generations`. OpenRouter uses multimodal chat completions. Download the image or add editable text and export a PNG.
 - **POS** publishes a counter with a separate cashier login. Anyone who can register at that counter may see the shared names and prices. Keep its URL private. New counters refresh those fields from Overview and check prices on checkout. Cashiers keep separate private items and cash sales. Print receipts through the browser. Existing counters and standalone exports keep their own inventory. Create a new linked counter for the shared catalogue. [View the counter](studio/docs/screenshots/buma-pos.png)
+
+### Find a Business tool
+
+Open **Buma Business → Dashboard → Overview**. Search the directory or use the grid button to switch tools from anywhere on the dashboard. Each installation keeps separate, versioned records. Refresh to load submissions or changes made in another tab.
+
+| Department | Try this workflow |
+| --- | --- |
+| Leadership | Read the daily CEO briefing, compare marketing channels, review staffing and estimate cash runway. Dictate a question or play a briefing in a supported browser. Review the figures before sending a question to the selected AI. |
+| Sales & marketing | Save a lead form and enable sharing. The visitor must be able to reach the Studio address. Turn sharing off and save to revoke the link. Review consent before outreach. Import contacts, track deals, organise creative assets and compare ad results against the budget. |
+| People & HR | Hire a candidate, record attendance and leave, prepare a payslip and track claims. Enter verified statutory amounts before finalising a payslip. Recording requires consent. Live transcription requires browser support and an installed on-device speech model. |
+| Finance & accounts | Choose **Invoices & quotes → New invoice → Fill from a won deal**. Record payments, check supplier bills, reconcile CSV or TSV statements and open the source entries behind reports. Verify receipt suggestions before posting. Keep original documents separately. |
+
+Follow-up rules start in review mode. With a delivery adapter configured, save a rule and explicitly enable **Automatic delivery** to hand off new, opted-in events when due. The host checks for work while Studio is running. Existing events are skipped. The grant ends when you change the rule, pause or restart Studio, sign out, lose the session or encounter a delivery failure. Refresh the dashboard to see handoffs. Campaigns save the selected audience and recheck permission before a handoff. The receipt inbox supports manual entry and local text parsing. Sending text or a reduced photo preview to AI requires separate confirmation. Photos need a compatible API model. The ChatGPT plan path uses text. Reports, payslips and recorded payments are working records. Studio does not transfer money, calculate statutory rates or file returns.
+
+### Configure optional Business services
+
+Open **Telegram receipts → Host setup** for the installation ID. Set `BUSINESS_INTEGRATION_ID` on the host and add only the relevant settings below. Use the Compose project's local `.env` for Docker or the server environment for native Studio. Recreate the Compose service or restart the native server after changing these values. Each connector checks the signed-in local owner's installation. Keep credentials out of forms, prompts and exported projects.
+
+- **Telegram** uses `BUSINESS_TELEGRAM_BOT_TOKEN` and `BUSINESS_TELEGRAM_CHAT_ID`. Use a dedicated bot with [pending updates](https://core.telegram.org/bots/api#getupdates) and no webhook. Fetching shows text and captions from the configured chat. Reviewing a supported photo retrieves it from Telegram. Studio does not acknowledge updates or reply through this bot.
+- **LHDN e-Invoice** uses `BUSINESS_MYINVOIS_CLIENT_ID` and `BUSINESS_MYINVOIS_CLIENT_SECRET` for a [MyInvois sandbox](https://sdk.myinvois.hasil.gov.my/faq/) taxpayer. Use test details for [domestic MYR invoice 1.0](https://sdk.myinvois.hasil.gov.my/documents/invoice-v1-0/). Check the submitted document status separately. If confirmation is lost, check the sandbox before attempting another submission.
+- **Sales handoffs** use your own HTTPS adapter at `BUSINESS_DELIVERY_URL` with a bearer token in `BUSINESS_DELIVERY_TOKEN`. The adapter receives a JSON POST with an `Idempotency-Key`. For `message.send` it receives the channel, one opted-in destination (`to`), personalised message and optional email subject. For `ad.draft` it receives a paused ad brief with copy, audience and MYR budget in sen. Require `paused: true` and keep the draft paused. Return HTTP 2xx with `{"accepted":true}` only after acceptance. Reuse the same outcome for duplicate keys. An unconfirmed handoff stays reserved to prevent accidental retries. The adapter is responsible for channel-specific delivery and status.
 
 ### Connect a WhatsApp inbox
 

@@ -1,0 +1,53 @@
+import { test, expect } from "@playwright/test";
+
+const button = (page, name) => page.getByRole("button", { name, exact: true });
+
+test("A local MCP result stays in the draft until a user sends the project instruction", async ({page,baseURL}) => {
+  const headers = { origin: baseURL, "x-studio-request":"1", "x-studio-language":"en" };
+  const post = async (path, data) => {
+    const response = await page.request.post("/api/"+path,{data,headers});
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  await post("auth/guest",{});
+  const {user,mcp} = await (await page.request.get("/api/overview")).json();
+  expect(mcp).toBe(true);
+  expect((await page.request.post("/api/mcp/servers",{headers,data:{accountId:"someone-else"}})).status()).toBe(403);
+  const {id}=await post("projects",{name:"MCP browser check",template:"blank",deploy:false});
+  await page.goto("/?lang=en#/connections");
+  await button(page,"Open MCP tools").click();
+  const dialog=page.getByRole("dialog");
+  await dialog.getByRole("button",{name:/Buma local tools/}).click();
+  await expect(dialog.getByRole("button",{name:/count_text/})).toBeVisible();
+  await button(dialog,"Close").click();
+  await page.goto("/?lang=en#/project/"+id);
+  const draft=page.getByRole("textbox",{name:"Project instruction"});
+  await draft.fill("Use this for a design proposal.");
+  await button(page,"Open MCP tools").click();
+  await dialog.getByRole("button",{name:/Buma local tools/}).click();
+  await dialog.getByRole("button",{name:/count_text/}).click();
+  await dialog.locator("textarea").fill("Selamat pagi Buma");
+  await button(dialog,"Review inputs").click();
+  await expect(dialog.locator(".mc-result")).toHaveCount(0);
+  await button(dialog,"Run tool").click();
+  await expect(dialog.locator(".mc-result")).toContainText('"words":3');
+  if(process.env.MCP_SHOTS)await page.screenshot({path:process.env.MCP_SHOTS+"/studio-mcp.png"});
+  await button(dialog,"Attach to chat").click();
+  await expect(draft).toHaveValue("Use this for a design proposal.");
+  const remove=button(page,"Remove MCP-count_text.txt");
+  await expect(remove).toBeVisible();
+  const snapshot = await (await page.request.get("/api/projects/"+id)).json();
+  expect(snapshot.runs).toHaveLength(0);
+  await remove.click();
+  await button(page,"Open MCP tools").click();
+  await button(dialog,"Disconnect").click();
+  await button(dialog,"Close").click();
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/?lang=ms#/project/"+id);
+  await button(page,"Buka alat MCP").click();
+  await expect(dialog.getByRole("button",{name:/Alat setempat Buma/})).toBeVisible();
+  await expect(dialog.getByPlaceholder("https://example.com/mcp")).toBeVisible();
+  expect(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+1)).toBe(true);
+  const {servers} = await post("mcp/servers",{accountId:user.id});
+  expect(servers.some(s => s.id === "buma-local")).toBe(true);
+});

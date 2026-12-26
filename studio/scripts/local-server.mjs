@@ -6,7 +6,9 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { publishedApp } from "../server/deployment.js";
 import { createChatGPT } from "../server/chatgpt.mjs";
+import { createMcp, loadMcpServers } from "../server/mcp.mjs";
 import { createWorkflowScheduler } from "../server/automation-scheduler.mjs";
+import { createFollowups } from "../server/business-followups.js";
 import { createAutomation } from "../server/business-automation.mjs";
 import { createBaileys } from "../server/business-baileys.mjs";
 import { api } from "../server/api.js";
@@ -25,6 +27,11 @@ if (supervised) {
   process.once("exit", unlockRuntime);
 }
 const state = localDatabase(dataFolder);
+const mcp = createMcp({
+  dockerHost: process.env.STUDIO_DEPLOY_TARGET === "docker",
+  servers: loadMcpServers(path.join(dataFolder, "mcp.json")),
+  example: path.join(root, "scripts/mcp-example.mjs"),
+});
 const chatGPT = createChatGPT(dataFolder);
 const automation = createAutomation();
 const baileys = createBaileys(dataFolder, {automation});
@@ -34,6 +41,7 @@ const env = {
   ...process.env,
   ...state,
   HOSTED: false,
+  businessFollowups: createFollowups(),
   automation,
   installationControl: installationControl(dataFolder, {
     docker: process.env.STUDIO_DEPLOY_TARGET === "docker",
@@ -68,6 +76,7 @@ let paused = null;
 let studioRequests = new AbortController();
 const workflowTimer = setInterval(() => {
   if (!ready || paused || stopping || installing) return;
+  env.businessFollowups.tick();
   env.workflowScheduler.tick(studioRequests.signal)?.catch(() => {
     console.warn("Buma Automation could not check for new runs.");
   });
@@ -86,6 +95,8 @@ async function pauseStudio(session) {
   try {
     await stopActiveRuns(dbOps(state.DB));
     studioRequests.abort();
+    await mcp.close();
+    await env.businessFollowups.close();
     studioRequests = new AbortController();
   } catch (error) {
     unlinkSync(pauseFile);
@@ -142,6 +153,8 @@ function drain() {
     clearTimeout(timer);
     try {
       await env.workflowScheduler.close();
+      await env.businessFollowups.close();
+      await mcp.close();
       await baileys.close();
       await stopActiveRuns(dbOps(state.DB));
     } finally {
@@ -331,6 +344,7 @@ const server = http.createServer(async (incoming, out) => {
       const res = await handler(req, {
         ...env,
         studioSignal: studioRequests.signal,
+        mcp: handler === api && env.installationControl.localRequest(req, incoming.socket.remoteAddress) ? mcp : null,
         baileys: env.installationControl.localRequest(req, incoming.socket.remoteAddress) ? baileys : null,
         dropWhatsApp: (key) => { automation.stop(key); return baileys.drop(key); },
         // OpenAI's public-client redirect requires the literal HTTP loopback host.

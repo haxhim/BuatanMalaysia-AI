@@ -1,0 +1,125 @@
+.bf-finance {
+  --bf-line: var(--line, var(--bm-border));
+  --bf-panel: var(--panel, var(--bm-panel));
+  --bf-soft: color-mix(in srgb, var(--ink, #1c2926) 3%, var(--bf-panel));
+  --bf-primary: var(--ink, #152b26);
+  --bf-danger: var(--bm-red);
+  font-variant-numeric: tabular-nums;
+}
+.bf-finance .bf-content {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-inline-size: 0;
+  width: 100%;
+}
+.bf-finance .bf-card, .bf-finance .bf-setup {
+  border: 1px solid var(--bf-line);
+  background: var(--bf-panel);
+  padding: clamp(15px, 2.2cqi, 24px);
+  border-radius: 16px;
+  margin: 0;
+  min-inline-size: 0;
+}
+.bf-finance :is(.bf-stack,.bf-grid,.bf-columns,.bf-lines,.bf-capture) {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  grid-template-columns: minmax(0,1fr);
+}
+.bf-finance :is(.bf-grid,.bf-columns,.bf-capture) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.bf-finance .bf-content { gap: 20px; padding-block: 12px; }
+.bf-finance .bf-wide { grid-column: 1/-1; }
+.bf-finance .bf-capture, .bf-finance .bf-lines {
+  background: var(--bf-soft);
+  padding: 15px;
+  border-radius: 12px;
+  gap: 12px;
+}
+.bf-finance .bf-lines { grid-template-columns: repeat(auto-fit,minmax(110px,1fr)); align-items: end; }
+.bf-finance :is(.bf-split,.bf-actions,.bf-check) { display:flex; flex-wrap:wrap; align-items:center; gap:9px; }
+.bf-finance .bf-split { justify-content:space-between; gap:14px; }
+.bf-finance :is(h2,h3) { color:var(--bm-ink); letter-spacing:-.03em; margin:0; line-height:1.24; }
+.bf-finance h2 { font-size:clamp(20px,3cqi,28px); }
+.bf-finance :is(h3,strong) svg { vertical-align:middle; margin-right:6px; }
+.bf-finance article p { white-space:pre-wrap; }
+.bf-finance a { color:var(--bm-green); text-underline-offset:3px; font-size:13px; }
+.bf-finance .bf-field { display:grid; gap:6px; align-content:start; color:var(--bm-muted); font-size:13px; font-weight:550; }
+.bf-finance :is(input,select,textarea,button) {
+  border:1px solid var(--bf-line);
+  border-radius:10px;
+  background-color:var(--bf-panel);
+  font-size:13px;
+  line-height:1.35;
+  padding:9px 12px;
+  min-height:38px;
+  max-width:100%;
+}
+.bf-finance .bf-field :is(input,select,textarea) { width:100%; font-weight:400; font-size:14px; }
+.bf-finance .bf-actions :is(input,select) { max-width: min(245px,100%); }
+.bf-finance textarea { resize:vertical; }
+.bf-finance input[type=checkbox] { width:16px; height:16px; min-height:0; accent-color:var(--bm-green); }
+.bf-finance button { font-weight:580; }
+.bf-finance button.bf-primary { color:var(--bf-panel); background:var(--bf-primary); border-color:var(--bf-primary); }
+.bf-finance button.bf-primary:hover:enabled { color:var(--bf-panel); background:color-mix(in srgb,var(--bf-primary) 83%,var(--bf-panel)); }
+.bf-finance .bf-figures {
+  margin:0;
+  display:grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,148px),1fr));
+  gap:16px;
+  padding:18px 20px;
+  background:var(--bf-soft);
+  border-radius:14px;
+}
+.bf-finance .bf-figures dt { color:var(--bm-muted); font-size:12px; }
+.bf-finance .bf-figures dd { color:var(--bm-ink); font-size:clamp(17px,2.3cqi,23px); font-weight:630; letter-spacing:-.04em; margin:4px 0 0; }
+.bf-finance .bf-scroll { overflow:auto; max-height: min(65vh,740px); }
+.bf-finance table { border-collapse:collapse; width:100%; text-align:left; font-size:13px; }
+.bf-finance th, .bf-finance td {
+  padding:12px 10px;
+  border-bottom:1px solid var(--bf-line);
+  min-width:82px;
+  vertical-align:middle;
+  overflow-wrap:normal;
+  word-break:normal;
+}
+.bf-finance th { font-size:12px; color:var(--bm-muted); font-weight:550; background:var(--bf-panel); position:sticky; top:0; }
+.bf-finance td:first-child, .bf-finance th:first-child { padding-inline-start:0; }
+.bf-finance td:last-child, .bf-finance th:last-child { padding-inline-end:0; }
+.bf-finance tr:last-child td { border-bottom:0; }
+.bf-finance td button { font-size:12px; min-height:30px; padding:6px 9px; }
+.bf-finance td:first-child button { color:var(--bm-green); text-align:left; justify-content:flex-start; border-color:transparent; white-space:nowrap; }
+.bf-finance td small { display:block; font-size:12px; margin-top:2px; }
+.bf-finance .bf-tag { font-size:12px; font-weight:550; background:var(--bf-soft); border-radius:30px; padding:4px 9px; display:inline-block; }
+.bf-finance .bf-tag[data-state=paid] { color:var(--bm-green); background:var(--bm-mint); }
+.bf-finance .bf-tag[data-state=partial] { color:var(--bm-amber); background:var(--bm-sand); }
+.bf-finance .bf-alert { color:var(--bf-danger); }
+.bf-finance [role=alert] { background:var(--bf-soft); padding:14px 18px; border-radius:12px; }
+.bf-finance [role=alert] svg { vertical-align:middle; }
+.bf-finance .bf-empty { text-align:center; padding:32px 10px; border-top:1px solid var(--bf-line); }
+.bf-finance .bf-setup { padding:13px 16px; }
+.bf-finance summary { cursor:pointer; font-size:13px; font-weight:580; color:var(--bm-ink); }
+.bf-finance details[open] > * + * { margin-top:12px; }
+.bf-finance code, .bf-finance pre { font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; max-height:300px; overflow:auto; }
+.bf-finance .bf-total { border-bottom:1px solid var(--bf-line); padding:5px 0 12px; }
+.bf-finance .bf-photo { max-height:360px; max-width:100%; object-fit:contain; border-radius:8px; }
+@container bm-business (max-width:590px) {
+  .bf-finance :is(.bf-grid,.bf-capture,.bf-columns) { grid-template-columns:minmax(0,1fr); }
+  .bf-finance .bf-figures { padding:14px; grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr)); gap:12px; }
+  .bf-finance .bf-actions { gap:7px; }
+  .bf-finance :is(.bf-split,.bf-actions) > * { max-width:100%; }
+  .bf-finance :is(button,input,textarea,select) { padding:8px 10px; }
+  .bf-finance .bf-content { gap:14px; }
+  .bf-finance .bf-card { padding:14px; }
+}
+.bf-finance .bf-dialog {
+  width:min(720px,calc(100vw - 28px));
+  max-height:90dvh;
+  padding:clamp(16px,2cqi,26px);
+  border:1px solid var(--bf-line);
+  border-radius:16px;
+  background:var(--bf-panel);
+  color:var(--bm-text);
+  overscroll-behavior:contain;
+}
+.bf-finance .bf-dialog::backdrop { background:rgba(10,20,24,.38); }

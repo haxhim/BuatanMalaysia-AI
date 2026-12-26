@@ -129,12 +129,27 @@ try {
   const preset = await call("automation/docker", {workflow});
   assert(preset["compose.yaml"] && preset["runner.mjs"] && preset["deploy.yml"]);
   assert.equal(JSON.parse(new TextDecoder().decode(preset["workflow.json"])).workflow.id,undefined);
+  assert.equal(guest.mcp,true);
+  const mcp = (action,payload) => call("mcp/"+action,{accountId:guest.user.id,...payload});
+  const linked = await mcp("connect",{server:"buma-local"});
+  assert(linked.tools.some(tool=>tool.name==="count_text"));
+  const resultText = await mcp("call",{id:linked.id,tool:"count_text",args:{text:"Buma AI"},confirmed:true});
+  assert.equal(JSON.parse(resultText.text).words,2);
+  await mcp("disconnect",{id:linked.id});
+  const manifest = JSON.parse(readFileSync("shared/buma-business.json","utf8"));
+  const {modules:[reviewed]} = await call("integrations/review",{manifest});
+  const pack = await call("integrations",{...reviewed,moduleId:manifest.id});
+  const records = "integrations/"+pack.id+"/business/records";
+  await call(records,{kind:"deal",data:{name:"Coffee",amountSen:6250,stage:"won"}});
+  assert.equal((await call(records)).rows[0].data.amountSen,6250);
   assert.equal(guest.chatGPT, true);
   assert.equal((await fetch(origin + "/brand/chatgpt-white.svg")).status, 200);
   const attempt = await call("connections/chatgpt/start", {});
   assert.equal((await call("connections/chatgpt/cancel", attempt)).cancelled, true);
   const forwarded = await fetch(origin + "/api/overview", { headers: { cookie, "x-forwarded-for": "127.0.0.1" } });
-  assert.equal((await forwarded.json()).chatGPT, false);
+  const forwardedState=await forwarded.json();
+  assert.equal(forwardedState.chatGPT,false);
+  assert.equal(forwardedState.mcp,false);
   const config = {
     kind: "custom",
     endpoint: provider.origin + "/v1",
