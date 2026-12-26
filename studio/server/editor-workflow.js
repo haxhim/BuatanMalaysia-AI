@@ -119,7 +119,7 @@ export async function undoProposal(db, p, r) {
   const guard = await guardSchemaChange({ db, pid: p.id, stage: "preview" }, before, files);
   const results = await db.batch([
     [
-      "UPDATE projects SET files=?,revision=revision+1,updated=? WHERE id=? AND owner=? AND revision=? AND NOT EXISTS(SELECT 1 FROM runs WHERE project=? AND state IN ('queued','running','approval')) AND (" + guard.sql + ")",
+      "UPDATE projects SET files=?,revision=revision+1,updated=? WHERE id=? AND owner=? AND revision=? AND NOT EXISTS(SELECT 1 FROM runs WHERE project=? AND state IN ('queued','running','question','approval')) AND (" + guard.sql + ")",
       JSON.stringify(files), now(), p.id, r.user, p.revision, p.id, ...guard.args,
     ],
     [

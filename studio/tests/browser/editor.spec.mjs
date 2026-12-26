@@ -131,3 +131,105 @@ test("An explicit cursor completion is previewed, dismissed and accepted with Ta
   await expect(button(page, "Undo AI changes")).toBeVisible();
   expect((await state()).project.files["index.html"]).toBe("Updated title" + files["index.html"]);
 });
+
+test("A clarification survives reload, accepts only explicit answers and still waits for approval", async ({ page, baseURL }, info) => {
+  const { files, state } = await open(page, info, baseURL);
+  const answers = [];
+  page.on("request", request => {
+    if (request.url().endsWith("/answer")) answers.push(request.postDataJSON());
+  });
+  await page.getByLabel("Project instruction").fill("fixture-question Build attendance");
+  await button(page, "Send instruction").click();
+  const panel = page.getByRole("region", { name: "Who can view attendance?" });
+  await expect(panel).toBeVisible();
+  const waiting = (await state()).runs[0];
+  expect(waiting.state).toBe("question");
+  await page.reload();
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("radio", { checked: true })).toHaveCount(0);
+  await expect(button(page, "Next")).toBeDisabled();
+  await expect(button(page, "Apply changes")).toHaveCount(0);
+  await panel.getByLabel("Teachers").check();
+  await button(page, "Next").click();
+  const text = page.getByLabel("Your answer", { exact: true });
+  await text.fill("  ");
+  await expect(button(page, "Send answers")).toBeDisabled();
+  await text.fill("Attendance");
+  await text.press("Control+Enter");
+  await button(page, "Back").click();
+  await expect(panel.getByLabel("Teachers")).toBeChecked();
+  await panel.getByLabel("Write my own answer").check();
+  await text.fill("School staff");
+  await button(page, "Next").click();
+  await expect(text).toHaveValue(/Attendance/);
+  await button(page.getByRole("banner"), "Model and mode").click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(answers).toHaveLength(0);
+  await button(page, "Send answers").click();
+  await expect(button(page, "Apply changes")).toBeVisible();
+  expect(answers).toEqual([{questionId:waiting.questionId, answers:["School staff","Attendance"]}]);
+  await expect(page.getByText("School staff", { exact:true })).toBeVisible();
+  expect((await state()).project.files).toEqual(files);
+  await button(page, "Apply changes").click();
+  await expect(button(page, "Undo AI changes")).toBeVisible();
+  expect((await state()).project.files["index.html"]).toContain("Project counter");
+});
+
+test("A Malay mobile inline request can be cancelled without sending an answer", async ({ page, baseURL }, info) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  const { files, state } = await open(page, info, baseURL, "ms");
+  await button(page, "Sunting dengan AI").click();
+  await page.getByLabel("Arahan suntingan").fill("fixture-question");
+  await page.locator(".inline-prompt [type=submit]").click();
+  await expect(button(page, "Seterusnya")).toBeVisible();
+  await expect(page.getByText("Pilihan anda", {exact:true})).toBeVisible();
+  expect(await page.locator(".agent-question").evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+  await button(page, "Batalkan permintaan").click();
+  await expect(button(page, "Hantar arahan")).toBeVisible();
+  const current = await state();
+  expect(current.project.files).toEqual(files);
+  expect(current.runs[0].state).toBe("stopped");
+  expect(current.runs[0].clarifications).toEqual([]);
+});
+
+test("An outside answer or stop refreshes the open question without replacing local drafts", async ({page, baseURL}, info) => {
+  const { files, state } = await open(page, info, baseURL);
+  const begin = async () => {
+    await page.getByLabel("Project instruction").fill("fixture-question");
+    await button(page, "Send instruction").click();
+    await expect(page.locator(".agent-question")).toBeVisible();
+    const snapshot = await state();
+    const run = snapshot.runs.at(-1);
+    const send = async (action, data = {}) => {
+      const res = await page.request.post("/api/projects/" + snapshot.project.id + "/runs/" + run.id + "/" + action, {
+        headers: { origin: baseURL, "x-studio-request":"1" }, data,
+      });
+      expect(res.ok()).toBeTruthy();
+    };
+    return { run, send };
+  };
+  const first = await begin();
+  await first.send("stop");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.locator(".agent-question")).toHaveCount(0);
+  const second = await begin();
+  await page.getByLabel("Write my own answer").check();
+  const input = page.getByLabel("Your answer", { exact:true });
+  await input.fill("My local answer");
+  const editor = page.locator(".cm-content");
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.insertText("Unsaved heading");
+  const polled = page.waitForResponse(res => res.request().method() === "GET" && /\/api\/projects\/[^/]+$/.test(res.url()));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await polled;
+  await expect(input).toHaveValue("My local answer");
+  await expect(editor).toContainText("Unsaved heading");
+  await second.send("answer", { questionId:second.run.questionId, answers:["Everyone", "CLI heading"] });
+  await second.send("execute");
+  await expect(page.locator(".agent-answers")).toContainText("CLI heading", { timeout: 9000 });
+  await expect(page.locator(".agent-question")).toHaveCount(0);
+  await expect(editor).toContainText("Unsaved heading");
+  expect((await state()).project.files).toEqual(files);
+});

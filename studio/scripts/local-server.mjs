@@ -6,6 +6,7 @@ import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { publishedApp } from "../server/deployment.js";
 import { createChatGPT } from "../server/chatgpt.mjs";
+import { createWorkflowScheduler } from "../server/automation-scheduler.mjs";
 import { createAutomation } from "../server/business-automation.mjs";
 import { createBaileys } from "../server/business-baileys.mjs";
 import { api } from "../server/api.js";
@@ -40,7 +41,9 @@ const env = {
   studioUpdater,
   prepareStarterDatabase,
   loadAppKit: () => readFile(path.join(root, "local-dist/app-kit.zip")),
+  loadAutomationKit: () => readFile(path.join(root, "local-dist/automation/docker.zip")),
 };
+env.workflowScheduler = createWorkflowScheduler(env);
 const mime = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -63,6 +66,13 @@ const pauseFile = path.join(dataFolder, "studio-paused");
 const pauseState = session => ({ session, csrf: randomBytes(32).toString("hex") });
 let paused = null;
 let studioRequests = new AbortController();
+const workflowTimer = setInterval(() => {
+  if (!ready || paused || stopping || installing) return;
+  env.workflowScheduler.tick(studioRequests.signal)?.catch(() => {
+    console.warn("Buma Automation could not check for new runs.");
+  });
+}, 5000);
+workflowTimer.unref();
 try {
   paused = pauseState(readFileSync(pauseFile, "utf8"));
 } catch (error) {
@@ -124,11 +134,14 @@ async function requestShutdown(out, version) {
 function drain() {
   if (draining) return;
   draining = true;
+  clearInterval(workflowTimer);
+  studioRequests.abort();
   const timer = setTimeout(() => server.closeAllConnections(), 5000);
   timer.unref();
   server.close(async () => {
     clearTimeout(timer);
     try {
+      await env.workflowScheduler.close();
       await baileys.close();
       await stopActiveRuns(dbOps(state.DB));
     } finally {

@@ -388,3 +388,32 @@ test("Business auto replies follow the selected ChatGPT plan and never retry wit
   env.chatGPT=null;
   await call(path,body,403);
 });
+
+test("ChatGPT project questions resume via the same plan, with explicit answers and separate approval", async t => {
+  const { link, call } = studio(t);
+  const { id: connectionId } = await link();
+  const { id } = await call("projects", { name: "Plan clarification", deploy: false }, 201);
+  const url = "projects/" + id;
+  const calls = [];
+  fixture.respond = request => {
+    calls.push(request);
+    return completed({
+      type: "function_call", namespace: "studio", call_id: "call_" + calls.length, id: "fc_" + calls.length,
+      name: calls.length === 1 ? "ask_user" : "propose_files",
+      arguments: JSON.stringify(calls.length === 1
+        ? {questions:[{question:"Which layout?",options:["Grid","List"]}]}
+        : {summary:"Use a grid",files:[{name:"index.html",content:"<main>Grid</main>"}]}),
+    });
+  };
+  const run = await call(url + "/runs", {mode:"developer", connectionId, model:"gpt-6.2-sol", prompt:"Change layout"}, 201);
+  const path = url + "/runs/" + run.id;
+  await call(path + "/execute", {});
+  const [waiting] = (await call(url)).runs;
+  assert.equal(waiting.state, "question", waiting.message);
+  assert(calls[0].tools[0].tools.some(tool => tool.name === "ask_user"));
+  const resumed = await call(path + "/answer", {questionId:waiting.questionId, answers:["Grid"]});
+  await call(url + "/runs/" + resumed.id + "/execute", {});
+  assert.equal(calls.length, 2);
+  assert.match(JSON.stringify(calls[1].input), /clarifications/);
+  assert.equal((await call(url)).runs[0].state, "approval");
+});

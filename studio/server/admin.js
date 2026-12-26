@@ -3,6 +3,7 @@ import {
   json,
   string,
   numberOf,
+  now,
   id,
   protect,
   requireRole,
@@ -130,13 +131,19 @@ export async function adminRoute(parts, b, { db, req, env, u }) {
     const secret = b.apiKey
       ? await protect(env.STUDIO_SECRET, string(b.apiKey, "API key", 4000))
       : org.secret;
-    await db.run(
-      "UPDATE institutions SET provider=?,secret=?,models=? WHERE id=?",
-      endpoint,
-      secret,
-      JSON.stringify(models),
-      org.id,
-    );
+    await db.batch([
+      [
+        `UPDATE institutions SET provider=?,secret=?,models=?,provider_revision=provider_revision+1
+         WHERE id=? AND (provider<>? OR secret IS NOT ? OR models<>?)`,
+        endpoint, secret, JSON.stringify(models), org.id, endpoint, secret, JSON.stringify(models),
+      ],
+      [
+        `UPDATE runs SET state='failed',question=NULL,charged=0,updated=?,
+           events=json_insert(events,'$[#]','Failed'),message='The AI connection changed. Send the instruction again.'
+         WHERE changes()>0 AND institution=? AND connection IS NULL AND state IN ('queued','running','question')`,
+        now(), org.id,
+      ],
+    ]);
     return json({ ok: true });
   }
   if (action === "test" && req.method === "POST") {

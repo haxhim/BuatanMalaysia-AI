@@ -66,6 +66,12 @@ const tasks = {
   ],
   system: [
     [
+      "Edit the sample documents",
+      "Sunting dokumen contoh",
+      "Edit the public examples at the end of assets/app.js. Their order matches the data-example buttons in index.html. Keep the first example in sync with sample-title, sample-sub and sample-body. Never use a member’s private document as an example.",
+      "Sunting contoh awam di hujung assets/app.js mengikut susunan butang data-example dalam index.html. Padankan contoh pertama dengan sample-title, sample-sub dan sample-body. Jangan gunakan dokumen peribadi ahli sebagai contoh.",
+    ],
+    [
       "Review roles and paid access",
       "Semak peranan dan akses berbayar",
       "Use the project database to change an app user or administrator. The command members -- presets lists each independently generated local account. Review paid access with billing.options and billing.status after a verified plan purchase.",
@@ -94,6 +100,12 @@ const tasks = {
   ],
   corporate: [
     [
+      "Change the homepage photos",
+      "Tukar foto halaman utama",
+      "In index.html, edit the image, alt text and data-caption in each data-scene. Keep the first scene visible and the others hidden. Match the first caption to data-caption-text. The arrow buttons in assets/app.js change only the photo and caption.",
+      "Dalam index.html, ubah imej, teks alt dan data-caption bagi setiap data-scene. Paparkan foto pertama sahaja dan padankan data-caption-text dengan kapsyen pertama. Butang anak panah dalam assets/app.js hanya menukar foto dan kapsyen.",
+    ],
+    [
       "Change the services offered",
       "Ubah perkhidmatan",
       "Edit data/services.json. Keep each id stable when renaming a service. pages/services.html reads content.list({collection:'services'}). The enquiry planner passes its selected service to pages/contact.html.",
@@ -107,6 +119,12 @@ const tasks = {
     ],
   ],
   sales: [
+    [
+      "Update product photos",
+      "Kemas kini foto produk",
+      "In index.html, pair each data-scene image with its data-view thumbnail, numbered from 0. Update both image paths and match the button label to the image description. Selecting a photo does not change the edition or price.",
+      "Dalam index.html, padankan setiap foto data-scene dengan gambar kecil data-view yang bernombor bermula daripada 0. Kemas kini kedua-dua laluan imej dan padankan label butang dengan keterangan imej. Pemilihan foto tidak mengubah edisi atau harga.",
+    ],
     [
       "Verify a CHIP payment",
       "Sahkan bayaran CHIP",

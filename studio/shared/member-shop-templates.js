@@ -1,6 +1,6 @@
 import { premiumWorkshopGuides } from "./workshop-guides.js";
 import { billingScript, billingSection, billingStyles } from "./billing-portal.js";
-import { layout, pagePath } from "./member-shop-layout.js";
+import { icon, layout, pagePath } from "./member-shop-layout.js";
 import { stylesFor } from "./member-shop-style.js";
 import { templateClient } from "./member-shop-client.js";
 
@@ -134,37 +134,45 @@ export function membershipTemplate(language = "en") {
       `
     <section class="club-hero">
       <img src="${art}" alt="${artAlt}" fetchpriority="high">
-      <svg class="print-flower" aria-hidden="true" viewBox="-60 -60 120 120" fill="none">
-        <path stroke="#ff966e" stroke-width="28" stroke-linecap="round" d="M0-43V43M-43 0H43M-30-30L30 30M-30 30L30-30"/>
-        <circle r="25" fill="#fff6b5"/>
-        <g stroke="#182140" stroke-width="3.5" stroke-linecap="round">
-          <path d="M-8-10v6M8-10v6M-12 5Q0 20 12 5"/>
+      <svg class="makers-seal" aria-hidden="true" viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="59" fill="currentColor"/>
+        <g fill="none" stroke="var(--ink)">
+          <circle cx="60" cy="60" r="54"/><circle cx="60" cy="60" r="37"/>
+          <path id="seal-ring" stroke="none" d="M16 60a44 44 0 1 1 88 0"/>
+          <path id="seal-base" stroke="none" d="M12 60a48 48 0 1 0 96 0"/>
+          <g stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2">
+            <ellipse cx="60" cy="39" rx="13" ry="3"/>
+            <path d="M47 39c3 10 1 10-8 19-8 9-2 21 7 25 6 2 22 2 28 0 9-4 15-16 7-25-9-9-11-9-8-19M46 51q14 5 28 0M42 55q18 6 36 0M36 64q24 7 48 0M36 69q24 7 48 0M38 75q22 6 44 0M46 83v3q14 4 28 0v-3"/>
+            <path d="M35 41v9m-4-4.5h8M84 39v9m-4-4.5h8"/>
+          </g>
+        </g>
+        <g fill="var(--ink)" text-anchor="middle" font-size="10.5" font-weight="800" letter-spacing="2">
+          <text><textPath href="#seal-ring" startOffset="50%" textLength="85" lengthAdjust="spacingAndGlyphs">Ruang Reka</textPath></text>
+          <text><textPath href="#seal-base" startOffset="50%">KUALA LUMPUR</textPath></text>
+          <circle cx="14.5" cy="60" r="2.5"/><circle cx="105.5" cy="60" r="2.5"/>
         </g>
       </svg>
-      <svg class="print-arrow" aria-hidden="true" viewBox="0 0 104 90" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round">
-        <path d="M4 78C54 83 89 48 57 40C30 34 35 93 96 13M68 16L97 10 94 38"/>
-      </svg>
       <div class="wrap hero-words">
-        <p class="eyeline">${t("Kuala Lumpur makers’ club", "Kelab reka cipta Kuala Lumpur")}</p>
+        <p class="eyeline">${icon("location")}${t("Kuala Lumpur makers’ club", "Kelab reka cipta Kuala Lumpur")}</p>
         <h1>${t("Make things <em>together.</em>", "Berkarya <em>bersama.</em>")}</h1>
-        <p class="lead-text">${t("A shared workbench for Malaysian makers. Find practical guides, plan a workshop and give your next idea a place to start.", "Meja kerja bersama untuk pengkarya Malaysia. Terokai panduan, rancang bengkel dan mulakan idea baharu anda.")}</p>
+        <p class="lead-text">${t("A shared workbench for Malaysian makers. Explore hands-on guides and plan your next workshop.", "Meja kerja bersama untuk pengkarya Malaysia. Terokai panduan praktikal dan rancang bengkel anda.")}</p>
         <div class="actions">
-          <a class="button" data-auth="guest" href="pages/signup">${t("Become a member", "Daftar sebagai ahli")}</a>
+          <a class="button" data-auth="guest" href="pages/signup">${t("Become a member", "Daftar sebagai ahli")} ${icon("next")}</a>
           <a class="arrow-link" data-auth="guest" href="pages/login">${t("Member login", "Log masuk ahli")} <span aria-hidden="true">↗</span></a>
-          <a class="button" data-auth="member" hidden href="pages/dashboard">${t("Open my dashboard", "Buka papan pemuka saya")}</a>
+          <a class="button" data-auth="member" hidden href="pages/dashboard">${t("Open my dashboard", "Buka papan pemuka saya")} ${icon("next")}</a>
         </div>
       </div>
     </section>
     <section class="programme" aria-labelledby="inside-title"><div class="wrap section">
       <div class="section-head"><div><p class="eyeline">${t("Inside the club", "Dalam kelab")}</p><h2 id="inside-title">${t("From the workbench", "Dari meja kerja")}</h2></div>
         <a class="arrow-link" href="pages/library">${t("Browse the guides", "Lihat panduan")} <span aria-hidden="true">↗</span></a></div>
-      <div class="programme-grid">${programmes.map(([id, photo, topic, title]) => `<a class="programme-card" href="pages/guide?id=${id}"><img src="${photo}" loading="lazy" alt=""><div class="programme-meta"><span>${topic}</span><span aria-hidden="true">↗</span></div><h3>${title}</h3></a>`).join("\n")}</div>
+      <div class="programme-grid">${programmes.map(([id, photo, topic, title]) => `<a class="programme-card" href="pages/guide?id=${id}"><div class="programme-art"><img src="${photo}" loading="lazy" alt=""></div><div class="programme-meta"><span>${topic}</span><span aria-hidden="true">↗</span></div><h3>${title}</h3></a>`).join("\n")}</div>
     </div></section>
-    <section class="club-band"><div class="wrap"><div><h2>${t("Keep your place", "Simpan bacaan anda")}</h2><p>${t("Save guides to your shelf and pick up where you left off.", "Simpan panduan di rak anda dan sambung dari tempat bacaan terakhir.")}</p></div>
+    <section class="club-band"><div class="wrap"><div><p class="eyeline">${t("Member library","Pustaka ahli")}</p><h2>${t("Keep your place", "Simpan bacaan anda")}</h2><p>${t("Save guides to your shelf and pick up where you left off.", "Simpan panduan di rak anda dan sambung dari tempat bacaan terakhir.")}</p></div>
       <a class="button" href="pages/shelf">${t("Visit my reading shelf", "Lihat rak bacaan saya")}</a></div></section>`,
     ),
     "pages/plans.html": document("plans",t("Workshop access plans","Pelan akses bengkel"),
-      `<div class="wrap section"><p class="eyeline">Ruang Reka</p>${billingSection(language,"plan",{title:t("Workshop access","Akses bengkel"),signup:"signup?next=plans",library:"library"})}</div>`)
+      `<div class="wrap section pass-layout"><div class="pass-visual"><img src="/art/member-shop/clay.webp" alt="${t("A potter shaping clay at the wheel.", "Pembuat tembikar membentuk tanah liat pada roda putar.")}"></div><div><p class="eyeline">Ruang Reka</p>${billingSection(language,"plan",{title:t("Workshop access","Akses bengkel"),signup:"signup?next=plans",library:"library"})}</div></div>`)
       .replace("</body>",'<script src="../assets/billing.js"></script></body>'),
     "assets/billing.js":billingScript(language),
     "data/plans.json":JSON.stringify(passPlans,null,2)+"\n",
@@ -297,7 +305,7 @@ export function shopTemplate(language = "en") {
       title,
       `
     <section class="wrap section">
-      <p class="breadcrumb"><a href="${pagePath(page, "catalog")}">${t("Shop the collection", "Lihat koleksi")}</a></p>
+      <p class="breadcrumb"><a href="${pagePath(page, "catalog")}">${icon("back")} ${t("Shop the collection", "Lihat koleksi")}</a></p>
       ${body}
     </section>`,
     );
@@ -306,21 +314,38 @@ export function shopTemplate(language = "en") {
       "home",
       t("Independent craft shop", "Kedai kraf bebas"),
       `
-    <section class="wrap shop-editorial">
-      <div class="shop-intro"><div><p class="eyeline">${t("A Malaysian craft shop", "Kedai kraf Malaysia")}</p>
-        <h1>${t("Clay, weave <em>&amp; paper.</em>", "Tanah liat, anyaman <em>&amp; kertas.</em>")}</h1></div>
-        <div class="intro-side"><p>${t("Everyday objects for the table, the market and the things you put to paper.", "Barangan harian untuk meja makan, menemani anda ke pasar dan mencatat idea di atas kertas.")}</p><a class="arrow-link" href="pages/catalog">${t("Shop the collection", "Lihat koleksi")} <span aria-hidden="true">↗</span></a></div>
-      </div>
-      <figure>
-        <svg class="botanical" aria-hidden="true" viewBox="0 0 100 130" fill="currentColor">
-          <path d="M51 126Q40 78 57 28M45 86Q41 70 25 57M50 68Q62 50 80 44" fill="none" stroke="currentColor" stroke-width="2.5"/>
-          <path d="M56 45Q39 14 68 2Q69 33 56 45M47 85Q10 78 7 43Q40 51 47 85M47 105Q64 68 94 66Q78 100 47 105M54 62Q61 33 93 26Q81 57 54 62"/>
+    <section class="shop-editorial">
+      <div class="shop-intro">
+        <p class="eyeline">${t("A Malaysian craft shop", "Kedai kraf Malaysia")}</p>
+        <h1>${t("Clay, weave <em>&amp; paper.</em>", "Tanah liat, anyaman <em>&amp; kertas.</em>")}</h1>
+        <div class="intro-side"><p>${t("Everyday objects for the table, the market and the things you put to paper.", "Barangan harian untuk meja makan, menemani anda ke pasar dan mencatat idea di atas kertas.")}</p>
+          <a class="arrow-link" href="pages/catalog">${t("Shop the collection", "Lihat koleksi")} ${icon("next")}</a></div>
+        <svg class="botanical" aria-hidden="true" viewBox="0 0 200 240" fill="none" stroke="currentColor" stroke-width="1.45">
+          <path d="M200 237Q121 181 127 32M128 93Q93 36 135 4Q153 47 128 93M129 114Q110 60 31 42Q44 96 129 114M130 116Q180 98 188 34Q140 63 130 116M145 167Q90 111 3 122Q68 177 145 167M146 167Q198 143 215 94Q167 108 146 167M172 208Q145 175 70 219Q118 238 172 208"/>
+          <path d="M127 72Q127 36 135 4M129 114Q83 73 31 42M130 116Q161 86 188 34M145 167Q78 134 3 122M146 167Q185 131 215 94M172 208Q129 202 70 219"/>
         </svg>
-        <div class="shop-photo"><img id="collection-art" src="${art}" alt="${artAlt}" fetchpriority="high"><div id="product-pins"></div></div>
-      <figcaption class="photo-caption"><span>${t("The everyday collection", "Koleksi harian")}</span><span id="pin-hint" hidden>${t("Select a + to explore an object", "Pilih tanda + untuk melihat barangan")}</span></figcaption></figure>
+      </div>
+      <figure aria-label="${t("Collection gallery","Galeri koleksi")}">
+        <div class="shop-photo">
+          <img id="collection-art" src="${art}" alt="${artAlt}" fetchpriority="high">
+          <div id="product-pins"></div>
+          <a id="object-slide" hidden></a>
+        </div>
+        <figcaption class="photo-caption">
+          <div aria-live="polite" aria-atomic="true">
+            <span id="collection-label">${t("The everyday collection", "Koleksi harian")}</span>
+            <span id="pin-hint" hidden>${t("Select a + to explore an object", "Pilih tanda + untuk melihat barangan")}</span>
+            <a id="slide-name" hidden></a>
+          </div>
+          <div id="gallery-controls" hidden>
+            <button type="button" aria-label="${t("Previous image", "Gambar sebelumnya")}">${icon("back")}</button>
+            <button type="button" aria-label="${t("Next image", "Gambar seterusnya")}">${icon("next")}</button>
+          </div>
+        </figcaption>
+      </figure>
     </section>
     <section class="wrap section">
-      <div class="section-head"><div><p class="eyeline">${t("Selected objects", "Barangan pilihan")}</p><h2>${t("From our shelves", "Pilihan dari kedai")}</h2></div><a class="arrow-link" href="pages/catalog">${t("View all products", "Lihat semua produk")} <span aria-hidden="true">↗</span></a></div>
+      <div class="section-head"><h2>${t("From our shelves", "Pilihan dari kedai")}</h2><a class="arrow-link" href="pages/catalog">${t("View all products", "Lihat semua produk")} <span aria-hidden="true">↗</span></a></div>
       <div id="product-list" class="collection-grid"><p data-loading>${loading}</p></div>
     </section><section class="wrap care-feature"><img src="/art/member-shop/tote.webp" alt="${t("Detail of the pandan weave of the Anyam tote.", "Perincian anyaman pandan pada beg Anyam.")}" loading="lazy"><div><p class="eyeline">${t("Materials & care", "Bahan & penjagaan")}</p><h2>${t("Living with handmade things", "Menjaga barangan buatan tangan")}</h2><p>${t("Simple notes on cleaning glazed clay, storing woven pandan and keeping linen in good condition.", "Panduan ringkas mencuci tembikar berglasir, menyimpan anyaman pandan dan menjaga kain linen.")}</p><a class="arrow-link" href="pages/materials">${t("Read the care notes", "Baca nota penjagaan")} <span aria-hidden="true">↗</span></a></div></section>`,
     ),
@@ -352,7 +377,7 @@ export function shopTemplate(language = "en") {
           <form id="add-form" method="post">
             ${field(t("Quantity", "Kuantiti"), "quantity", "number", 'required class="quantity" min="1" max="99" value="1" step="1" inputmode="numeric"')}
             ${note}
-            <button type="submit" class="button" disabled>${t("Add to cart", "Tambah ke troli")}</button>
+            <button type="submit" class="button" disabled>${icon("cart")} ${t("Add to cart", "Tambah ke troli")}</button>
           </form>
           <p class="spaced"><a id="view-cart" hidden href="cart">${t("View cart", "Lihat troli")}</a></p>
           <dl class="product-specs" id="product-specs"></dl>
@@ -375,7 +400,7 @@ export function shopTemplate(language = "en") {
       <div id="cart-list"><p data-loading>${loading}</p></div>
       <div id="cart-summary" class="cart-summary narrow spaced" hidden>
         <p class="details-row"><strong>${t("Order total", "Jumlah pesanan")}</strong><strong id="cart-total" class="money"></strong></p>
-        <a id="checkout-link" class="button" href="checkout">${t("Continue to checkout", "Teruskan pembayaran")}</a>
+        <a id="checkout-link" class="button" href="checkout">${t("Continue to checkout", "Teruskan pembayaran")} ${icon("next")}</a>
       </div>`,
     ),
     "pages/signup.html": authPage("signup"),
@@ -397,7 +422,7 @@ export function shopTemplate(language = "en") {
             <label class="radio"><input type="radio" name="method" value="chip" required>${t("Online payment with CHIP", "Bayaran dalam talian melalui CHIP")}</label>
           </fieldset>
           ${note}
-          <button type="submit" class="button" disabled>${t("Place order", "Buat pesanan")}</button>
+          <button type="submit" class="button" disabled>${t("Place order", "Buat pesanan")} ${icon("next")}</button>
         </form>
         <aside class="panel"><h2>${t("Your order", "Pesanan anda")}</h2><ul id="checkout-items" class="summary-list"></ul>
           <p class="details-row"><strong>${t("Order total", "Jumlah pesanan")}</strong><strong id="checkout-total" class="money"></strong></p>

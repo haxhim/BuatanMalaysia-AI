@@ -1,0 +1,26 @@
+services:
+  automation:
+    build: .
+    init: true
+    restart: unless-stopped
+    read_only: true
+    user: node
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:${BUMA_PORT:-4197}:4197"
+    volumes:
+      - automation-data:/state
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4197/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      start_period: 5s
+      start_interval: 2s
+      timeout: 4s
+      retries: 3
+    logging:
+      options:
+        max-size: 2m
+        max-file: "2"
+volumes:
+  automation-data:

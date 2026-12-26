@@ -12,6 +12,7 @@ import {
   allowedModes,
 } from "./core.js";
 import { identify, publicUser, authRoute } from "./auth.js";
+import { automationRoute } from "./automation.js";
 import { adminRoute } from "./admin.js";
 import { systemSettings } from "./system-settings.js";
 import { businessHook } from "./business-whatsapp.js";
@@ -311,7 +312,7 @@ async function projects(parts, b, ctx) {
     );
     await db.batch([
       [
-        "UPDATE runs SET prompt='',target=NULL,checkpoint=NULL,attachments='[]',changes='{}',message='',events='[]',charged=CASE WHEN state IN ('queued','running') THEN 0 ELSE charged END,state=CASE WHEN state IN ('queued','running','approval') THEN 'stopped' ELSE state END WHERE project=?",
+        "UPDATE runs SET prompt='',target=NULL,checkpoint=NULL,attachments='[]',question=NULL,clarifications='[]',changes='{}',message='',events='[]',charged=CASE WHEN state IN ('queued','running','question') THEN 0 ELSE charged END,state=CASE WHEN state IN ('queued','running','question','approval') THEN 'stopped' ELSE state END WHERE project=?",
         pid,
       ],
       ["DELETE FROM projects WHERE id=? AND owner=?", pid, u.id],
@@ -377,6 +378,7 @@ export async function api(req, env) {
     if (parts[0] === "auth") return await authRoute(parts[1], b, ctx);
     if (parts[0] === "invites") return await invitation(parts, b, ctx);
     check(u, 401, "Your session has expired. Sign in again to continue.");
+    if (parts[0] === "automation") return await automationRoute(parts,b,ctx);
     if (parts[0] === "system") return await systemSettings(parts, b, ctx);
     if (parts[0] === "overview" && req.method === "GET")
       return await overview(ctx);

@@ -1,0 +1,18 @@
+{
+    admin off
+}
+{$BUMA_DOMAIN} {
+    @event {
+        path /hook
+        method POST
+    }
+    handle @event {
+        request_body {
+            max_size 24KB
+        }
+        reverse_proxy automation:4197
+    }
+    handle {
+        respond 404
+    }
+}

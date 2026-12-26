@@ -1,0 +1,57 @@
+---
+- name: Deploy one Buma workflow on Docker hosts
+  hosts: buma
+  gather_facts: true
+  serial: 1
+  vars:
+    buma_name: buma-automation
+    buma_domain: ""
+    buma_ai: false
+    buma_port: 4197
+    target_dir: "{{ ansible_facts.env.HOME }}/{{ buma_name }}"
+  tasks:
+    - name: Check deployment settings
+      ansible.builtin.assert:
+        that:
+          - buma_name is match('^[a-z][a-z0-9-]{0,45}$')
+          - buma_port | int > 0 and buma_port | int < 65536
+          - buma_domain == "" or buma_domain is match('^[a-z0-9][a-z0-9.-]+[a-z0-9]$')
+    - name: Check Docker Compose
+      ansible.builtin.command: docker compose version
+      changed_when: false
+    - name: Create private workflow directory
+      ansible.builtin.file:
+        path: "{{ target_dir }}"
+        state: directory
+        mode: "0700"
+    - name: Copy only the reviewed package files
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/{{ item }}"
+        dest: "{{ target_dir }}/{{ item }}"
+        mode: "0600"
+      loop:
+        - .dockerignore
+        - runner.mjs
+        - workflow.json
+        - Dockerfile
+        - LICENSE
+        - compose.yaml
+        - compose.live.yaml
+        - compose.ai.yaml
+        - Caddyfile
+        - README.md
+      register: copied
+    - name: Build and converge the selected services
+      ansible.builtin.command:
+        argv: >-
+          {{ ['docker','compose','-f','compose.yaml']
+             + (['-f','compose.live.yaml'] if buma_domain else [])
+             + (['-f','compose.ai.yaml'] if buma_ai | bool else [])
+             + ['up','-d','--wait','--remove-orphans']
+             + (['--build'] if copied.changed else []) }}
+        chdir: "{{ target_dir }}"
+      environment:
+        BUMA_PORT: "{{ buma_port | string }}"
+        BUMA_DOMAIN: "{{ buma_domain }}"
+      register: rollout
+      changed_when: copied.changed or 'Started' in rollout.stderr or 'Recreated' in rollout.stderr

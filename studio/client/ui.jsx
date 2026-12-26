@@ -76,6 +76,7 @@ import {
   Inbox,
   ClipboardCheck,
   Zap,
+  Workflow,
   WifiOff,
   School,
   ChevronLeft,
@@ -84,6 +85,7 @@ import english from "./locales/en.json";
 import malay from "./locales/ms.json";
 const symbols = {
   dashboard: LayoutDashboard,
+  automation: Workflow,
   integrations: Puzzle,
   projects: Folder,
   classrooms: GraduationCap,

@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./studio.css";
+import "./studio-design.css";
 import { preferredLanguage, translator } from "./ui";
 if (location.hash === "#/chatgpt-return") {
   window.close();

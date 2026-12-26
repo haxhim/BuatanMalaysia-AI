@@ -97,12 +97,38 @@ try {
     });
     if (res.headers.has("set-cookie"))
       cookie = res.headers.get("set-cookie").split(";")[0];
+    if (route === "automation/docker" && res.ok)
+      return unzipSync(new Uint8Array(await res.arrayBuffer()));
     const result = await res.json();
     assert(res.ok, result.error);
     return result;
   }
   await call("auth/guest", {});
   const guest = await call("overview");
+  // Four featured templates ship with the canvas. The rest load on demand.
+  for (const language of ["en", "ms"]) {
+    const library = await fetch(origin + "/automation/" + language + ".json");
+    assert.equal(library.status, 200);
+    assert.equal((await library.json()).length, 76);
+  }
+  const workflow = await call("automation", {
+    name: "Portable inbox",
+    nodes: [
+      { id: "start", type: "manual", x: 0, y: 0, config: {} },
+      { id: "end", type: "inbox", x: 300, y: 0, config: { title: "Sample" } },
+    ],
+    edges: [{ from: "start", to: "end", port: "next" }],
+  });
+  const sample = await call("automation/" + workflow.id + "/run", {
+    revision: workflow.revision,
+    input: "Local sample",
+  });
+  assert.equal(sample.status, "success");
+  assert.equal(sample.output, "Local sample");
+  assert.equal((await call("automation")).runs[0].id, sample.id);
+  const preset = await call("automation/docker", {workflow});
+  assert(preset["compose.yaml"] && preset["runner.mjs"] && preset["deploy.yml"]);
+  assert.equal(JSON.parse(new TextDecoder().decode(preset["workflow.json"])).workflow.id,undefined);
   assert.equal(guest.chatGPT, true);
   assert.equal((await fetch(origin + "/brand/chatgpt-white.svg")).status, 200);
   const attempt = await call("connections/chatgpt/start", {});
@@ -119,13 +145,20 @@ try {
   await call("connections/" + personal.id + "/test", {});
   const privateProject = "projects/" + guest.projects[0].id;
   const ownRun = await call(privateProject + "/runs", {
-    prompt: "Build a counter",
+    prompt: "fixture-question Build a counter",
     mode: "developer",
     model: config.model,
     connectionId: personal.id,
   });
   await call(privateProject + "/runs/" + ownRun.id + "/execute", {});
-  await call(privateProject + "/runs/" + ownRun.id + "/approve", {});
+  const pending = (await call(privateProject)).runs.find(r => r.id === ownRun.id);
+  assert.equal(pending.state, "question");
+  const continuation = await call(privateProject + "/runs/" + ownRun.id + "/answer", {
+    questionId: pending.questionId, answers: ["Teachers", "Counter"],
+  });
+  await call(privateProject + "/runs/" + continuation.id + "/execute", {});
+  assert.equal((await call(privateProject)).runs.at(-1).state, "approval");
+  await call(privateProject + "/runs/" + continuation.id + "/approve", {});
   assert.match(
     (await call(privateProject)).project.files["index.html"],
     /Project counter/,
@@ -363,7 +396,7 @@ try {
     }
   }
   console.log(
-    "Extracted ZIP passed guest key setup, model inference, file approval, independent billing, administrator setup and the Malay project workflow. The separately exported store started from its ZIP, created its own database, placed an order and showed it in the host inbox.",
+    "Extracted ZIP passed guest key setup, model inference, explicit clarification, file approval, independent billing, administrator setup and the Malay project workflow. The separately exported store started from its ZIP, created its own database, placed an order and showed it in the host inbox.",
   );
 } finally {
   if (child?.exitCode === null) {

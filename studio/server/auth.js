@@ -126,6 +126,9 @@ function claimGuest(u, uid, keepConnections) {
   if (u?.role !== "guest") return [];
   const transfer = [
     ["UPDATE user_templates SET owner=? WHERE owner=?", uid, u.id],
+    // Transfer drafts with their projects. An automatic grant never crosses identities.
+    ["UPDATE automation_runs SET status='skipped' WHERE status='running' AND workflow IN (SELECT id FROM automation_workflows WHERE owner=?)", u.id],
+    ["UPDATE automation_workflows SET owner=?,enabled=0,revision=revision+1,due=NULL,cursor_time=NULL,cursor_row=NULL,connection=NULL,connection_revision=NULL,model=NULL WHERE owner=?", uid, u.id],
     // Preserve the account's installation and private data if the guest has
     // installed a module with the same ID.
     ["UPDATE OR IGNORE user_integrations SET owner=? WHERE owner=?", uid, u.id],
@@ -135,7 +138,7 @@ function claimGuest(u, uid, keepConnections) {
       u.id,
     ],
     [
-      "UPDATE runs SET user=?,events=CASE WHEN state IN ('queued','running') THEN json_insert(events,'$[#]','Stopped') ELSE events END,state=CASE WHEN state IN ('queued','running') THEN 'stopped' ELSE state END,charged=CASE WHEN state IN ('queued','running') THEN 0 ELSE charged END WHERE user=?",
+      "UPDATE runs SET question=NULL,user=?,events=CASE WHEN state IN ('queued','running','question') THEN json_insert(events,'$[#]','Stopped') ELSE events END,state=CASE WHEN state IN ('queued','running','question') THEN 'stopped' ELSE state END,charged=CASE WHEN state IN ('queued','running','question') THEN 0 ELSE charged END WHERE user=?",
       uid,
       u.id,
     ],

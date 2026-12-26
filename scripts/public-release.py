@@ -16,6 +16,8 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = "scripts/public-files.txt"
 APP = "BuatanMalaysia-AI"
+AUTOMATION_KIT = {"runner.mjs", "Dockerfile", "LICENSE", "compose.yaml", "compose.live.yaml",
+                  "compose.ai.yaml", "Caddyfile", ".dockerignore", "README.md", "deploy.yml"}
 PRIVATE_DIRS = {".git", ".ssh", ".aws", ".openai", ".wrangler", ".codex", ".agents",
                 ".app-state", ".sites-runtime", "node_modules", "test-results", "__macosx"}
 PRIVATE_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".db", ".sqlite-wal", ".sqlite-shm", ".log", ".bak")
@@ -127,6 +129,9 @@ class Audit:
                     if name == APP + ".zip":
                         if parts[0] != APP or len(parts) > 1 and parts[1] not in STUDIO_TOP:
                             raise ReleaseError(f"Unlisted Studio package path in {location}: {entry}")
+                    elif name in ("studio/public/automation/docker.zip", APP + "/local-dist/automation/docker.zip"):
+                        if entry not in AUTOMATION_KIT:
+                            raise ReleaseError(f"Unlisted automation package path in {location}: {entry}")
                     elif parts[0] not in TEMPLATE_TOP:
                         raise ReleaseError(f"Unlisted template package path in {location}: {entry}")
                     if entry.casefold() in names or stat.S_ISLNK(item.external_attr >> 16):

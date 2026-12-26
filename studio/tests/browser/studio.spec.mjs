@@ -500,3 +500,37 @@ test("Bahasa Melayu project creation, starter preview and safe language switchin
     await context.close();
   }
 });
+
+test("A home prompt survives connection setup and opens exactly one private starter with an unsent draft", async ({ page }) => {
+  const writes = [];
+  page.on("request", req => {
+    const url = new URL(req.url());
+    if (req.method() === "POST" && url.pathname.startsWith("/api/projects"))
+      writes.push([url.pathname, req.postDataJSON()]);
+  });
+  await page.goto("/?lang=en#/dashboard");
+  await button(page, "Online store").click();
+  const brief = page.getByRole("textbox", { name: "Project idea" });
+  await expect(brief).toHaveValue(/catalogue/);
+  await brief.fill("Build a book shop in Melaka.");
+  await page.locator(".start-provider").click();
+  await expect(heading(page, "AI connections")).toBeVisible();
+  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await expect(brief).toHaveValue("Build a book shop in Melaka.");
+  await expect(page.locator(".start-picker select")).toHaveValue("shop");
+  await brief.focus();
+  await brief.evaluate((field) =>
+    field.setSelectionRange(field.value.length, field.value.length),
+  );
+  await brief.press("Shift+Enter");
+  await brief.pressSequentially("Use prices in RM.");
+  await brief.press("Enter");
+  await expect(page.getByLabel("Project instruction", { exact: true })).toHaveValue(
+    "Build a book shop in Melaka.\nUse prices in RM.",
+  );
+  expect(writes).toHaveLength(1);
+  expect(writes[0][0]).toBe("/api/projects");
+  expect(writes[0][1]).toEqual({name: expect.any(String), template: "shop", deploy: false});
+  await page.getByRole("link", { name: "Back to dashboard" }).click();
+  await expect(brief).toHaveValue("");
+});

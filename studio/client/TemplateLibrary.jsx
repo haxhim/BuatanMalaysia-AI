@@ -50,7 +50,7 @@ const curated = {
   },
 };
 
-function screenshot(key, language, device) {
+export function templatePreview(key, language, device) {
   return (
     "/art/previews/" +
     key +
@@ -357,7 +357,7 @@ function PreviewDialog({ type, close, use }) {
       </div>
       <div className={"library-zoom library-zoom-" + device}>
         <img
-          src={screenshot(type, lang, device)}
+          src={templatePreview(type, lang, device)}
           alt={
             title +
             " · " +
@@ -392,7 +392,7 @@ function CatalogueCard({ type, preview }) {
           </span>
           <img
             alt=""
-            src={screenshot(type, lang, "desktop")}
+            src={templatePreview(type, lang, "desktop")}
             width="960"
             height="640"
           />
@@ -400,13 +400,14 @@ function CatalogueCard({ type, preview }) {
         <span className="library-phone">
           <img
             alt=""
-            src={screenshot(type, lang, "mobile")}
+            src={templatePreview(type, lang, "mobile")}
             width="390"
             height="844"
           />
         </span>
         <span className="library-zoom-icon" aria-hidden="true">
           <Icon name="search" size={14} />
+          {t("Preview")}
         </span>
       </button>
       <div className="library-card-body">

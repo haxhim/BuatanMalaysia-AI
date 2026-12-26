@@ -847,6 +847,13 @@ test("Classroom invitation, role policy, immutable submission, feedback and tena
   assert(
     !(await owner.call("admin")).users.some((u) => u.id === dashboard.user.id),
   );
+  const paused = await student.call(p + "/runs", "POST", {
+    prompt: "fixture-question Give a hint", model: "fixture-model", mode: "assessment",
+  }, 201);
+  const waitingPath = p + "/runs/" + paused.id;
+  await student.call(waitingPath + "/execute", "POST");
+  const waiting = (await student.call(p)).runs.at(-1);
+  assert.equal(waiting.state, "question");
   await teacher.call(ap, "PUT", {
     ...task,
     policy: "none",
@@ -854,6 +861,10 @@ test("Classroom invitation, role policy, immutable submission, feedback and tena
     keepStarter: true,
   });
   assert.deepEqual((await student.call(p)).project.modes, []);
+  await student.call(waitingPath + "/answer", "POST", {
+    questionId: waiting.questionId, answers: ["A visual hint"],
+  }, 403);
+  await student.call(waitingPath + "/stop", "POST");
   await student.call(ap + "/submit", "POST", {}, 409);
 });
 test("Malay templates, ZIP source and provider language agree", async (t) => {
@@ -941,7 +952,7 @@ async function editorFixture(t, files) {
     assert.equal(replies.length, 0, "The run must consume every scripted response");
     return { run, result, project: state.project };
   }
-  return { owner, other, url, revision, request, calls, execute };
+  return { owner, other, url, revision, request, calls, execute, replies, f };
 }
 
 test("Editor workflows keep plan and review read-only across search, static checks and a final answer", async (t) => {
@@ -965,7 +976,7 @@ test("Editor workflows keep plan and review read-only across search, static chec
     const [search, check, final] = calls.slice(first);
     for (const call of [search, check, final])
       assert.deepEqual(call.tools.map(tool => tool.function.name).sort(),
-        ["check_project", "read_project_file", "search_project"]);
+        ["ask_user", "check_project", "read_project_file", "search_project"]);
     assert.match(search.messages[0].content, workflow === "plan" ? /Plan only/ : /Review only/);
     const hits = JSON.parse(check.messages.at(-1).content);
     assert.equal(hits.matches[0].path, "assets/main.js");
@@ -1112,4 +1123,161 @@ test("Editor draft checks return local diagnostics without saving, running AI or
   assert.equal(saved.project.revision, revision);
   assert.deepEqual(saved.project.files, files);
   assert.deepEqual(saved.runs, []);
+});
+
+const audience = { question: "Who can see it?", options: ["Staff", "Members"] };
+const ask = (...questions) => ["ask_user", { questions }];
+
+test("A question survives restart and concurrent answers only resume the original selection once", async t => {
+  const files = { "index.html": "<h1>Shop</h1>" };
+  const { owner, other, request, url, revision, calls, execute, replies, f } = await editorFixture(t, files);
+  const attachments = [{ name: "brief.txt", text: "Use green." }];
+  const { result, run } = await execute({
+    workflow: "inline", target: { path: "index.html", from: 4, to: 8 }, revision, attachments,
+  }, ask(audience, { question: "Which title?", options: [] }));
+  assert.equal(result.state, "question");
+  assert.equal(result.message, "");
+  assert.deepEqual(result.changes, {});
+  assert.equal(result.questions.length, 2);
+  assert.equal(calls.length, 1);
+  const { questionId } = result;
+  assert.ok(questionId);
+  assert(!JSON.stringify(result).includes(attachments[0].text));
+  await f.db().run("UPDATE runs SET updated=1 WHERE id=?", result.id);
+  f.reopen();
+  assert.deepEqual((await owner.call(url)).runs[0], result);
+  await owner.call(run + "/execute", "POST", {}, 409);
+  await owner.call(run + "/approve", "POST", {}, 409);
+  await owner.call(url + "/runs", "POST", request, 409);
+  const valid = { questionId, answers: ["Staff", "My school"] };
+  await other.call(run + "/answer", "POST", valid, 404);
+  await owner.call(run + "/answer", "POST", { ...valid, questionId: "old" }, 409);
+  for (const answers of [null, ["x"], [1, "a"], ["a", "  "], ["a", "b", "c"], ["a", "z".repeat(2001)]])
+    await owner.call(run + "/answer", "POST", { questionId, answers }, 400);
+  await owner.call(run + "/answer", "POST", { ...valid, mode: "learning" }, 400);
+  const race = await Promise.all([1, 2].map(() => owner.request(run + "/answer", "POST", valid)));
+  assert.deepEqual(race.map(r => r.status).sort(), [200,409]);
+  const { id } = await race.find(r => r.ok).json();
+  const queued = (await owner.call(url)).runs[0];
+  assert.equal(queued.state, "queued");
+  assert(!queued.questionId && !queued.questions);
+  assert.equal(calls.length, 1);
+  replies.push(["replace_selection", { summary: "Edited.", replacement: "My school" }]);
+  await owner.call(url + "/runs/" + id + "/execute", "POST");
+  const proposal = await owner.call(url);
+  assert.equal(proposal.runs[0].state, "approval");
+  assert.equal(proposal.runs[0].tokens, 40);
+  assert.deepEqual(proposal.project.files, files);
+  const supplied = JSON.parse(calls[1].messages.at(-1).content);
+  const original = JSON.parse(calls[0].messages.at(-1).content);
+  const clarifications = result.questions.map(({question}, i) => ({question, answer: valid.answers[i]}));
+  assert.deepEqual(supplied, { ...original, clarifications });
+  assert.deepEqual(proposal.runs[0].clarifications, clarifications);
+  await owner.call(run + "/approve", "POST");
+  assert.equal((await owner.call(url)).project.files["index.html"], "<h1>My school</h1>");
+  await execute({ mode: "learning" }, "Read the heading.");
+  assert.equal(calls.at(-1).tools, undefined);
+  assert.match(calls.at(-1).messages[1].content, /My school/);
+});
+
+test("Text-only questions, stop, retry after failure, stale project, changed connection and project deletion", async t => {
+  const files = { "index.html": "<p>Before</p>" };
+  const { owner, request, url, revision, execute, calls, replies, f } = await editorFixture(t, files);
+  const { run, result } = await execute({ mode: "learning" }, JSON.stringify({ ask_user: { questions: [audience] } }));
+  assert.equal(result.state, "question");
+  assert.equal(calls[0].tools, undefined);
+  await owner.call(run + "/answer", "POST", { questionId: result.questionId, answers: ["My class"] });
+  replies.push("");
+  await owner.call(run + "/execute", "POST");
+  assert.equal((await owner.call(url)).runs.at(-1).state, "failed");
+  const retry = await owner.call(run + "/retry", "POST", {}, 201);
+  replies.push("A hint.");
+  await owner.call(url + "/runs/" + retry.id + "/execute", "POST");
+  assert.equal(JSON.parse(calls.at(-1).messages.at(-1).content).clarifications[0].answer, "My class");
+  const second = await execute({workflow:"plan"}, ask(audience));
+  await owner.call(url, "PATCH", { files, revision });
+  const stale = { questionId: second.result.questionId, answers: ["Staff"] };
+  await owner.call(second.run + "/answer", "POST", stale, 409);
+  await owner.call(second.run + "/stop", "POST");
+  await owner.call(second.run + "/answer", "POST", stale, 409);
+  const third = await execute({}, ask(audience));
+  await owner.call("connections/" + request.connectionId, "PUT", {model: "deepseek-chat", revision:1});
+  await owner.call(third.run + "/answer", "POST", { ...stale, questionId: third.result.questionId }, 409);
+  const invalidated = (await owner.call(url)).runs.at(-1);
+  assert.equal(invalidated.state, "failed");
+  assert(!invalidated.questions);
+  const last = await execute({model:"deepseek-chat"}, ask(audience));
+  await owner.call(url, "DELETE");
+  await owner.call(last.run + "/answer", "POST", { ...stale, questionId: last.result.questionId }, 404);
+  for (const id of [result.id, last.result.id]) {
+    const saved = await f.db().one("SELECT question,clarifications,prompt FROM runs WHERE id=?", id);
+    assert.equal(saved.question, null);
+    assert.equal(saved.clarifications, "[]");
+    assert.equal(saved.prompt, "");
+  }
+});
+
+test("Questions reserve one institutional request, respect policy and release the slot on cancellation", async t => {
+  const f = await fixture(t, true), student = f.client();
+  await f.sign(student, "clarify@example.test");
+  const db = f.db();
+  await db.run("UPDATE institutions SET provider=?,models=?,allowance=1 WHERE id='personal'",
+    f.upstream.origin + "/v1", '["fixture-model"]');
+  const admin = f.client();
+  await f.sign(admin, "clarify-admin@example.test");
+  await f.grant(admin, "clarify-admin@example.test", "admin");
+  await admin.call("admin/provider","PUT",{ provider: f.upstream.origin + "/v1", models:["fixture-model"], apiKey:"fixture-key" });
+  const create = async () => "projects/" + (await student.call("projects","POST",{name:"Class",deploy:false},201)).id;
+  const url = await create(), other = await create();
+  const body = { prompt: "fixture-question", mode: "developer", model: "fixture-model" };
+  const begin = async () => {
+    const {id} = await student.call(url + "/runs","POST",body,201);
+    const run = url + "/runs/" + id;
+    await student.call(run + "/execute","POST");
+    const r = (await student.call(url)).runs.at(-1);
+    assert.equal(r.state,"question");
+    return { run, answers: { questionId:r.questionId, answers:["Staff","Heading"] } };
+  };
+  const first = await begin();
+  await student.call(other + "/runs","POST",body,409);
+  await student.call(first.run + "/stop","POST");
+  const obsolete = await begin();
+  await admin.call("admin/provider","PUT",{
+    provider: f.upstream.origin + "/v1", models:["fixture-model"], apiKey:"fixture-key",
+  });
+  await student.call(obsolete.run + "/answer", "POST", obsolete.answers, 409);
+  assert.equal((await student.call("overview")).usage.used, 0);
+  const {run, answers} = await begin();
+  await db.run("UPDATE institutions SET enabled=0");
+  await student.call(run + "/answer","POST",answers,403);
+  await db.run("UPDATE institutions SET enabled=1,allowance=0");
+  await student.call(run + "/answer","POST",answers,409);
+  await db.run("UPDATE institutions SET allowance=1");
+  await student.call(run + "/answer","POST",answers);
+  await student.call(run + "/execute","POST");
+  assert.equal((await student.call(url)).runs.at(-1).state,"approval");
+  await student.call(run + "/discard","POST");
+  assert.equal((await student.call("overview")).usage.used,1);
+});
+
+test("A batch ID is single-use across rounds and three answered batches are the limit", async t => {
+  const { owner, url, execute, replies } = await editorFixture(t, {"index.html":"<h1>Hi</h1>"});
+  const { run, result } = await execute({}, ask(audience));
+  const original = {questionId:result.questionId, answers:["Staff"]};
+  const seen = new Set();
+  for (let i = 1; i <= 3; i++) {
+    const item = (await owner.call(url)).runs[0];
+    assert.equal(item.state, "question");
+    assert(!seen.has(item.questionId));
+    seen.add(item.questionId);
+    if (i > 1) await owner.call(run + "/answer", "POST", original, 409);
+    await owner.call(run + "/answer", "POST", {questionId:item.questionId, answers:["Staff"]});
+    replies.push(ask({question:"Next decision " + i + "?", options:[]}));
+    await owner.call(run + "/execute","POST");
+  }
+  const end = (await owner.call(url)).runs[0];
+  assert.equal(end.state, "failed");
+  assert.equal(end.clarifications.length, 3);
+  assert(!end.questions);
+  assert.deepEqual(end.changes, {});
 });

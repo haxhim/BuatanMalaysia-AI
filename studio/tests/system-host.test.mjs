@@ -286,3 +286,38 @@ test("Only the verified business callback remains available under /api while pau
   assert.equal((await send(signed)).status, 200);
   await owner.call("/api/system", null, 503);
 });
+
+test("The local Automation timer receives a published enquiry with no browser or polling client", async t => {
+  const isolated = await host(t);
+  const owner = await isolated.guest();
+  const visitor = isolated.client();
+  const {id:projectId} = await owner.call("/api/projects", {name:"Agency", template:"corporate", deploy:true}, 201);
+  const [app] = (await owner.call("/api/system")).apps;
+  const draft = await owner.call("/api/automation", {
+    name:"Agency inbox",
+    nodes:[
+      {id:"start", type:"enquiry", x:0, y:0, config:{projectId}},
+      {id:"save", type:"inbox", x:280, y:0, config:{title:"{{topic}} from {{name}}"}},
+    ],
+    edges:[{from:"start", to:"save", port:"next"}],
+  }, 201);
+  const route = "/api/automation/" + draft.id + "/toggle";
+  const consent = {enabled:true, revision:draft.revision};
+  await owner.call(route, consent, 403, "POST", {"x-forwarded-for":"192.0.2.1"});
+  await owner.call(route, consent);
+  await visitor.call(app.path + "_api", {action:"enquiry",payload:{
+    name:"Aina",topic:"Quote",message:"Need 30 boxes",email:"buyer@example.invalid",
+  }});
+  // Let the real host clock advance without any Studio requests, then
+  // inspect persisted results only after the original process has exited.
+  await new Promise(resolve => setTimeout(resolve, 5600));
+  await isolated.stop();
+  const state = localDatabase(isolated.folder);
+  try {
+    const result = await dbOps(state.DB).all("SELECT title,output,status,inbox FROM automation_runs");
+    assert.equal(result.length, 1);
+    assert.deepEqual({...result[0]}, {title:"Quote from Aina", output:"Need 30 boxes", status:"success", inbox:1});
+  } finally {
+    state.close();
+  }
+});

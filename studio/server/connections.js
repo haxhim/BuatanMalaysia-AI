@@ -119,7 +119,7 @@ export async function saveConnection(
         ]
       : []),
     [
-      "UPDATE runs SET state='failed',charged=0,events=json_insert(events,'$[#]','Failed'),message=?,updated=? WHERE user=? AND connection=? AND state IN ('queued','running') AND connection_revision < (SELECT revision FROM ai_connections WHERE id=?)",
+      "UPDATE runs SET question=NULL,state='failed',charged=0,events=json_insert(events,'$[#]','Failed'),message=?,updated=? WHERE user=? AND connection=? AND state IN ('queued','running','question') AND connection_revision < (SELECT revision FROM ai_connections WHERE id=?)",
       failure,
       now(),
       u.id,
@@ -155,7 +155,7 @@ export async function connectionsRoute(parts, b, ctx) {
         cid,
       ],
       [
-        "UPDATE runs SET state='failed',charged=0,events=json_insert(events,'$[#]','Failed'),message='This AI connection was removed. Choose another connection.',updated=? WHERE user=? AND connection=? AND state IN ('queued','running')",
+        "UPDATE runs SET question=NULL,state='failed',charged=0,events=json_insert(events,'$[#]','Failed'),message='This AI connection was removed. Choose another connection.',updated=? WHERE user=? AND connection=? AND state IN ('queued','running','question')",
         now(),
         u.id,
         cid,

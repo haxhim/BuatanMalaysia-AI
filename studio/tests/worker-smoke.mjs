@@ -19,10 +19,12 @@ const worker = new Miniflare({
   compatibilityFlags: ["nodejs_compat"],
   d1Databases: ["DB"],
   serviceBindings: {
-    ASSETS: async (req) =>
-      new URL(req.url).pathname === "/app-kit.zip"
-        ? new Response(readFileSync("public/app-kit.zip"))
-        : new Response(null, { status: 404 }),
+    ASSETS: async (req) => {
+      const asset = new URL(req.url).pathname;
+      return ["/app-kit.zip", "/automation/docker.zip"].includes(asset)
+        ? new Response(readFileSync("public" + asset))
+        : new Response(null, { status: 404 });
+    },
   },
   bindings: {
     STUDIO_ADMIN_EMAIL: "operator@fixture.invalid",
@@ -55,6 +57,8 @@ try {
         ...(body ? { body: JSON.stringify(body) } : {}),
       },
     );
+    if (route === "automation/docker" && response.ok)
+      return unzipSync(new Uint8Array(await response.arrayBuffer()));
     const data = await response.json();
     assert.equal(
       response.status,
@@ -72,6 +76,21 @@ try {
     models: ["fixture-model"],
   });
   const owner = (await call("learner", "overview")).user;
+  const workflow = await call("learner", "automation", "POST", {
+    name: "Check Worker automation",
+    nodes: [
+      { id: "a", type: "manual", config: {}, x: 0, y: 0 },
+      { id: "b", type: "inbox", config: {title:"Done"}, x: 300, y: 0 },
+    ],
+    edges: [{from:"a", to:"b", port:"next"}],
+  }, 201);
+  assert.equal((await call("learner", "automation")).automatic, false);
+  const result = await call("learner", "automation/" + workflow.id + "/run", "POST",
+    { revision: workflow.revision, input: "Sample" });
+  assert.equal(result.output, "Sample");
+  const preset = await call("learner", "automation/docker", "POST", { workflow });
+  assert(preset["runner.mjs"]);
+  assert.equal(JSON.parse(new TextDecoder().decode(preset["workflow.json"])).language,"ms");
   const connection = await call(
     "learner",
     "connections",
@@ -135,6 +154,17 @@ try {
     { prompt: "Bina kuiz", mode: "developer", model: "fixture-model" },
     201,
   );
+  const questionId = crypto.randomUUID();
+  await db.prepare("UPDATE runs SET state='question',question=? WHERE id=?")
+    .bind(JSON.stringify({ questionId, questions: [{ question: "Tajuk?", options: [] }] }), q.id).run();
+  const answer = { questionId, answers: ["Kuiz"] };
+  const answerRoute = route + "/runs/" + q.id + "/answer";
+  await call("other", answerRoute, "POST", answer, 404);
+  assert.equal((await call("learner", answerRoute, "POST", answer)).id, q.id);
+  await call("learner", answerRoute, "POST", answer, 409);
+  const resumed = (await call("learner", route)).runs.find(r => r.id === q.id);
+  assert.equal(resumed.state, "queued");
+  assert.deepEqual(resumed.clarifications, [{ question: "Tajuk?", answer: "Kuiz" }]);
   await db
     .prepare(
       "UPDATE runs SET state='approval', changes=? WHERE id=? AND user=?",
@@ -300,7 +330,7 @@ try {
   assert.equal((await call("learner", route + "/deployment")).deployment.revision, 2);
   await call("learner", route + "/runs/" + q.id + "/undo", "POST", {}, 409);
   console.log(
-    "Hosted Worker and D1 passed migrations, identity, permissions, model configuration, Malay source, and atomic proposal approval.",
+    "Hosted Worker and D1 passed migrations, identity, permissions, model configuration, Malay source, single-use question answers, and atomic proposal approval.",
   );
 } finally {
   await worker.dispose();

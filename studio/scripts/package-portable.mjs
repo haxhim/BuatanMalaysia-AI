@@ -79,6 +79,7 @@ for (const name of ["install.sh", "install.cmd", "install.ps1"]) {
 await add("docker/studio.Dockerfile", "Dockerfile");
 await add("docker/portable.dockerignore", ".dockerignore");
 await add("docs/VERIFICATION.md");
+await add("docs/AUTOMATION.md");
 files["BuatanMalaysia-AI/package.json"] = strToU8(
   JSON.stringify(
     {

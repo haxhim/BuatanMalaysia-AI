@@ -265,7 +265,10 @@ async function start() {
   if (!user && privatePages.includes(page)) {
     return go("login", { ...continuation(), next: page });
   }
-  if (page === "login" || page === "signup") return accountPage();
+  if (page === "login" || page === "signup") {
+    if (shop) request("cart.get").then(showCartCount).catch(() => {});
+    return accountPage();
+  }
   await renderPage();
 }
 `;
@@ -321,6 +324,35 @@ function productCard(product) {
   link.append(productPhoto(product), details);
   return link;
 }
+function collectionGallery(products) {
+  const controls = byId("gallery-controls");
+  if (!controls || !products.length) return;
+  // Keep the original photograph intact for visual editing. Only the
+  // selected catalogue image is loaded. No autoplay or focus changes.
+  const artwork = byId("collection-art");
+  const pins = byId("product-pins");
+  const slide = byId("object-slide");
+  const name = byId("slide-name");
+  const items = products.slice(0, 3);
+  let index = 0;
+  function move(direction) {
+    const count = items.length + 1;
+    index = (index + direction + count) % count;
+    const product = items[index - 1];
+    artwork.hidden = pins.hidden = byId("collection-label").hidden = !!product;
+    byId("pin-hint").hidden = !!product || !pins.childElementCount;
+    name.hidden = slide.hidden = !product;
+    if (product) {
+      slide.replaceChildren(productPhoto(product, false));
+      name.textContent = product.name + " · " + money(product.price) + " ↗";
+      name.href = slide.href = pageUrl("product", { id: product.id });
+    }
+  }
+  const [previous, next] = controls.querySelectorAll("button");
+  previous.addEventListener("click", () => move(-1));
+  next.addEventListener("click", () => move(1));
+  controls.hidden = false;
+}
 async function catalog() {
   const { products } = await request("shop.catalog");
   const list = byId("product-list");
@@ -339,9 +371,9 @@ async function catalog() {
   if (page === "home") {
     const pins = byId("product-pins");
     for (const [id, x, y] of [
-      ["temu-cup", 14, 71],
-      ["anyam-tote", 50, 39],
-      ["garis-notebook", 81, 81],
+      ["temu-cup", 17, 69],
+      ["anyam-tote", 50, 44],
+      ["garis-notebook", 78, 80],
     ]) {
       const product = products.find((item) => item.id === id);
       if (!product) continue;
@@ -354,6 +386,7 @@ async function catalog() {
       pins.append(link);
     }
     byId("pin-hint").hidden = !pins.childElementCount;
+    collectionGallery(products);
   }
   function render() {
     const term = filter?.value.trim().toLocaleLowerCase(locale) || "";

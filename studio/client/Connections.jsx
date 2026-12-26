@@ -22,22 +22,20 @@ import {
 } from "./ui";
 
 const marks = {
-  buma: "B",
-  openai: "O",
-  anthropic: "A",
-  deepseek: "D",
-  openrouter: "OR",
-  groq: "G",
-  mistral: "M",
+  buma: "/brand/icon.png",
+  openai: "/brand/providers/openai.svg",
+  anthropic: "/brand/providers/anthropic.svg",
+  deepseek: "/brand/providers/deepseek-color.svg",
+  openrouter: "/brand/providers/openrouter.svg",
+  groq: "/brand/providers/groq.svg",
+  mistral: "/brand/providers/mistral-color.svg",
 };
 function ProviderMark({ kind }) {
   return (
     <span className={"provider-mark " + kind} aria-hidden="true">
-      {kind === "chatgpt" ? (
-        <ChatGPTMark />
-      ) : (
-        marks[kind] || <Icon name="braces" />
-      )}
+      {kind === "chatgpt" ? <ChatGPTMark /> : marks[kind] ? (
+        <img src={marks[kind]} width="22" height="22" alt="" />
+      ) : <Icon name="braces" />}
     </span>
   );
 }

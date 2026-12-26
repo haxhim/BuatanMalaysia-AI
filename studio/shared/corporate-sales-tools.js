@@ -1,3 +1,27 @@
+// Keep photo selection local to the current page. The first view works without JavaScript.
+const galleryClient = String.raw`
+const gallery = document.querySelector("[data-gallery]");
+if (gallery) {
+  const scenes = gallery.querySelectorAll("[data-scene]");
+  const views = gallery.querySelectorAll("[data-view]");
+  const number = gallery.querySelector("[data-number]");
+  const caption = gallery.querySelector("[data-caption-text]");
+  let index = 0;
+  function showPhoto(next) {
+    if (!scenes.length) return;
+    index = (next + scenes.length) % scenes.length;
+    scenes.forEach((scene, i) => { scene.hidden = i !== index; });
+    views.forEach(button => button.setAttribute("aria-pressed", String(Number(button.dataset.view) === index)));
+    if (number) number.textContent = String(index + 1).padStart(2, "0");
+    if (caption) caption.textContent = scenes[index].dataset.caption || "";
+  }
+  gallery.querySelectorAll("[data-shift]").forEach(button => {
+    button.addEventListener("click", () => showPhoto(index + Number(button.dataset.shift)));
+  });
+  views.forEach(button => button.addEventListener("click", () => showPhoto(Number(button.dataset.view))));
+}
+`;
+
 export function corporateClient(t) {
   const labels = {
     unavailable: t(
@@ -20,6 +44,7 @@ export function corporateClient(t) {
     "const words = " +
     JSON.stringify(labels, null, 2) +
     ";\n" +
+    galleryClient +
     corporateWorkflow
   );
 }
@@ -168,7 +193,7 @@ export function salesClient(t, lang) {
     choose: t("Choose an edition", "Pilih edisi"),
   };
   return (
-    "const words = " + JSON.stringify(words, null, 2) + ";\n" + salesWorkflow
+    "const words = " + JSON.stringify(words, null, 2) + ";\n" + galleryClient + salesWorkflow
   );
 }
 const salesWorkflow = String.raw`

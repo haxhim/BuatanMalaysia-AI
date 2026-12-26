@@ -49,14 +49,18 @@
   overflow: hidden;
   box-shadow: var(--shadow);
 }
+.template-card .cover {
+  aspect-ratio: 3 / 2;
+  border-bottom: 1px solid var(--line);
+}
 .library-stage {
-  --stage-bg: #ccd1e1;
-  --stage-light: #e6e5ee;
+  --stage-bg: #d9bb8c;
+  --stage-light: #f6ecd0;
   position: relative;
   isolation: isolate;
   display: block;
   width: 100%;
-  aspect-ratio: 2.18;
+  aspect-ratio: 1.65;
   overflow: hidden;
   border: 0;
   border-bottom: 1px solid #1726341a;
@@ -74,8 +78,8 @@
   --stage-light: #ecdbb8;
 }
 .library-system .library-stage {
-  --stage-bg: #abb6cf;
-  --stage-light: #d9dfe8;
+  --stage-bg: #b7b0de;
+  --stage-light: #eeeaff;
 }
 .library-shop .library-stage {
   --stage-bg: #c0bea3;
@@ -95,10 +99,10 @@
     0 2px 6px #1a263020;
 }
 .library-monitor {
-  top: 14%;
-  left: 5.7%;
-  width: 79%;
-  border-radius: 5px 5px 0 0;
+  top: 7%;
+  left: 5%;
+  width: 78%;
+  border-radius: 6px;
   border: 1px solid #16262d45;
 }
 .library-browser-bar {
@@ -116,9 +120,9 @@
   background: #9caba9;
 }
 .library-phone {
-  width: 16.8%;
+  width: 19%;
   max-width: 140px;
-  right: 6%;
+  right: 5%;
   bottom: 6%;
   border-radius: clamp(5px, 0.7vw, 11px);
   border: clamp(2px, 0.25vw, 4px) solid #273136;
@@ -131,14 +135,17 @@
 }
 .library-zoom-icon {
   position: absolute;
-  display: grid;
-  place-items: center;
-  top: 9px;
-  right: 10px;
-  width: 27px;
-  height: 27px;
-  border-radius: 50%;
-  background: #ffffffd9;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  top: 5%;
+  right: 4%;
+  padding: 7px 10px;
+  border-radius: 20px;
+  font-size: .75rem;
+  font-weight: 650;
+  background: #fffffff0;
+  box-shadow: 0 2px 8px #16262d24;
   color: #24342e;
   transition: background 0.15s ease;
 }
@@ -162,8 +169,20 @@
   font: 0.72rem/1.4 var(--mono);
   color: var(--muted);
 }
-.library-kicker span:first-child {
-  color: var(--text);
+.library-grid .library-kicker {
+  font-size: .76rem;
+  font-family: inherit;
+  font-weight: 600;
+}
+.library-grid .library-kicker span:first-child {
+  color: var(--accent);
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.library-grid .library-kicker span:last-child {
+  padding: 3px 8px;
+  background: var(--soft);
+  border-radius: 6px;
 }
 .library-card h2,
 .library-blank h2,
@@ -214,6 +233,12 @@
   color: var(--accent);
   font-size: 0.86rem;
   font-weight: 750;
+}
+.library-grid .library-use {
+  justify-content: space-between;
+  width: 100%;
+  padding: 11px 0 4px;
+  border-top: 1px solid var(--line);
 }
 .library-use:hover,
 .library-nav a:hover {

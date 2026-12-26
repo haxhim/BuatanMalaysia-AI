@@ -17,9 +17,11 @@ import {
   dateText,
 } from "./ui";
 import { websiteCover, websiteGroups } from "./WebsiteTemplates";
+import StudioStart from "./StudioStart";
 import TemplateLibrary, {
   ExportTemplateButton,
   SaveTemplateForm,
+  templatePreview,
 } from "./TemplateLibrary";
 
 export function NewProject({ initial = "blank", close }) {
@@ -256,7 +258,7 @@ function Card({ p, template = false }) {
     template ? newProject(p.template) : nav("project/" + p.id);
   return (
     <article
-      className={template ? "project-card template-card" : "project-card"}
+      className={"project-card" + (template || p.sample ? " template-card" : "")}
     >
       <div ref={cover} className={"cover cover-" + p.template}>
         {markup ? (
@@ -277,8 +279,8 @@ function Card({ p, template = false }) {
           <img
             alt=""
             src={
-              p.template === "system"
-                ? "/art/previews/system-" + lang + "-desktop.webp"
+              template || p.sample || p.template === "system"
+                ? templatePreview(p.template, lang, "desktop")
                 : "/art/" + p.template + ".webp"
             }
           />
@@ -291,10 +293,10 @@ function Card({ p, template = false }) {
             t(template ? "Use template" : "Open project") + " " + displayName
           }
         >
-          <span className="cover-tag">
+          {!template && !p.sample && <span className="cover-tag">
             <Icon name={info.icon} size={12} />
             {t(info.kind)}
-          </span>
+          </span>}
         </button>
       </div>
       <div className="card-copy">
@@ -425,65 +427,11 @@ export function AssignmentList({ compact = false }) {
   );
 }
 export function Dashboard() {
-  const { t, data, lang, newProject } = useStudio();
+  const { t, data, newProject } = useStudio();
   const guest = data.user.role === "guest";
   return (
     <>
-      <PageHead
-        title={t("Workspace overview")}
-        sub={
-          guest
-            ? t("Welcome to your project studio.")
-            : t("Welcome back,") + " " + data.user.name.split(" ")[0] + "."
-        }
-        action={
-          <span className="today">
-            <Icon name="calendar" size={15} />
-            {new Intl.DateTimeFormat(lang === "ms" ? "ms-MY" : "en-GB", {
-              weekday: "short",
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            }).format(new Date())}
-          </span>
-        }
-      />
-      <section className="hero">
-        <div className="hero-copy">
-          <div className="hero-label">
-            <i />
-            {t("AI project builder")}
-          </div>
-          <h2>
-            {t("Build Locally.")}
-            <br />
-            <em>{t("Innovate Globally.")}</em>
-          </h2>
-          <div className="hero-actions">
-            <Btn
-              icon="plus"
-              variant="coral"
-              onClick={() => newProject("blank")}
-            >
-              {t("Create project")}
-            </Btn>
-            {guest && (
-              <a href="#/connections" className="hero-link">
-                <Icon name="key" size={16} />
-                {t(
-                  data.connections.length
-                    ? "Manage connections"
-                    : data.chatGPT ? "Connect ChatGPT or an API key" : "Use my own API key",
-                )}
-              </a>
-            )}
-            <a href="#/templates" className="hero-link">
-              <Icon name="templates" size={16} />
-              {t("Browse templates")}
-            </a>
-          </div>
-        </div>
-      </section>
+      <StudioStart key={data.user.id} />
       <section className="recent">
         <div className="section-head">
           <div>
@@ -498,12 +446,10 @@ export function Dashboard() {
               <span className="sample-tag">{t("Guest workspace")}</span>
             )}
           </div>
-          <LinkBtn
-            to={data.projects.length ? "projects" : "templates"}
-            icon="right"
-          >
-            {t(data.projects.length ? "View all projects" : "Browse templates")}
-          </LinkBtn>
+          <div className="start-links">
+            {data.projects.length > 0 && <LinkBtn to="projects">{t("View all projects")}</LinkBtn>}
+            <Btn icon="plus" onClick={() => newProject("blank")}>{t("Create project")}</Btn>
+          </div>
         </div>
         {data.projects.length ? (
           <div className="card-grid">
@@ -520,7 +466,7 @@ export function Dashboard() {
           </>
         )}
       </section>
-      <div className="dashboard-lower">
+      {(!guest || data.classrooms.length > 0 || data.assignments.length > 0) && <div className="dashboard-lower">
         <section className="surface">
           <div className="panel-head">
             <span className="tile blue">
@@ -545,8 +491,8 @@ export function Dashboard() {
           </div>
           <AssignmentList compact />
         </section>
-      </div>
-      <Resources />
+      </div>}
+      {!guest && <Resources />}
     </>
   );
 }

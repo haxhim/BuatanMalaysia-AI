@@ -1,0 +1,19 @@
+services:
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      automation:
+        condition: service_healthy
+    environment:
+      BUMA_DOMAIN: ${BUMA_DOMAIN:?Set BUMA_DOMAIN to the public hostname}
+    ports:
+      - "${BUMA_HTTP_PORT:-80}:80"
+      - "${BUMA_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - gateway-data:/data
+      - gateway-config:/config
+volumes:
+  gateway-data:
+  gateway-config:

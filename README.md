@@ -8,11 +8,15 @@ Build and edit websites in your browser, in English or Malay. Your projects and 
 
 ## What you need
 
-A Mac, Windows or Linux laptop, Git, a web browser and an internet connection for setup. Studio uses Docker and Docker Compose. The installer sets them up on supported systems. Node.js and SQLite are included.
+You need a Mac, Windows or Linux computer, a web browser and an internet connection for setup. The website installer checks for Git and helps install it if needed. Studio sets up Docker and Docker Compose on supported systems. Node.js and SQLite are included.
 
 ## Install on your computer
 
-Clone the official Studio repository from Terminal or PowerShell.
+Choose **Install Studio** on the Buma AI website. Download the setup file for your operating system and follow the prompts. Your computer may ask for administrator approval, developer tools or a restart. If Windows requests a restart, run setup again afterwards.
+
+### Manual installation with Git
+
+If you prefer to use Terminal or PowerShell, clone the official Studio repository.
 
 ~~~sh
 git clone https://github.com/haxhim/BuatanMalaysia-AI.git
@@ -26,7 +30,7 @@ If you already have a checkout, open that folder. Run the install command below 
 | Mac or Linux | `sh ./install.sh` | `sh ./install.sh off` | `sh ./install.sh start` |
 | Windows | `.\install.cmd` | `.\install.cmd off` | `.\install.cmd start` |
 
-When Studio is ready, open the address printed in the terminal. It is usually [http://127.0.0.1:4173](http://127.0.0.1:4173/). Choose a template to create your first project. To edit with AI, open **AI connections**. Choose **Continue with ChatGPT** to use an eligible ChatGPT plan, or add a provider API key.
+When Studio is ready, open the address printed in the terminal. It is usually [http://127.0.0.1:4173](http://127.0.0.1:4173/). Describe your idea on the dashboard or choose a project template. You can review and change your prompt in the builder before sending it to AI. To edit with AI, open **AI connections**. Choose **Continue with ChatGPT** to use an eligible ChatGPT plan, or add a provider API key.
 
 ## Use your ChatGPT subscription
 
@@ -116,6 +120,12 @@ Choose **Buma AI** in AI connections to use a Buma key with `https://platform.bu
 Open **Activities** to try an activity. Mark it complete to save progress, or select **Build with AI** to open the activity source with a suggested message. Select **Deploy this project when created** to publish on your Studio host. The generated project uses the language selected at creation. Your private dashboard records stay separate. Each activity starts fresh when you reload it.
 
 Choose **Add from GitHub or file** for a public repository or a local `buma.json`. Review the source and contents before installation. Only validated module data is imported. Studio supplies the interactive tools and never executes code downloaded from a module repository. Once installed, the dashboard and project templates work without GitHub. Use **Installed** to disable a module without losing its data. Removing a module deletes its dashboard and progress, while projects and published apps remain independent.
+
+## Automate a workflow
+
+Open [Buma Automation](http://127.0.0.1:4173/?lang=en#/automation) at your Studio port. Select **Templates** to search 80 ready-made workflows in English and Malay. Choose **No AI needed** to work locally, or use **Build with AI** to design a workflow with your linked provider. Test with sample data before activating a schedule or watching a live project. The [Automation guide](studio/docs/AUTOMATION.md) explains triggers, inbox results and background AI permissions.
+
+To keep a workflow running with your laptop off, select **Docker** on its canvas. Extract the ZIP on your VPS and run `docker compose up -d --build --wait` there. The package includes a standalone runner and an optional Ansible playbook. Schedules can stay private. New orders and enquiries in this separate deployment require an authenticated event sender. Read the deployment instructions in the ZIP before connecting a public hostname or an AI provider.
 
 ## Work with code
 

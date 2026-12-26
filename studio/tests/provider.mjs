@@ -221,7 +221,36 @@ export async function startTestProvider(port = 0) {
       await new Promise((r) => setTimeout(r, 500));
     const inline = b.tools?.some(t => t.function?.name === "replace_selection");
     const edits = b.tools?.some(t => t.function?.name === "propose_files");
-    const message = inline
+    const clarify = typeof input === "string" && input.startsWith('{"instruction":"fixture-question') &&
+      !JSON.parse(input).clarifications;
+    const design = b.messages?.[0]?.content?.includes("Design a Buma Automation workflow");
+    const automation = b.messages?.[0]?.content?.includes("Transform text for one workflow step");
+    const message = design ? {
+      role: "assistant", content: JSON.stringify({
+        name: JSON.parse(input).workflow ? "Updated request sorter" : "AI summary",
+        nodes: [
+          {id:"request",type:"manual",config:{}},
+          {id:"summarise",type:"ai",config:{prompt:"Summarise {{text}}"}},
+          {id:"receive",type:"inbox",config:{title:"Summary for review"}},
+        ],
+        edges: [
+          {from:"request",to:"summarise",port:"next"},
+          {from:"summarise",to:"receive",port:"next"},
+        ],
+      }),
+    } : automation ? {role:"assistant",content:"Summary of the sample request."} : clarify && !b.tools ? {
+      role: "assistant",
+      content: JSON.stringify({ ask_user: { questions: [{ question: "What kind of hint?", options: [] }] } }),
+    } : clarify && b.tools?.some(t => t.function?.name === "ask_user") ? {
+      role: "assistant", content: null,
+      tool_calls: [{
+        id: "ask", type: "function",
+        function: { name: "ask_user", arguments: JSON.stringify({questions: [
+          {question: "Who can view attendance?", options: ["Teachers", "Everyone"]},
+          {question: "What should the heading say?", options: []},
+        ]}) },
+      }],
+    } : inline
       ? {
           role: "assistant", content: null,
           tool_calls: [{

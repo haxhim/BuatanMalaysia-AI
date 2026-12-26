@@ -1,0 +1,8 @@
+services:
+  automation:
+    environment:
+      BUMA_AI_FILE: /run/secrets/provider
+    secrets: [provider]
+secrets:
+  provider:
+    file: ./provider.json

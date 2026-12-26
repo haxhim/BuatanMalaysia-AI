@@ -1,4 +1,23 @@
 // Shared document structure for the editable member and shop starter files.
+const strokes = {
+  menu: "M3 8h18M3 16h18",
+  cart: "M4.5 7h15l1 14h-17z M8 9V6a4 4 0 0 1 8 0v3",
+  account: "M20 21a8 8 0 0 0-16 0M16.25 7.2a4.25 4.25 0 1 1-8.5 0 4.25 4.25 0 0 1 8.5 0",
+  next: "M3 12h18m-7-7 7 7-7 7",
+  back: "M21 12H3m7-7-7 7 7 7",
+  location: "M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z",
+};
+export const icon = (name) =>
+  `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${strokes[name]}"/></svg>`;
+
+// A folded strip of pandan for the shop and a radial printing block for the club.
+const weave = `<svg class="shop-symbol" aria-hidden="true" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.1">
+  <path d="M20 2 38 20 20 38 2 20Z M20 9 31 20 20 31 9 20Z M11 11l18 18m0-18L11 29M20 2v36M2 20h36"/>
+</svg>`;
+const rosette = `<svg class="club-symbol" aria-hidden="true" viewBox="-20 -20 40 40" fill="currentColor">
+  ${Array.from({length:12},(_,i)=>`<path transform="rotate(${i*30})" d="M0-4Q-7-20 0-20T0-4Z"/>`).join("")}
+</svg>`;
+
 export const pagePath = (from, to) => {
   if (to === "home") return from === "home" ? "./" : "../";
   return (from === "home" ? "pages/" : "") + to;
@@ -27,12 +46,8 @@ export function layout(language, kind) {
       ? [
           link("catalog", t("Collection", "Koleksi")),
           link("materials", t("Materials & care", "Bahan & penjagaan")),
-          link(
-            "cart",
-            t("Cart", "Troli") + ' <span data-cart-count class="cart-count" hidden></span>',
-          ),
           link("orders", t("My orders", "Pesanan saya"), 'data-auth="member" hidden'),
-          link("login", t("Log in", "Log masuk"), 'data-auth="guest"'),
+          link("login", icon("account")+t("Log in", "Log masuk"), 'data-auth="guest"'),
           `<button type="button" class="nav-button" data-logout data-auth="member" hidden>${t("Log out", "Log keluar")}</button>`,
         ]
       : [
@@ -53,8 +68,9 @@ export function layout(language, kind) {
           `<button type="button" class="nav-button" data-logout data-auth="member" hidden>${t("Log out", "Log keluar")}</button>`,
         ];
     const wordmark = shop
-      ? '<span class="shop-name">Kedai <i>Rona</i></span>'
-      : '<span class="club-symbol" aria-hidden="true"><i></i><i></i><i></i></span><span>Ruang Reka</span>';
+      ? weave+'<span class="shop-name">Kedai <i>Rona</i></span>'
+      : rosette+'<span>Ruang Reka</span>';
+    const cart = shop ? link("cart", icon("cart") + `<span>${t("Cart", "Troli")}</span> <span data-cart-count class="cart-count" hidden></span>`, 'class="cart-link"') : "";
     const footerLinks = shop
       ? [
           link("catalog", t("Browse all objects", "Semua barangan")),
@@ -80,8 +96,9 @@ export function layout(language, kind) {
   <header class="top">
     <div class="wrap row">
       <a class="brand" aria-label="${brand}" href="${pagePath(page, "home")}">${wordmark}</a>
-      <button id="menu-toggle" class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-navigation"><span aria-hidden="true">☰</span>${t("Menu", "Menu")}</button>
+      <button id="menu-toggle" class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-navigation">${icon("menu")}<span>Menu</span></button>
       <nav id="site-navigation" aria-label="${t("Main navigation", "Navigasi utama")}">${nav.join("\n        ")}</nav>
+      ${cart}
     </div>
   </header>
   <main id="main">${body}</main>
@@ -114,6 +131,7 @@ export function layout(language, kind) {
     <div class="wrap form-page">
       <aside class="form-aside"><img src="${shop ? "/art/member-shop/tote.webp" : "/art/member-shop/batik.webp"}" alt="${shop ? t("Detail of a handwoven tote bag.", "Perincian beg anyaman.") : t("Wax lines on indigo fabric in a batik workshop.", "Garisan lilin pada kain indigo di bengkel batik.")}"></aside>
       <section class="form-panel">
+        <p class="eyeline">${shop ? t("Shop account","Akaun kedai") : t("Club membership","Keahlian kelab")}</p>
         <h1>${title}</h1>
         <p>${
           shop

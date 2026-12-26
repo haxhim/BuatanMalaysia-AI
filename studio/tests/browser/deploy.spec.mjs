@@ -81,3 +81,57 @@ test("The template catalog, Deploy panel and corporate contact inbox work end to
   await expect(dialog.getByText("Draft", { exact: true })).toBeVisible();
   expect((await live.goto(url)).status()).toBe(404);
 });
+
+test("Published starters switch photos and sample documents in both languages", async ({
+  page,
+  baseURL,
+}) => {
+  for (const lang of ["en", "ms"]) {
+    const headers = {
+      origin: baseURL,
+      "x-studio-request": "1",
+      "x-studio-language": lang,
+    };
+    await page.request.post("/api/auth/guest", { headers, data: {} });
+    await page.setViewportSize(
+      lang === "ms" ? { width: 375, height: 812 } : { width: 1280, height: 840 },
+    );
+    for (const template of ["corporate", "sales", "system"]) {
+      const response = await page.request.post("/api/projects?lang=" + lang, {
+        headers,
+        data: { name: template + " " + lang, template, deploy: true },
+      });
+      expect(response.status()).toBe(201);
+      const { id } = await response.json();
+      const info = await page.request.get("/api/projects/" + id + "/deployment", { headers });
+      const { deployment } = await info.json();
+      await page.goto(deployment.path);
+      const frame = page.frameLocator("#published-app");
+      await expect(frame.locator("html")).toHaveAttribute("lang", lang);
+      if (template === "system") {
+        const brief = frame.locator('[data-example="1"]');
+        await brief.click();
+        await expect(brief).toHaveAttribute("aria-pressed", "true");
+        await expect(frame.locator("#sample-title")).toHaveText(
+          lang === "ms" ? "Ringkasan pagi." : "The morning brief.",
+        );
+      } else {
+        const photo = frame.locator("[data-scene]:visible");
+        await expect(photo).toHaveCount(1);
+        if (template === "corporate") {
+          await frame.locator('[data-shift="-1"]').click();
+          await expect(frame.locator("[data-number]")).toHaveText("03");
+          await expect(photo.locator("img")).toHaveAttribute("alt", /^(Engineers|Jurutera)/);
+          await frame.locator('[data-shift="1"]').click();
+          await expect(frame.locator("[data-number]")).toHaveText("01");
+        } else {
+          const detail = frame.locator('[data-view="1"]');
+          await detail.click();
+          await expect(detail).toHaveAttribute("aria-pressed", "true");
+          await expect(photo).toHaveAttribute("alt", /^(Close-up|Tekstur dekat)/);
+          await expect(frame.locator(".hero-price[data-starting-price]")).toContainText("RM");
+        }
+      }
+    }
+  }
+});

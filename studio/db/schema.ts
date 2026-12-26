@@ -15,6 +15,7 @@ export const institutions = sqliteTable("institutions", {
   name: text().notNull(),
   allowance: integer().notNull().default(30),
   provider: text().notNull().default("https://api.openai.com/v1"),
+  providerRevision: integer("provider_revision").notNull().default(0),
   secret: text(),
   models: text().notNull().default("[]"),
   enabled: integer().notNull().default(1),
@@ -150,6 +151,8 @@ export const runs = sqliteTable(
     workflow: text().notNull().default("build"),
     target: text(),
     checkpoint: text(),
+    question: text(),
+    clarifications: text().notNull().default("[]"),
     state: text().notNull(),
     events: text().notNull(),
     message: text().notNull().default(""),
@@ -260,6 +263,7 @@ export const appOrders = sqliteTable(
     created: integer().notNull(),
   },
   (t) => [
+    index("app_order_events").on(t.project, t.stage, t.created),
     uniqueIndex("app_order_request").on(
       t.project,
       t.stage,
@@ -305,7 +309,7 @@ export const enquiries = sqliteTable("app_enquiries", {
   message: text().notNull(),
   created: integer().notNull(),
   version: integer().notNull().default(1),
-});
+}, (t) => [index("app_enquiry_events").on(t.project, t.stage, t.created)]);
 export const appRecords = sqliteTable(
   "app_records",
   {
@@ -444,3 +448,44 @@ export const businessMessages = sqliteTable("business_messages", {
   reply: text(),
   auto: integer().notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.integration, t.id] })]);
+
+// Workflows are private Studio data. The scheduler advances its cursor in
+// the same transaction that claims a run, before any model request.
+export const automationWorkflows = sqliteTable("automation_workflows", {
+  id: text().primaryKey(),
+  owner: text().notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text().notNull(),
+  nodes: text().notNull(),
+  edges: text().notNull(),
+  enabled: integer().notNull().default(0),
+  revision: integer().notNull().default(1),
+  updated: integer().notNull(),
+  due: integer(),
+  cursorTime: integer("cursor_time"),
+  cursorRow: integer("cursor_row"),
+  connection: text(),
+  connectionRevision: integer("connection_revision"),
+  model: text(),
+  language: text().notNull().default("en"),
+}, (t) => [
+  index("automation_owner").on(t.owner, t.updated),
+  index("automation_due").on(t.enabled, t.due),
+]);
+
+export const automationRuns = sqliteTable("automation_runs", {
+  id: text().primaryKey(),
+  workflow: text().notNull().references(() => automationWorkflows.id, { onDelete: "cascade" }),
+  revision: integer().notNull(),
+  trigger: text().notNull(),
+  automatic: integer().notNull(),
+  status: text().notNull(),
+  created: integer().notNull(),
+  output: text().notNull().default(""),
+  title: text().notNull().default(""),
+  inbox: integer().notNull().default(0),
+  error: text().notNull().default(""),
+  steps: text().notNull().default("[]"),
+}, (t) => [
+  index("automation_history").on(t.workflow, t.created),
+  uniqueIndex("automation_active").on(t.workflow).where(sql`status = 'running'`),
+]);

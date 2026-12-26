@@ -95,3 +95,23 @@ kit["README.md"] = strToU8(
 const kitArchive = zipSync(kit, { level: 6 });
 await writeFile("public/app-kit.zip", kitArchive);
 await buildVisualExample(kitArchive);
+
+// The standalone runner and its deployment files load only during a Docker export.
+const runner = await build({
+  entryPoints: ["scripts/automation-runner.mjs"],
+  bundle: true,
+  platform: "node",
+  format: "esm",
+  target: "node24",
+  write: false,
+  minifySyntax: true,
+});
+const automationKit = {
+  "runner.mjs": runner.outputFiles[0].contents,
+  LICENSE: new Uint8Array(await readFile("../LICENSE")),
+};
+for (const name of ["Dockerfile", "compose.yaml", "compose.live.yaml", "compose.ai.yaml",
+  "Caddyfile", ".dockerignore", "deploy.yml", "README.md"]) {
+  automationKit[name] = new Uint8Array(await readFile("docker/automation/" + name));
+}
+await writeFile("public/automation/docker.zip", zipSync(automationKit, { level: 6 }));

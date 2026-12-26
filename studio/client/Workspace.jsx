@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Database } from "lucide-react";
+import { ArrowUp, CloudCheck, Database, FileJson, Image as ImageIcon, ShoppingBag } from "lucide-react";
 import {
   useStudio,
   Icon,
@@ -22,6 +22,7 @@ import {
 import { Preview } from "./Preview";
 import { VisualPreview } from "./VisualPreview";
 import { useVisualDraft } from "./visual-draft";
+import { AgentQuestion, AnswerHistory } from "./AgentQuestion";
 import { ThinkingRobot } from "./ThinkingRobot";
 import { CoachWelcome, ModeButtons, projectCoach } from "./ModuleBuilder";
 import { ProjectSearch } from "./ProjectSearch";
@@ -32,6 +33,7 @@ import { DeploymentPanel } from "./DeploymentPanel";
 import { ProjectDatabase } from "./ProjectDatabase";
 import { ManageUsage, planStatus } from "./ChatGPT";
 import { ConnectionEditor, connectionName } from "./Connections";
+import "./workspace-design.css";
 
 // Only an exact, short insertion can be accepted from the editor with Tab.
 // Long suggestions and all replacements still use the full review dialog.
@@ -48,10 +50,53 @@ function suggestionFor(run, source, path) {
 }
 
 const starters = [
-  "Build a membership portal.",
-  "Create a product catalog.",
-  "Help me understand this programming error.",
+  ["Build a membership portal.", "users"],
+  ["Create a product catalog.", "shop"],
+  ["Help me understand this programming error.", "code"],
 ];
+
+function SourceIcon({ path }) {
+  const props = { size: 15, "aria-hidden": true, strokeWidth: 1.7 };
+  if (assetType(path)?.startsWith("image/")) return <ImageIcon {...props} />;
+  if (path.endsWith(".json")) return <FileJson {...props} />;
+  return <Icon name={path.endsWith(".md") ? "text" : path.endsWith(".css") ? "braces" : "file"} size={15} />;
+}
+
+// Keep a file's full path as its accessible name, even inside a folder.
+function ProjectFiles({ paths, current, select }) {
+  const folders = new Map([["", []]]);
+  for (const path of paths) {
+    const folder = path.slice(0, path.lastIndexOf("/") + 1);
+    if (!folders.has(folder)) folders.set(folder, []);
+    folders.get(folder).push(path);
+  }
+  function row(path) {
+    return (
+      <button key={path} type="button" title={path} aria-label={path}
+        aria-current={path === current ? "true" : undefined}
+        className="source-file" onClick={() => select(path)}>
+        <SourceIcon path={path} />
+        <span>{path.split("/").at(-1)}</span>
+      </button>
+    );
+  }
+  return (
+    <div className="source-tree">
+      {folders.get("").map(row)}
+      {[...folders].map(([folder, paths]) => folder && (
+        <details open key={folder}>
+          <summary title={folder}>
+            <Icon name="right" size={13} />
+            <Icon name="projects" size={15} />
+            <span>{folder.slice(0, -1)}</span>
+          </summary>
+          <div>{paths.map(row)}</div>
+        </details>
+      ))}
+    </div>
+  );
+}
+
 export function Workspace({ id, standalone = false, showDeployment = false, initialRequest = null }) {
   const { t, data, lang, refresh, guard: guardRef } = useStudio(),
     path = "projects/" + id;
@@ -63,7 +108,7 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
   const [view, setView] = useState("build"),
     [smallPane, setSmall] = useState("chat"),
     [rail, setRail] = useState(false),
-    [ratio, setRatio] = useState(42),
+    [ratio, setRatio] = useState(36),
     [mobile, setMobile] = useState(false),
     [reload, setReload] = useState(0);
   const [file, setFile] = useState("index.html"),
@@ -90,6 +135,8 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
     chatEnd = useRef(null),
     paneRef = useRef(null),
     savingRef = useRef(false),
+    readSequence = useRef(0),
+    actionLock = useRef(false),
     mounted = useRef(true);
   const dirty = !!p && JSON.stringify(p.files) !== JSON.stringify(files);
   const [visualPending, setVisualPending] = useState(false);
@@ -133,36 +180,40 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
   }, [lang, path, p?.sample]);
   const active =
     runs.findLast?.((r) =>
-      ["queued", "running", "approval"].includes(r.state),
+      ["queued", "running", "question", "approval"].includes(r.state),
     ) ||
     [...runs]
       .reverse()
-      .find((r) => ["queued", "running", "approval"].includes(r.state));
+      .find((r) => ["queued", "running", "question", "approval"].includes(r.state));
   const log = useCallback(
     (kind, text) =>
       setLogs((l) => [...l.slice(-99), { kind, text, time: Date.now() }]),
     [],
   );
   const read = useCallback(
-    (replace = false) => api(path).then((result) => {
-      if (!mounted.current) return;
-      setRuns(result.runs);
-      if (replace) {
-        setP(result.project);
-        setTabs(old => old.filter(name => Object.hasOwn(result.project.files, name)));
-        setFiles(result.project.files);
-        setMode((m) =>
-          result.project.modes.includes(m) ? m : result.project.modes[0] || "",
-        );
-        setFile((f) =>
-          Object.hasOwn(result.project.files, f)
-            ? f
-            : Object.keys(result.project.files)[0],
-        );
-      }
-      setLoadErr("");
-      return result;
-    }),
+    (replace = false) => {
+      const sequence = ++readSequence.current;
+      return api(path).then(result => {
+        if (!mounted.current) return;
+        // A slow progress poll must not restore a consumed or cancelled batch.
+        if (sequence === readSequence.current) setRuns(result.runs);
+        if (replace) {
+          setP(result.project);
+          setTabs(old => old.filter(name => Object.hasOwn(result.project.files, name)));
+          setFiles(result.project.files);
+          setMode((m) =>
+            result.project.modes.includes(m) ? m : result.project.modes[0] || "",
+          );
+          setFile((f) =>
+            Object.hasOwn(result.project.files, f)
+              ? f
+              : Object.keys(result.project.files)[0],
+          );
+        }
+        setLoadErr("");
+        return result;
+      });
+    },
     [path],
   );
   useEffect(() => {
@@ -173,12 +224,31 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
     };
   }, [read]);
   useEffect(() => {
-    if (active?.state !== "running" && active?.state !== "queued") return;
-    const timer = setInterval(
-      () => read().catch((e) => setError(e.message)),
-      900,
-    );
-    return () => clearInterval(timer);
+    const waiting = active?.state === "question";
+    if (!waiting && active?.state !== "running" && active?.state !== "queued") return;
+    let checking = false;
+    const sync = async () => {
+      if (checking || (waiting && (document.hidden || actionLock.current))) return;
+      checking = true;
+      try {
+        // Refresh runs only. A CLI response must never replace a local draft.
+        await read();
+      } catch (e) {
+        setError(e.message);
+      } finally {
+        checking = false;
+      }
+    };
+    const timer = setInterval(sync, waiting ? 5000 : 900);
+    if (waiting) {
+      window.addEventListener("focus", sync);
+      document.addEventListener("visibilitychange", sync);
+    }
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, [active?.id, active?.state, read]);
   useEffect(() => {
     guardRef.current = dirty || visualPending
@@ -197,8 +267,9 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
     };
   }, [dirty, visualPending, guardRef, t]);
   useEffect(() => {
-    if (runs.length) chatEnd.current?.scrollIntoView({ block: "nearest" });
-  }, [runs.length, active?.state]);
+    if (runs.length && !modal && active?.state !== "question")
+      chatEnd.current?.scrollIntoView({ block: "nearest" });
+  }, [runs.length, active?.state, modal]);
   const revision = p?.revision;
   const save = useCallback(async () => {
     if (visualPendingRef.current) {
@@ -230,6 +301,7 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
   }, [dirty, files, revision, path, refresh, log]);
   useEffect(() => {
     const listener = (e) => {
+      if (e.target.closest?.(".agent-question, dialog")) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         save();
@@ -250,7 +322,34 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
     await api(path + "/runs/" + rid + "/execute", "POST");
     const updated = await read();
     await refresh();
-    return updated?.runs.find(run => run.id === rid);
+    const finished = updated?.runs.find(run => run.id === rid);
+    if (finished?.state === "question") setSmall("chat");
+    if (finished && ["complete", "inline"].includes(finished.workflow)) {
+      if (finished.state === "approval" &&
+          (finished.workflow === "inline" || !suggestionFor(finished, files[file], file))) {
+        setChangeRun(finished);
+        setModal(open => open || "changes");
+      } else if (finished.state === "failed") setError(finished.message);
+    }
+  };
+  const questionAction = async (run, answers) => {
+    if (actionLock.current || sending) return;
+    actionLock.current = true;
+    setSending(true);
+    setError("");
+    try {
+      const result = await api(path + "/runs/" + run.id + (answers ? "/answer" : "/stop"),
+        "POST", answers ? { questionId: run.questionId, answers } : {});
+      await read();
+      if (answers) await execute(result.id);
+      else await refresh();
+    } catch (e) {
+      setError(e.message);
+      await read().catch(() => {});
+    } finally {
+      actionLock.current = false;
+      setSending(false);
+    }
   };
   const completion = React.useMemo(() =>
     active?.revision === p?.revision && !dirty && !applying
@@ -328,13 +427,7 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
         setAttachments([]);
       }
       await read();
-      const finished = await execute(result.id);
-      if (target && finished?.state === "approval") {
-        if (!complete || !suggestionFor(finished, files[target.path], target.path)) {
-          setChangeRun(finished);
-          setModal("changes");
-        }
-      } else if (target && finished?.state === "failed") setError(finished.message);
+      await execute(result.id);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -396,7 +489,7 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
   if (inline && (view !== "code" || inline.target.path !== file || files[file] !== inline.source || mode !== "developer"))
     setInline(null);
   useEffect(() => {
-    if (view !== "code" || modal || standalone || !p || applying) return;
+    if (view !== "code" || modal || standalone || !p || applying || active?.state === "question") return;
     const shortcut = e => {
       if (e.isComposing || e.repeat) return;
       if (e.altKey && !e.metaKey && !e.ctrlKey && e.code === "Backslash" &&
@@ -528,23 +621,31 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
           <Icon name="ai" size={17} />
         </span>
         <h2>{t("AI assistant")}</h2>
-        <span className="mini-mode">
-          {t(modes[mode] || "No AI assistance")}
-        </span>
+        <label className="ws-select ws-mode" title={t("Operating mode")}>
+          <Icon name="layers" size={15} />
+          <select
+            aria-label={t("Operating mode")}
+            value={mode}
+            onChange={(e) => setMode(e.target.value)}
+            disabled={!p.modes.length}
+          >
+            {!p.modes.length && <option value="">{t("No AI assistance")}</option>}
+            {p.modes.map((k) => <option key={k} value={k}>{t(modes[k])}</option>)}
+          </select>
+          <Icon name="down" size={14} />
+        </label>
       </div>
       <div className="conversation">
         {!runs.length ? coach ? <CoachWelcome coach={coach} mode={mode} choose={text=>{setPrompt(text);draftRef.current?.focus()}}/> : (
           <div className="chat-welcome">
-            <div className="big-symbol">
-              <Icon name="ai" size={27} />
-            </div>
+            <div className="welcome-buma" aria-hidden="true" />
             <h2>{t("What are we building?")}</h2>
             <p>
               {(p.sample ? t(p.description) : p.description) ||
                 t("Describe your idea or choose a starting point.")}
             </p>
             <div className="prompts">
-              {starters.map((s) => (
+              {starters.map(([s, icon]) => (
                 <button
                   key={s}
                   onClick={() => {
@@ -552,15 +653,18 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
                     draftRef.current?.focus();
                   }}
                 >
-                  <Icon name="chat" size={14} />
-                  {t(s)}
+                  <span className={"starter-icon " + icon}>
+                    {icon === "shop" ? <ShoppingBag size={17} strokeWidth={1.7} aria-hidden="true" /> : <Icon name={icon} size={17} />}
+                  </span>
+                  <span>{t(s)}</span>
+                  <Icon name="launch" size={16} />
                 </button>
               ))}
             </div>
           </div>
         ) : (
           runs.map((r) => (
-            <article className="turn" key={r.id}>
+            <article className="turn" key={r.id} data-state={r.state}>
               <div className="bubble">
                 <small>{t("You")}{r.mode === "developer" && r.workflow !== "build" && " · " + t(workflows[r.workflow])}</small>
                 <p>{r.prompt}</p>
@@ -572,11 +676,18 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
                 <b>
                   {r.state === "queued" || r.state === "running" ? <ThinkingRobot /> : <Icon name="ai" size={15} />}
                   BuatanMalaysia AI
+                  {r.id === active?.id && r.mode !== mode && modes[r.mode] && (
+                    <small>{t(modes[r.mode])}</small>
+                  )}
                 </b>
+                <AnswerHistory items={r.clarifications} />
                 {r.message && <p>{t(r.message)}</p>}
                 {r.state === "failed" && r.message?.startsWith("ChatGPT usage limit reached.") && <ManageUsage />}
                 <details open={["running", "queued"].includes(r.state)}>
-                  <summary><span aria-live="polite">{t(r.events.at(-1) || r.state)}</span></summary>
+                  <summary>
+                    <Icon name="right" size={14} />
+                    <span aria-live="polite">{t(r.events.at(-1) || r.state)}</span>
+                  </summary>
                   <ul>
                     {r.events.map((ev, i) => (
                       <li key={i}>{t(ev)}</li>
@@ -591,6 +702,16 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
                     </small>
                   )}
                 </details>
+                {r.state === "question" && (
+                  <AgentQuestion key={r.questionId} run={r} busy={sending}
+                    blocked={r.revision !== p.revision
+                      ? "The project or AI connection changed. Start a new instruction."
+                      : dirty || visualPending || saving || visualJournal.uploading
+                        ? "Resolve your unsaved edits before answering. Saving changes requires a new instruction."
+                        : ""}
+                    onAnswer={answers => questionAction(r, answers)}
+                    onStop={() => questionAction(r)} />
+                )}
                 {Object.keys(r.changes).length > 0 && (
                   <button
                     className="text-btn"
@@ -599,8 +720,8 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
                       setModal("changes");
                     }}
                   >
-                    {t("Inspect file changes")} ({Object.keys(r.changes).length}
-                    )
+                    <Icon name="file" size={15} />
+                    {t("Inspect file changes")} ({Object.keys(r.changes).length})
                   </button>
                 )}
                 {r.state === "completed" && r.workflow === "plan" && mode === "developer" && !active && (
@@ -662,56 +783,33 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
         )}
         <div ref={chatEnd} />
       </div>
-      <div className={"compose"+(coach?" mk-compose mx-"+coach.theme:"")}>
-        {plan && !reason && (
-          <div className="plan-usage">
-            <span>{t("Using ChatGPT plan")}</span>
-            <ManageUsage />
-          </div>
-        )}
+      {active?.state !== "question" && <div className={"compose"+(coach?" mk-compose mx-"+coach.theme:"")}>
         {coach&&p.modes.includes("developer")&&p.modes.includes("learning")&&<ModeButtons mode={mode} setMode={setMode} disabled={sending||!!active}/>}
-        {reason && (
-          <div className="assist-note">
-            <Icon name="info" size={14} />
-            <span>
-              {t(reason)}{" "}
-              {plan && allowPersonal && data.enabled ? (
-                <a href="#/connections" target="_blank" rel="noreferrer">{t("Manage connections")}</a>
-              ) : allowPersonal && data.enabled ? (
-                <>
-                  {data.chatGPT && !data.connections.length && (
-                    <><a href="#/connections" target="_blank" rel="noreferrer">{t("AI connections")}</a>{" · "}</>
-                  )}
-                  <button
-                    className="text-btn"
-                    onClick={() => setModal(data.connections.length ? "options" : "connect")}
-                  >
-                    {t(data.connections.length ? "Choose an AI connection" : "Use my own API key")}
-                  </button>
-                </>
-              ) : data.user.role === "admin" && !data.configured ? (
-                <a href="#/admin">{t("Configure provider")}</a>
-              ) : null}
-            </span>
-          </div>
-        )}
-        {attachments.map((a, i) => (
-          <button
-            key={i}
-            className="pill"
-            onClick={() =>
-              setAttachments((old) => old.filter((_, n) => n !== i))
-            }
-          >
-            {a.name} ×
-          </button>
-        ))}
         <div className="prompt-box">
+          {attachments.length > 0 && (
+            <div className="ws-attachments">
+              {attachments.map((a, i) => (
+                <button
+                  key={i}
+                  className="pill"
+                  aria-label={t("Remove") + " " + a.name}
+                  onClick={() => setAttachments((old) => old.filter((_, n) => n !== i))}
+                >
+                  <Icon name="attach" size={13} />
+                  <span>{a.name}</span>
+                  <Icon name="close" size={12} />
+                </button>
+              ))}
+            </div>
+          )}
           {mode === "developer" && (
             <div className="workflow-options" role="group" aria-label={t("Coding action")}>
               {["build", "plan", "review"].map(key => (
                 <button type="button" key={key} aria-pressed={workflow === key}
-                  onClick={() => setWorkflow(key)}>{t(workflows[key])}</button>
+                  onClick={() => setWorkflow(key)}>
+                  <Icon name={{ build: "ai", plan: "assignments", review: "code" }[key]} size={14} />
+                  {t(workflows[key])}
+                </button>
               ))}
             </div>
           )}
@@ -720,6 +818,7 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
             ref={draftRef}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
+            rows={2}
             maxLength={8000}
             placeholder={t(mode === "developer" && workflow === "plan" ? "What should the plan cover?"
               : mode === "developer" && workflow === "review" ? "What should I review?"
@@ -766,6 +865,18 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
               label={t("Attach files")}
               onClick={() => fileInput.current.click()}
             />
+            <label className="ws-select ws-model" title={connection?.modelName || model || t("No model configured")}>
+              <select
+                aria-label={t("AI model")}
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+                disabled={!availableModels.length}
+              >
+                {!availableModels.length && <option value="">{t("No model configured")}</option>}
+                {availableModels.map((k) => <option key={k} value={k}>{connection?.modelName || k}</option>)}
+              </select>
+              {!!availableModels.length && <Icon name="down" size={14} />}
+            </label>
             {active && ["queued", "running"].includes(active.state) ? (
               <Btn icon="stop" onClick={() => runAction(active, "stop")}>
                 {t("Stop")}
@@ -778,35 +889,77 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
                 disabled={blocked || !prompt.trim() || sending || !!active}
                 onClick={() => send()}
               >
-                <Icon name="send" size={16} />
+                <ArrowUp size={19} strokeWidth={2.2} aria-hidden="true" />
               </button>
             )}
           </div>
         </div>
-      </div>
+        {plan && !reason && (
+          <div className="plan-usage">
+            <span>{t("Using ChatGPT plan")}</span>
+            <ManageUsage />
+          </div>
+        )}
+        {reason && (
+          <div className="assist-note">
+            <Icon name="info" size={14} />
+            <span>
+              {t(reason)}{" "}
+              {plan && allowPersonal && data.enabled ? (
+                <a href="#/connections" target="_blank" rel="noreferrer">{t("Manage connections")}</a>
+              ) : allowPersonal && data.enabled ? (
+                <>
+                  {data.chatGPT && !data.connections.length && (
+                    <><a href="#/connections" target="_blank" rel="noreferrer">{t("AI connections")}</a>{" · "}</>
+                  )}
+                  <button
+                    className="text-btn"
+                    onClick={() => setModal(data.connections.length ? "options" : "connect")}
+                  >
+                    {t(data.connections.length ? "Choose an AI connection" : "Use my own API key")}
+                  </button>
+                </>
+              ) : data.user.role === "admin" && !data.configured ? (
+                <a href="#/admin">{t("Configure provider")}</a>
+              ) : null}
+            </span>
+          </div>
+        )}
+        {!reason && !plan && (
+          <div className="remaining">
+            <Icon name="zap" size={13} />
+            {allowanceText}
+          </div>
+        )}
+      </div>}
     </section>
   );
   const saveState = t(saving ? "Saving…" : visualPending ? "Unapplied visual edit" : dirty ? "Unsaved changes" : "Saved");
   return (
     <div className={"builder small-" + smallPane} inert={applying || undefined} aria-busy={applying}>
       <header className="builder-top">
-        <a
-          className="builder-brand"
-          aria-label={t("Back to dashboard")}
-          href="#/dashboard"
-        >
-          <Brand small />
-        </a>
-        <span className="vline" />
-        <strong className="project-title" title={p.name}>{p.name}</strong>
-        <span className={"save-state " + (dirty || visualPending ? "pending" : "")} role="status" title={saveState}>
-          <Icon name={dirty || visualPending ? "edit" : "check"} size={13} />
-          <span className="save-state-label">{saveState}</span>
-        </span>
+        <div className="project-identity">
+          <a
+            className="builder-brand"
+            aria-label={t("Back to dashboard")}
+            href="#/dashboard"
+          >
+            <Brand small />
+          </a>
+          <Icon name="right" className="ws-crumb" size={14} />
+          <strong className="project-title" title={p.name}>{p.name}</strong>
+          <span className={"save-state " + (dirty || visualPending ? "pending" : "")} role="status" title={saveState}>
+            {saving || dirty || visualPending
+              ? <Icon name={saving ? "loading" : "edit"} size={14} />
+              : <CloudCheck size={16} strokeWidth={1.7} aria-hidden="true" />}
+            <span className="save-state-label">{saveState}</span>
+          </span>
+        </div>
         <div className="segments view-switch">
           {["build", "code"].map((v) => (
             <button
               key={v}
+              aria-pressed={v === view}
               className={v === view ? "on" : ""}
               onClick={() => switchView(v)}
             >
@@ -822,16 +975,6 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
             label={t("Model and mode")}
             onClick={() => setModal("options")}
           />
-          {!p.assignment && (
-            <Btn
-              icon="launch"
-              variant="primary"
-              title={t("Deploy")}
-              onClick={() => setModal("deploy")}
-            >
-              <span className="deploy-label">{t("Deploy")}</span>
-            </Btn>
-          )}
           <Btn
             icon="download"
             aria-label={t("Export")}
@@ -848,6 +991,16 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
           >
             <span className="export-label">{t("Export")}</span>
           </Btn>
+          {!p.assignment && (
+            <Btn
+              icon="launch"
+              variant="primary"
+              title={t("Deploy")}
+              onClick={() => setModal("deploy")}
+            >
+              <span className="deploy-label">{t("Deploy")}</span>
+            </Btn>
+          )}
           <button
             className="avatar"
             aria-label={t("Account settings")}
@@ -857,58 +1010,15 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
           </button>
         </div>
       </header>
-      <div className="builder-meta">
-        <button onClick={() => setRail(!rail)}>
-          <Icon name="sidebar" size={15} />
-          {t("Project navigation")}
-        </button>
-        <span className="vline" />
-        <label>
-          <Icon name="layers" size={14} />
-          <select
-            aria-label={t("Operating mode")}
-            value={mode}
-            onChange={(e) => setMode(e.target.value)}
-            disabled={!p.modes.length}
-          >
-            {!p.modes.length && (
-              <option value="">{t("No AI assistance")}</option>
-            )}
-            {p.modes.map((k) => (
-              <option key={k} value={k}>
-                {t(modes[k])}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <Icon name="ai" size={14} />
-          <select
-            aria-label={t("AI model")}
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-            disabled={!availableModels.length}
-          >
-            {!availableModels.length && (
-              <option value="">{t("No model configured")}</option>
-            )}
-            {availableModels.map((k) => (
-              <option key={k} value={k}>{connection?.modelName || k}</option>
-            ))}
-          </select>
-        </label>
-        <span className="remaining">
-          <Icon name="zap" size={13} />
-          {allowanceText}
-        </span>
-      </div>
       <div className="mobile-tabs">
         {["chat", "preview", "code", "database"].map((v) => (
           <button
+            aria-pressed={v === smallPane}
             className={v === smallPane ? "active" : ""}
             key={v}
             onClick={() => switchSmall(v)}
           >
+            {v === "database" ? <Database size={16} strokeWidth={1.7} aria-hidden="true" /> : <Icon name={v} size={16} />}
             {t(
               {
                 chat: "Chat",
@@ -935,12 +1045,15 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
           <div className="rail-tools">
             <Tool
               icon="sidebar"
-              label={t("Toggle project navigation")}
+              label={t("Project navigation")}
+              title={t("Toggle project navigation")}
+              aria-expanded={rail}
               onClick={() => setRail(!rail)}
             />
             <Tool
               icon="projects"
               label={t("Project files")}
+              aria-pressed={view === "code"}
               onClick={() => {
                 setRail(true);
                 switchView("code");
@@ -988,16 +1101,7 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
                   onClick={() => setModal("newfile")}
                 />
               </div>
-              {editorFiles.map((n) => (
-                <button
-                  key={n}
-                  className={file === n ? "active" : ""}
-                  onClick={() => selectFile(n)}
-                >
-                  <Icon name="file" size={15} />
-                  {n}
-                </button>
-              ))}
+              <ProjectFiles paths={editorFiles} current={file} select={selectFile} />
             </div>
           )}
         </aside>
@@ -1087,8 +1191,8 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
                   <div className="file-tabs">
                     {[...new Set([...opened, file])].map((n) => (
                       <div key={n} className={file === n ? "selected" : ""}>
-                        <button onClick={() => setFile(n)}>
-                          <Icon name="file" size={14} />
+                        <button onClick={() => setFile(n)} title={n} aria-pressed={file === n}>
+                          <SourceIcon path={n} />
                           {n}
                         </button>
                         {opened.length > 1 && (
@@ -1100,7 +1204,7 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
                               if (file === n) setFile(left[0]);
                             }}
                           >
-                            ×
+                            <Icon name="close" size={13} />
                           </button>
                         )}
                       </div>

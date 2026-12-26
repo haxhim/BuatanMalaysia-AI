@@ -16,26 +16,26 @@
 }
 :root {
   color-scheme: light;
-  --bg: #f7f8fa;
+  --bg: #fff;
   --panel: #fff;
-  --side: #fcfcfd;
-  --soft: #f2f4f6;
-  --ink: #182738;
-  --text: #334252;
-  --muted: #647080;
-  --border: #dfe3e8;
-  --line: #e9ebef;
-  --accent: #b84835;
+  --side: #f7f8fc;
+  --soft: #f2f5fa;
+  --ink: #12213f;
+  --text: #30405c;
+  --muted: #63708a;
+  --border: #dfe4ed;
+  --line: #eaedf4;
+  --accent: #2356d9;
   --coral: #f58a70;
-  --tint: #fbece6;
-  --navy: #172c43;
+  --tint: #e8efff;
+  --navy: #11203d;
   --gold: #f4c671;
-  --shadow: 0 2px 5px #1d2e4510;
+  --shadow: 0 2px 6px #19376507;
   --panel-blue: #ecf1f8;
   --panel-gold: #fbf2df;
-  --blue: #466486;
+  --blue: #285ac9;
   --amber: #88612d;
-  --round: 12px;
+  --round: 15px;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
   font:
     16px/1.5 "DM Sans",
@@ -211,21 +211,21 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #101923;
-  --panel: #192532;
-  --side: #15202c;
-  --soft: #202e3c;
-  --ink: #edf1f6;
-  --text: #d1d9e2;
-  --muted: #a4b2c1;
-  --border: #354353;
-  --line: #2b3949;
-  --accent: #ffac94;
-  --tint: #412d2d;
+  --bg: #131722;
+  --panel: #191f2d;
+  --side: #10141e;
+  --soft: #222a3b;
+  --ink: #f4f6ff;
+  --text: #d7deee;
+  --muted: #a4afc7;
+  --border: #323c50;
+  --line: #2a3244;
+  --accent: #92b5ff;
+  --tint: #1c315c;
   --navy: #dfedfc;
   --panel-blue: #26374b;
   --panel-gold: #3b3428;
-  --blue: #b0c8e6;
+  --blue: #a9c1ff;
   --amber: #f1ce91;
   --shadow: none;
 }
@@ -316,11 +316,11 @@ summary:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 2px solid #588ab4;
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 ::selection {
-  background: #f4c8a9;
+  background: #cce0ff;
   color: #182737;
 }
 button,
@@ -477,8 +477,7 @@ button,
 .nav-group + .nav-group {
   margin-top: 30px;
 }
-.nav-group > p,
-.hero-label {
+.nav-group > p {
   font: 400 0.665rem/1.25 var(--mono);
   text-transform: uppercase;
   letter-spacing: 0.13em;
@@ -664,82 +663,6 @@ kbd {
 .page-head p {
   font-size: 0.96rem;
   margin-top: 6px;
-}
-.today {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font: 400 0.735rem var(--mono);
-  color: var(--muted);
-  white-space: nowrap;
-}
-.hero {
-  position: relative;
-  overflow: hidden;
-  border-radius: 14px;
-  background: #0c213a url("/art/kuala-lumpur-blueprint.webp") right center/auto
-    100% no-repeat;
-  min-height: 226px;
-  display: flex;
-  align-items: center;
-  color: #fff;
-}
-.hero:before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, #0c213a 0%, #0c213a 24%, transparent 58%);
-  pointer-events: none;
-}
-.hero-copy {
-  position: relative;
-  padding: 25px 35px 28px;
-}
-.hero-label {
-  font-size: 0.67rem;
-  color: #e9d8ba;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  letter-spacing: 0.14em;
-}
-.hero-label i {
-  width: 15px;
-  height: 2px;
-  background: #f19d79;
-}
-.hero h2 {
-  margin: 12px 0 21px;
-  color: #fff;
-  font-size: clamp(2.15rem, 3.1vw, 3.42rem);
-  letter-spacing: -0.055em;
-  font-weight: 610;
-  line-height: 1.03;
-}
-.hero h2 em {
-  font-style: normal;
-  color: #f3cc83;
-}
-.hero-actions {
-  display: flex;
-  align-items: center;
-  gap: 21px;
-}
-.hero-actions .btn {
-  min-height: 37px;
-  font-size: 0.82rem;
-}
-.hero-link {
-  display: inline-flex;
-  gap: 7px;
-  align-items: center;
-  font-size: 0.82rem;
-  font-weight: 580;
-  color: #f2eee9;
-}
-.hero-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 .recent {
   margin-top: 28px;
@@ -1846,12 +1769,8 @@ summary {
   display: none;
 }
 @media (min-width: 1700px) {
-  .hero {
-    min-height: 270px;
-  }
-  .hero-copy {
-    padding-left: 44px;
-  }
+
+
   .cover {
     aspect-ratio: 2.6;
   }
@@ -1870,12 +1789,8 @@ summary {
     padding-left: 23px;
     padding-right: 23px;
   }
-  .hero {
-    min-height: 209px;
-  }
-  .hero-copy {
-    padding-left: 27px;
-  }
+
+
   .card-grid,
   .dashboard-lower {
     gap: 13px;
@@ -2023,37 +1938,13 @@ summary {
   .today {
     display: none;
   }
-  .hero {
-    min-height: 186px;
-    border-radius: 11px;
-    background-position: 83% center;
-    background-size: auto 100%;
-  }
-  .hero:before {
-    background: linear-gradient(
-      90deg,
-      #0c213a 0%,
-      #0c213aed 38%,
-      #0c213a30 75%
-    );
-  }
-  .hero-copy {
-    padding: 19px;
-  }
-  .hero h2 {
-    font-size: 2.12rem;
-    margin: 10px 0 17px;
-  }
-  .hero-actions {
-    gap: 13px;
-  }
-  .hero-link,
-  .hero-actions .btn {
-    font-size: 0.77rem;
-  }
-  .hero-link svg {
-    display: none;
-  }
+
+
+
+
+
+
+
   .card-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 11px;
@@ -2178,12 +2069,8 @@ summary {
   .brand.small {
     width: 30px;
   }
-  .hero-copy {
-    padding-left: 17px;
-  }
-  .hero {
-    background-position: 76% center;
-  }
+
+
   .panel-head h2 {
     font-size: 1rem;
   }
@@ -2295,9 +2182,7 @@ summary {
 .language-switch button:hover {
   color: var(--accent);
 }
-:root[lang="ms"] .hero h2 {
-  font-size: clamp(1.85rem, 2.85vw, 3rem);
-}
+
 @media (max-width: 620px) {
   .topbar > strong {
     display: none;
@@ -2319,12 +2204,6 @@ summary {
   }
   .builder-top .save-state {
     font-size: 0.64rem;
-  }
-  :root[lang="ms"] .hero h2 {
-    font-size: clamp(1.48rem, 6.5vw, 2rem);
-  }
-  :root[lang="ms"] .hero-actions {
-    gap: 10px;
   }
   :root[lang="ms"] .dashboard-lower .panel-head {
     gap: 7px;

@@ -147,3 +147,20 @@ test("all English and Malay starters and valid assignment targets pass checks", 
   // The fashion project assigns each palette to several fields in one statement.
   assert.equal(inspectSource({ "app.js": '[id("base").value,id("ink").value] = palettes[i];' }).ok, true);
 });
+
+test("Clarifications reject secrets, permission prompts, duplicate options and mixed proposals", async () => {
+  const { pendingQuestion } = await import("../server/agent-questions.js");
+  const call = (question, options = []) => ({toolName:"ask_user", input:{questions:[{question,options}]}});
+  const interpret = (...toolCalls) => pendingQuestion({steps:[{toolCalls}], toolCalls, text:""}, []);
+  for (const prompt of ["Enter your PIN", "Kata laluan?", "Share your API key", "May I run the tests?",
+    "Please approve this change", "Boleh saya jalankan arahan ini?", "Sila luluskan", "  "])
+    assert.throws(() => interpret(call(prompt)), /invalid or unsafe/);
+  const valid = call("Which colour?", ["Orange","Green"]);
+  assert.equal(interpret(valid).questions[0].question, "Which colour?");
+  for (const options of [["X", " x "], ["x","y","z","1","2"], ["password"], [""], ["x".repeat(121)]])
+    assert.throws(() => interpret(call("Which?", options)), /invalid or unsafe/);
+  for (const other of [valid, {toolName:"propose_files"}, {toolName:"replace_selection"}])
+    assert.throws(() => interpret(valid, other), /invalid or unsafe/);
+  for (const questions of [[], Array(4).fill(valid.input.questions[0])])
+    assert.throws(() => interpret({toolName:"ask_user", input:{questions}}), /invalid or unsafe/);
+});

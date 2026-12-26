@@ -25,6 +25,7 @@ import {
   Empty,
 } from "./ui";
 import { Dashboard, Projects, NewProject } from "./Dashboard";
+import { Automation } from "./automation/Automation";
 import { Auth, Help, Settings, Invite } from "./Account";
 import { Classrooms, Classroom, Assignment } from "./Classrooms";
 import { Admin } from "./Admin";
@@ -41,6 +42,7 @@ const labels = {
   whatsapp: "WhatsApp AI",
   dashboard: "Dashboard",
   projects: "My projects",
+  automation: "Buma Automation",
   classrooms: "My classrooms",
   assignments: "Assignments",
   templates: "Templates",
@@ -86,6 +88,7 @@ function SearchBox({ close }) {
     ...[
       "dashboard",
       "projects",
+      "automation",
       "templates",
       "integrations",
       "classrooms",
@@ -180,12 +183,13 @@ function Sidebar({ page, close }) {
       >
         <div className="nav-group">
           <p>{t("Workspace")}</p>
-          {links(["dashboard", "projects", "classrooms", "assignments"])}
+          {links(["dashboard", "projects", "templates", "automation"])}
         </div>
         <div className="nav-group">
           <p>{t("Resources")}</p>
           {links([
-            "templates",
+            "classrooms",
+            "assignments",
             "integrations",
             "help",
             ...(data.personalAI || data.connections.length
@@ -299,7 +303,7 @@ function Shell({ route, offline, children }) {
     return () => window.removeEventListener("keydown", f);
   }, []);
   return (
-    <div className={"app-shell " + (compact ? "compact-side" : "")}>
+    <div className={"app-shell " + (compact ? "compact-side" : "")} data-screen={page}>
       <aside className="sidebar">
         <Sidebar page={page} close={() => setDrawer(false)} />
       </aside>
@@ -337,6 +341,9 @@ function Shell({ route, offline, children }) {
             <Brand markBelow={360} />
           </a>
           <i className="vline" />
+          {page === "dashboard" ? (
+            <h1 className="workspace-title">{t("Workspace overview")}</h1>
+          ) : <>
           <span className="crumb">{t("Workspace")}</span>
           <Icon name="right" size={13} />
           <strong>
@@ -345,8 +352,9 @@ function Shell({ route, offline, children }) {
                 ?.name) ||
               t(labels[page] || "Workspace")}
           </strong>
+          </>}
           <div className="topbar-right">
-            <button className="search-button" onClick={() => setSearch(true)}>
+            <button className="search-button" aria-label={t("Search workspace")} onClick={() => setSearch(true)}>
               <Icon name="search" size={15} />
               <span>{t("Search workspace")}</span>
               <kbd>{keyLabel}</kbd>
@@ -383,7 +391,7 @@ function Shell({ route, offline, children }) {
         )}
         <main
           className={
-            "main-content " +
+            "main-content " + (page === "automation" ? "automation-page " : "") +
             ([
               "login",
               "register",
@@ -420,6 +428,7 @@ export default function App() {
     [creating, setCreating] = useState(""),
     [moduleRequest, setModuleRequest] = useState(null),
     [boot, setBoot] = useState(0);
+  const startDraft = useRef(null);
   const last = useRef("dashboard"),
     guard = useRef(null),
     toastTimer = useRef(null),
@@ -478,6 +487,7 @@ export default function App() {
     };
     const network = () => setOffline(!navigator.onLine);
     const expired = () => {
+      startDraft.current = null;
       setError("Your session has expired. Sign in again to continue.");
       setData(null);
     };
@@ -527,6 +537,7 @@ export default function App() {
     notify,
     newProject: setCreating,
     setModuleRequest,
+    startDraft,
     hosted: data?.hosted,
     guard,
   };
@@ -574,6 +585,9 @@ export default function App() {
     switch (page) {
       case "projects":
         content = <Projects />;
+        break;
+      case "automation":
+        content = <Automation key={data.user.id} />;
         break;
       case "integrations":
         content = <Integrations mine={id === "installed"} key={data.user.id} />;

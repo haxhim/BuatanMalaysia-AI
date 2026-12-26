@@ -16,6 +16,13 @@ const worker = {
       return api(request, {
         ...env,
         HOSTED: true,
+        loadAutomationKit: async () => {
+          const response = await env.ASSETS.fetch(
+            new Request(new URL("/automation/docker.zip", request.url)),
+          );
+          if (!response.ok) throw Error("Missing automation package");
+          return new Uint8Array(await response.arrayBuffer());
+        },
         loadAppKit: async () => {
           const response = await env.ASSETS.fetch(
             new Request(new URL("/app-kit.zip", request.url)),

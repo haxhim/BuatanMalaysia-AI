@@ -62,7 +62,7 @@ The current studio runs locally. Its Deploy action publishes apps on the server 
 
 | Area | Screens |
 | --- | --- |
-| Catalog and deployment | [Catalog](screenshots/templates.png) · [Mobile BM](screenshots/templates-mobile-ms.png) · [Four working designs](screenshots/template-designs.jpg) · [Published revision](screenshots/deploy.png) |
+| Catalog and deployment | [Catalog](screenshots/templates.png) · [Mobile BM](screenshots/templates-mobile-ms.png) · [Five Studio templates](screenshots/template-designs.jpg) · [Published revision](screenshots/deploy.png) |
 | AI assistant | [Mini robot while processing a request](screenshots/ai-loading.gif) |
 | Editing a page | [Hover pencil](screenshots/visual-pencil.png) · [Editing the Merlimau title](screenshots/visual-editor.png) · [Touch editing on a 390 px screen](screenshots/visual-editor-mobile.png) |
 | AI connections | [English](screenshots/ai-connections.png) · [Bahasa Melayu](screenshots/ai-connections-malay.png) |
