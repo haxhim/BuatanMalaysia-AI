@@ -14,7 +14,6 @@ import {
   nav,
   api,
   ago,
-  dateText,
 } from "./ui";
 import { websiteCover, websiteGroups } from "./WebsiteTemplates";
 import StudioStart from "./StudioStart";
@@ -348,84 +347,6 @@ export function TemplateGrid({ all = true }) {
     </div>
   );
 }
-function Resources() {
-  const { t } = useStudio();
-  return (
-    <section className="learning-strip">
-      <span className="empty-icon">
-        <Icon name="book" size={22} />
-      </span>
-      <div>
-        <h3>{t("Getting started")}</h3>
-        <p>
-          {t("Learn how to build, preview, and export your first project.")}
-        </p>
-      </div>
-      <LinkBtn to="help">{t("Open guide")}</LinkBtn>
-    </section>
-  );
-}
-export function ClassList({ compact = false }) {
-  const { t, data } = useStudio();
-  return data.classrooms.length ? (
-    <div className="rows">
-      {(compact ? data.classrooms.slice(0, 2) : data.classrooms).map((c) => (
-        <a className="data-row" href={"#/classroom/" + c.id} key={c.id}>
-          <span className="tile blue">
-            <Icon name="school" />
-          </span>
-          <span>
-            <b>{c.name}</b>
-            <small>{c.description || c.students + " " + t("students")}</small>
-          </span>
-          <Icon name="right" size={16} />
-        </a>
-      ))}
-    </div>
-  ) : (
-    <Empty
-      icon="school"
-      title={t("No classrooms yet")}
-      detail={t("Join a classroom using an invitation from your lecturer.")}
-    />
-  );
-}
-export function AssignmentList({ compact = false }) {
-  const { t, data, lang } = useStudio();
-  const all = compact
-    ? data.assignments
-        .filter((a) => !a.submitted && a.deadline >= Date.now())
-        .slice(0, 3)
-    : data.assignments;
-  return all.length ? (
-    <div className="rows">
-      {all.map((a) => (
-        <a className="data-row" href={"#/assignment/" + a.id} key={a.id}>
-          <span className="tile amber">
-            <Icon name="assignments" />
-          </span>
-          <span>
-            <b>{a.title}</b>
-            <small>
-              {a.classroomName} · {t("Due")} {dateText(a.deadline, lang, true)}
-            </small>
-          </span>
-          {a.submitted ? (
-            <span className="pill green">{t("Submitted")}</span>
-          ) : (
-            <Icon name="right" size={16} />
-          )}
-        </a>
-      ))}
-    </div>
-  ) : (
-    <Empty
-      icon="calendar"
-      title={t("No upcoming assignments")}
-      detail={t("Classroom deadlines and submissions will appear here.")}
-    />
-  );
-}
 export function Dashboard() {
   const { t, data, newProject } = useStudio();
   const guest = data.user.role === "guest";
@@ -466,33 +387,6 @@ export function Dashboard() {
           </>
         )}
       </section>
-      {(!guest || data.classrooms.length > 0 || data.assignments.length > 0) && <div className="dashboard-lower">
-        <section className="surface">
-          <div className="panel-head">
-            <span className="tile blue">
-              <Icon name="classrooms" />
-            </span>
-            <h2>{t("My classrooms")}</h2>
-            <LinkBtn to="classrooms" icon="right">
-              {t("View all")}
-            </LinkBtn>
-          </div>
-          <ClassList compact />
-        </section>
-        <section className="surface">
-          <div className="panel-head">
-            <span className="tile amber">
-              <Icon name="assignments" />
-            </span>
-            <h2>{t("Upcoming assignments")}</h2>
-            <LinkBtn to="assignments" icon="right">
-              {t("View all")}
-            </LinkBtn>
-          </div>
-          <AssignmentList compact />
-        </section>
-      </div>}
-      {!guest && <Resources />}
     </>
   );
 }

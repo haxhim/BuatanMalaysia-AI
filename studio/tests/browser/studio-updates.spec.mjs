@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 async function fixture(page, baseURL, options = {}) {
   const state = {
     operator: false,
+    automatic: false,
     supported: true,
     currentVersion: "0.1.0",
     latestVersion: "0.2.0",
@@ -51,6 +52,11 @@ async function fixture(page, baseURL, options = {}) {
   await page.route("**/api/system/updates**", async (route) => {
     const req = route.request();
     if (req.method() === "POST") {
+      if (new URL(req.url()).pathname.endsWith("/automatic")) {
+        if (!state.operator) return route.fulfill({ status: 403, json: { error: "Locked" } });
+        state.automatic = req.postDataJSON().enabled;
+        return route.fulfill({ json: { automatic: state.automatic } });
+      }
       state.attempts.push(req.postDataJSON());
       if (state.reject)
         return route.fulfill({
@@ -92,6 +98,7 @@ async function fixture(page, baseURL, options = {}) {
           state.latestVersion && state.currentVersion !== state.latestVersion,
         ),
         supported: state.supported,
+        automatic: state.automatic,
         checkedAt: state.checkedAt,
         repository: "haxhim/BuatanMalaysia-AI",
         releaseUrl:
@@ -108,6 +115,25 @@ async function fixture(page, baseURL, options = {}) {
 
 const button = (scope, name) =>
   scope.getByRole("button", { name, exact: true });
+
+test("an operator can turn automatic updates on and off without triggering a manual install", async ({ page, baseURL }) => {
+  const state = await fixture(page, baseURL);
+  await page.goto("/?lang=en#/settings");
+  const toggle = page.getByRole("switch", { name: "Automatic updates" });
+  await button(page, "Unlock to change").click();
+  await expect(toggle).toHaveCount(0);
+  const dialog = page.getByRole("dialog", { name: "Unlock host controls" });
+  await dialog.getByLabel("Host control code").fill("temporary-operator-code");
+  await button(dialog, "Unlock controls").click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  expect(state.attempts).toEqual([]);
+});
 
 test("an official offer opens the settings row and only an unlocked, freshly confirmed release can restart Studio", async ({
   page,

@@ -1,4 +1,12 @@
 {
+  "Automatic updates": "Kemas kini automatik",
+  "Automatic updates could not be changed.": "Tetapan kemas kini automatik tidak dapat diubah.",
+  "Choose whether to enable automatic updates.": "Pilih sama ada untuk mengaktifkan kemas kini automatik.",
+  "Automatic update postponed. Studio will retry in an hour.": "Kemas kini automatik ditangguhkan. Studio akan mencuba lagi dalam sejam.",
+  "The last update failed. Automatic installation will wait for a newer release.": "Kemas kini terakhir gagal. Pemasangan automatik akan menunggu keluaran yang lebih baharu.",
+  "Unlock to change": "Buka kunci untuk ubah",
+  "Checks official releases hourly. After 30 minutes of inactivity, Studio backs up the database and briefly restarts with its apps to install a newer version.": "Studio menyemak keluaran rasmi setiap jam. Selepas 30 minit tanpa aktiviti, Studio membuat sandaran pangkalan data dan memulakan semula Studio serta aplikasi buat seketika untuk memasang versi baharu.",
+  "This local build is ahead of the latest official release ({version}).": "Versi tempatan ini lebih baharu daripada keluaran rasmi terkini ({version}).",
   "Accepted by provider": "Diterima oleh penyedia",
   "Automatic delivery needs a host connector and an active local session. Editing the rule, pausing Studio or signing out stops it. Refresh to check handoffs.": "Penghantaran automatik memerlukan penyambung hos dan sesi setempat yang aktif. Penghantaran terhenti jika peraturan diubah, Studio dijeda atau anda log keluar. Muat semula untuk menyemak status.",
   "Check provider": "Semak dengan penyedia",

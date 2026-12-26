@@ -315,6 +315,8 @@ export default function SystemSettings() {
             </div>
           </div>
           <StudioUpdates
+            operator={data.operator}
+            manage={() => openDialog("unlock")}
             confirmVersion={dialog === "update" ? updateVersion : ""}
             onRequest={updateRequest}
             onUnlock={(version) => updateRequest(version, true)}

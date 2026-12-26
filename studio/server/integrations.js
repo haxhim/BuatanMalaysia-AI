@@ -8,6 +8,8 @@ import { boundedBytes } from "./binary-body.js";
 import { check, digest, fail, id, json, now, rate, safeFiles } from "./core.js";
 
 const marketplace = "haxhim/Buma-Marketplace";
+// Local archives remain readable. The public catalogue no longer installs these packs.
+const retired = new Set(["buma-kids", "buma-teens", "buma-uni"]);
 const manifestLimit = 64 * 1024;
 const manifestSizeError = "Use a buma.json file of 64 KiB or less.";
 const invalidManifest = "Choose a valid Buma module manifest.";
@@ -174,7 +176,8 @@ async function discover(source, refresh = false) {
     ...new Set(
       entries
         .filter((e) => e?.type === "dir" && typeof e.name === "string" && slug.test(e.name))
-        .map((e) => e.name),
+        .map((e) => e.name)
+        .filter((id) => source !== marketplace || !retired.has(id)),
     ),
   ].slice(0, 32);
   const modules = [];
@@ -192,6 +195,7 @@ async function discover(source, refresh = false) {
 
 async function install(b, { db, u }) {
   const source = b.source === "local" ? "local" : repository(b.source);
+  check(source !== marketplace || !retired.has(b.moduleId), 404, unavailable);
   const candidate = await review(source, b.manifest);
   check(b.moduleId === candidate.manifest.id && b.digest === candidate.digest, 409, changedModule);
   const updating = b.previousDigest !== undefined;
@@ -249,8 +253,8 @@ async function install(b, { db, u }) {
 
 export async function enabledIntegrations(db, owner) {
   const rows = await db.all(
-    "SELECT id,module_id,json_extract(manifest,'$.name') AS name,json_extract(manifest,'$.theme') AS theme,json_extract(manifest,'$.workspace') AS workspace FROM user_integrations WHERE owner=? AND enabled=1 ORDER BY name,id",
-    owner,
+    "SELECT id,module_id,json_extract(manifest,'$.name') AS name,json_extract(manifest,'$.theme') AS theme,json_extract(manifest,'$.workspace') AS workspace FROM user_integrations WHERE owner=? AND enabled=1 AND NOT (source=? AND module_id IN (?,?,?)) ORDER BY name,id",
+    owner, marketplace, ...retired,
   );
   return rows.map(({ module_id, ...pack }) => ({
     ...pack, ...websiteListing({ id: module_id, workspace: pack.workspace }),

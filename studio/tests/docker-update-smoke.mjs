@@ -175,8 +175,14 @@ try {
   assert.equal(available.latestVersion, release.good.version);
   assert.equal(available.available, true);
   assert.equal(available.supported, true);
+  assert.equal(available.automatic, false);
+  const automaticRoute = updateRoute + "/automatic";
+  assert.equal((await stranger.request(automaticRoute, "POST", { enabled: true })).status, 403);
   assert.equal((await stranger.request(updateRoute, "POST", { version: release.good.version })).status, 403);
   await unlock(operator);
+  assert.equal((await operator.request(automaticRoute, "POST", { enabled: "true" })).status, 400);
+  assert.equal((await operator.json(automaticRoute, "POST", { enabled: true })).automatic, true);
+  assert.equal((await stranger.request(automaticRoute, "POST", { enabled: false })).status, 403);
   assert.equal((await stranger.request(updateRoute, "POST", { version: release.good.version })).status, 403);
   await mode("corrupt");
   const corrupt = await operator.request(updateRoute, "POST", { version: release.good.version });
@@ -193,6 +199,7 @@ try {
   assert.equal(await (await visitor.request("/update-smoke.txt")).text(), release.good.version);
   await assertRecords();
   const equal = await operator.json(updateRoute + "?refresh=1");
+  assert.equal(equal.automatic, true);
   assert.equal(equal.latestVersion, release.good.version);
   assert.equal(equal.available, false);
   const before = await compose("ps", "--quiet", "studio");

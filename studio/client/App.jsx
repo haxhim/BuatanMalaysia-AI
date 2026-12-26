@@ -26,8 +26,8 @@ import {
 } from "./ui";
 import { Dashboard, Projects, NewProject } from "./Dashboard";
 import { Automation } from "./automation/Automation";
-import { Auth, Help, Settings, Invite } from "./Account";
-import { Classrooms, Classroom, Assignment } from "./Classrooms";
+import { Auth, Settings, Invite } from "./Account";
+import { Classroom, Assignment } from "./Classrooms";
 import { Admin } from "./Admin";
 import { Workspace } from "./Workspace";
 import { StudioUpdateNotice } from "./StudioUpdates";
@@ -43,10 +43,7 @@ const labels = {
   dashboard: "Dashboard",
   projects: "My projects",
   automation: "Buma Automation",
-  classrooms: "My classrooms",
-  assignments: "Assignments",
   templates: "Templates",
-  help: "Learning resources",
   settings: "Account settings",
   admin: "Administration",
   connections: "AI connections",
@@ -79,21 +76,12 @@ function SearchBox({ close }) {
       "module/" + m.id,
       "integrations",
     ]),
-    ...data.classrooms.map((v) => [v.name, "classroom/" + v.id, "classrooms"]),
-    ...data.assignments.map((v) => [
-      v.title,
-      "assignment/" + v.id,
-      "assignments",
-    ]),
     ...[
       "dashboard",
       "projects",
       "automation",
       "templates",
       "integrations",
-      "classrooms",
-      "assignments",
-      "help",
       "connections",
       "settings",
       ...(data.user.role === "admin" ? ["admin"] : []),
@@ -140,9 +128,7 @@ function SearchBox({ close }) {
 function Sidebar({ page, close }) {
   const activeId = getRoute().split("/")[1];
   const { t, data } = useStudio();
-  const guest = data.user.role === "guest",
-    current =
-      { classroom: "classrooms", assignment: "assignments" }[page] || page;
+  const guest = data.user.role === "guest", current = page;
   const selected =
     data.personalAI &&
     data.connections.find((c) => c.id === data.preferredConnection);
@@ -188,10 +174,7 @@ function Sidebar({ page, close }) {
         <div className="nav-group">
           <p>{t("Resources")}</p>
           {links([
-            "classrooms",
-            "assignments",
             "integrations",
-            "help",
             ...(data.personalAI || data.connections.length
               ? ["connections"]
               : []),
@@ -467,10 +450,16 @@ export default function App() {
       );
     }
     changeLang(preferredLanguage());
-    last.current = getRoute();
+    function workspaceRoute() {
+      const route = getRoute();
+      if (!["help", "assignments", "classrooms"].includes(route.split("/")[0])) return route;
+      history.replaceState(null, "", "#/dashboard");
+      return "dashboard";
+    }
+    last.current = workspaceRoute();
     setRoute(last.current);
     const hash = () => {
-      const next = getRoute();
+      const next = workspaceRoute();
       if (guard.current && next !== last.current && !guard.current()) {
         history.replaceState(null, "", "#/" + last.current);
         return;
@@ -604,12 +593,6 @@ export default function App() {
       case "templates":
         content = <Projects templates />;
         break;
-      case "classrooms":
-      case "assignments":
-        content = (
-          <Classrooms key={page} assignments={page === "assignments"} />
-        );
-        break;
       case "classroom":
         content = <Classroom key={id} id={id} />;
         break;
@@ -624,9 +607,6 @@ export default function App() {
         break;
       case "settings":
         content = <Settings />;
-        break;
-      case "help":
-        content = <Help />;
         break;
       case "invite":
         content = <Invite id={id} />;

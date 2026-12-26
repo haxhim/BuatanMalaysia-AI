@@ -424,6 +424,7 @@ test("Marketplace discovers validated directories only, caches a catalog, and re
     calls.push({ url, options });
     if (url === "https://api.github.com/repos/" + marketplace + "/contents/modules")
       return Response.json([
+        ...["buma-kids", "buma-teens", "buma-uni"].map(name => ({type: "dir", name})),
         { type: "file", name: "readme" },
         { type: "dir", name: "../bad" },
         { type: "dir", name: "space-club", download_url: "https://example.test/" },
@@ -437,7 +438,7 @@ test("Marketplace discovers validated directories only, caches a catalog, and re
     return new Response("invalid json");
   });
   const catalog = await owner.call(route + "/catalog");
-  assert.equal(catalog.skipped, 5);
+  assert.equal(catalog.skipped, 8);
   assert.equal(catalog.modules.length, 1);
   assert.equal(catalog.modules[0].source, marketplace);
   assert.deepEqual(await owner.call(route + "/catalog"), catalog);

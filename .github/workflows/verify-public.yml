@@ -89,8 +89,53 @@ jobs:
         shell: pwsh
         run: .\studio\tests\installer-windows.ps1
 
+  desktop:
+    needs: verify
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, flags: "--win --x64", file: Buma-Studio-windows-x64.exe }
+          - { os: macos-latest, flags: "--mac --arm64", file: Buma-Studio-mac-arm64.dmg }
+          - { os: macos-latest, flags: "--mac --x64", file: Buma-Studio-mac-x64.dmg }
+          - { os: ubuntu-latest, flags: "--linux --x64", file: Buma-Studio-linux-x86_64.AppImage }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: studio/desktop/package-lock.json
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: public-release
+          path: verified
+      - name: Package desktop with the same verified Studio runtime
+        shell: bash
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -eu
+          node -e "const fs=require('node:fs');const crypto=require('node:crypto'); const digest=crypto.createHash('sha256').update(fs.readFileSync('verified/BuatanMalaysia-AI.zip')).digest('hex'); if (!fs.readFileSync('verified/SHA256SUMS.txt','utf8').includes(digest+'  BuatanMalaysia-AI.zip')) throw Error('ZIP checksum mismatch')"
+          cp verified/BuatanMalaysia-AI.zip .
+          cd studio/desktop
+          npm ci --no-audit --no-fund
+          npm test
+          npm run package -- ${{ matrix.flags }} -c.extraMetadata.version="$VERSION"
+          test -s "dist/${{ matrix.file }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: desktop-${{ matrix.file }}
+          path: studio/desktop/dist/${{ matrix.file }}
+          if-no-files-found: error
+          compression-level: 0
+
   publish:
-    needs: [verify, windows-launcher]
+    needs: [verify, windows-launcher, desktop]
     if: needs.verify.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -100,6 +145,11 @@ jobs:
         with:
           name: public-release
           path: release-files
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: desktop-*
+          path: release-files
+          merge-multiple: true
       - name: Publish the verified GitHub release
         working-directory: release-files
         env:
@@ -108,12 +158,14 @@ jobs:
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
           set -eu
+          test "$(find . -maxdepth 1 -name 'Buma-Studio-*' | wc -l)" = 4
+          sha256sum Buma-Studio-* >> SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
           tag="v$VERSION"
           if existing=$(gh release view "$tag" --json isDraft,targetCommitish); then
             jq -e --arg sha "$GITHUB_SHA" '.isDraft == true and .targetCommitish == $sha' <<<"$existing" > /dev/null
           else
-            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "BuatanMalaysia AI by Hex $tag" --generate-notes
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Buma AI Studio $tag · Desktop and web" --generate-notes
           fi
-          gh release upload "$tag" BuatanMalaysia-AI.zip BuatanMalaysia-AI-GitHub.zip SHA256SUMS.txt --clobber
+          gh release upload "$tag" BuatanMalaysia-AI.zip BuatanMalaysia-AI-GitHub.zip SHA256SUMS.txt Buma-Studio-* --clobber
           gh release edit "$tag" --draft=false --latest

@@ -1,6 +1,8 @@
 # BuatanMalaysia AI
 
-BuatanMalaysia AI ialah studio projek dan bilik darjah yang boleh dibuka melalui pelayar pada macOS, Windows dan Linux. Pelajar dan pensyarah boleh menggunakan alamat pelayan yang sama.
+[Muat turun Buma AI Studio](https://github.com/haxhim/BuatanMalaysia-AI/releases/latest) untuk Windows 10 atau 11 x64, macOS 13 ke atas (Apple silicon atau Intel) atau Linux x86-64. Buka aplikasi dan pilih hos Docker sedia ada. Untuk pemasangan baharu, jalankan Docker dengan Compose dan pilih **Sediakan Studio baharu**. Semak syarat Docker untuk sistem anda.
+
+Pelayar masih boleh digunakan. Untuk telefon, gunakan Tailscale dengan HTTPS Serve pada rangkaian peribadi. Pilih **Telefon → Mulakan sambungan QR** dan imbas kod dalam dua minit. Log masuk dengan akaun Studio yang sama. Sesi tetamu berbeza antara peranti. Akses tamat apabila anda memutuskan sambungan, menutup aplikasi desktop atau selepas lapan jam.
 
 ## Bahasa paparan
 
@@ -25,7 +27,7 @@ Untuk kelas yang menggunakan beberapa komputer, letakkan pelayan di belakang pro
 
 ## Templat laman web Buma
 
-Dalam **Integrasi**, pasang Buma Kids, Teens, Uni atau Business. Setiap modul menyediakan 10 projek AI, 10 aktiviti dan 10 templat laman web. Pilih **Templat laman web** dalam modul atau buka **Templat → Templat modul** dan tapis mengikut modul. Klik gambar untuk mencuba laman pada saiz komputer atau telefon.
+Dalam **Integrasi**, pasang Buma Business. Buka **Templat → Templat modul** untuk mencuba sepuluh laman web perniagaan pada saiz komputer atau telefon.
 
 - Pilih **Gunakan templat** dan semak nama serta matlamat projek. Anda juga boleh terus memilih templat dalam borang **Cipta projek**.
 - Pilih ikon penanda buku **Simpan ke Templat saya** untuk menyimpan salinan atau mengeksport fail ZIP. Salinan dan projek kekal selepas modul dibuang.
@@ -118,9 +120,9 @@ Bagi tugasan kelas, pelajar boleh menghantar satu salinan fail yang telah disimp
 
 ## Papan pemuka Buma
 
-Kids, Teens, Uni dan Business dibuka pada **Papan pemuka → Bina dengan AI → Aktiviti → Templat laman web**. Modul yang sudah dipasang tidak perlu dipasang semula.
+Buma Business ialah satu-satunya modul rasmi. Buka **Ringkasan** untuk melihat direktori 27 alat.
 
-- Pilih **Ringkasan → Tambah produk** untuk menyimpan nama, harga dan penerangan sehingga 40 produk. Pilih produk utama untuk mengisi borang pemasaran dan penjana poster. Semua nama dan harga dikongsi dengan juruwang yang mendaftar di kaunter baharu. Simpan pautan kaunter secara peribadi. Kaunter lama dan eksport bebas kekal berasingan.
+- Pilih **Ringkasan → Tambah produk** untuk menyimpan nama, harga dan penerangan produk. Pilih produk utama untuk mengisi borang pemasaran dan penjana poster. Semua nama dan harga dikongsi dengan juruwang yang mendaftar di kaunter baharu. Simpan pautan kaunter secara peribadi. Kaunter lama dan eksport bebas kekal berasingan.
 - Dalam **Studio pemasaran**, simpan projek produk, cari barangan melalui [PriceCatcher](https://data.gov.my/data-catalogue/lookup_item) dan Wikipedia, pilih petikan dan semak penerangan yang dicadangkan oleh AI. Nama barang dalam katalog tidak membuktikan permintaan pasaran. Semak andaian sebelum membuat keputusan.
 - Jawab soalan untuk menghasilkan halaman jualan, cadangan Meta Ads, teks promosi atau pelan media sosial. Semak draf sebelum menambahnya ke kalendar. Iklan dan hantaran tidak disiarkan secara automatik. **Penjana Poster** menghasilkan PNG pada peranti.
 - **Penjana Poster** menawarkan suntingan manual dan reka bentuk AI. Pelan ChatGPT boleh mencadangkan tajuk, warna dan gaya tulisan. Untuk gambar, salin arahan ke ChatGPT dan import gambar yang dimuat turun. Pilihan API imej yang serasi boleh menjana gambar secara terus dan mungkin mengenakan caj.

@@ -215,6 +215,49 @@
 .studio-release-copy .error {
   margin-top: 10px;
 }
+.studio-auto-update {
+  max-width: 62ch;
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: .82rem;
+}
+.studio-auto-update > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.studio-auto-update > div strong { margin: 0; }
+.studio-auto-update span { color: var(--muted); }
+.studio-auto-update button {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 3px 0;
+  margin-left: auto;
+}
+.studio-auto-update button[role="switch"] {
+  background: var(--muted);
+  width: 40px;
+  height: 24px;
+  border-radius: 16px;
+  padding: 3px;
+}
+.studio-auto-update button[role="switch"]::before {
+  display: block;
+  content: "";
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+}
+.studio-auto-update button[aria-checked="true"] { background: var(--accent); }
+.studio-auto-update button[aria-checked="true"]::before { transform: translateX(16px); }
+.studio-auto-update button:disabled { opacity: .65; cursor: wait; }
 .studio-update-notice {
   display: inline-flex;
   flex-shrink: 0;

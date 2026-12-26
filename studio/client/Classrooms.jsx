@@ -19,7 +19,6 @@ import {
   dateText,
   LinkBtn,
 } from "./ui";
-import { ClassList, AssignmentList } from "./Dashboard";
 import { Preview } from "./Preview";
 
 export function InviteLink({ token }) {
@@ -51,75 +50,37 @@ export function InviteLink({ token }) {
     </div>
   );
 }
-export function Classrooms({ assignments = false }) {
+// The institution operator can still issue invitations. No classroom
+// directory or assignment feed is shown in the personal workspace.
+export function InstitutionActions() {
   const { t, data, refresh } = useStudio();
-  const [modal, set] = useState("");
+  const [creating, setCreating] = useState(false);
+  const canCreate = ["admin", "lecturer"].includes(data.user.role);
+  if (!canCreate && !data.classrooms.length) return null;
   return (
-    <>
-      <PageHead
-        title={t(assignments ? "Assignments" : "My classrooms")}
-        sub={t(
-          assignments
-            ? "View your deadlines, submissions, and feedback."
-            : "Learn and build together in your institution.",
-        )}
-        action={
-          !assignments &&
-          (["admin", "lecturer"].includes(data.user.role) ? (
-            <Btn variant="primary" icon="plus" onClick={() => set("create")}>
-              {t("Create classroom")}
-            </Btn>
-          ) : (
-            <Btn icon="plus" onClick={() => set("join")}>
-              {t("Join classroom")}
-            </Btn>
-          ))
-        }
-      />
-      <div className="surface">
-        {assignments ? <AssignmentList /> : <ClassList />}
-      </div>
-      {modal && (
-        <Modal
-          title={t(modal === "create" ? "Create classroom" : "Join classroom")}
-          close={() => set("")}
-        >
-          {modal === "create" ? (
-            <Form
-              label="Create classroom"
-              onSubmit={async (b) => {
-                const c = await api("classrooms", "POST", b);
-                await refresh();
-                set("");
-                nav("classroom/" + c.id);
-              }}
-            >
-              <Field label={t("Classroom name")}>
-                <input name="name" required maxLength={100} />
-              </Field>
-              <Field label={t("Description")}>
-                <textarea name="description" rows={3} />
-              </Field>
-            </Form>
-          ) : (
-            <Form
-              label="Open invitation"
-              onSubmit={(b) => {
-                const value = b.invite.trim().split("/").pop();
-                if (!/^[a-f0-9]{64}$/.test(value))
-                  throw Error("Enter a valid invitation link or code.");
-                set("");
-                nav("invite/" + value);
-              }}
-            >
-              <Field label={t("Invitation link or code")}>
-                <input name="invite" required />
-              </Field>
-            </Form>
-          )}
+    <div className="actions">
+      {data.classrooms.map((c) => (
+        <LinkBtn key={c.id} to={"classroom/" + c.id}>{c.name}</LinkBtn>
+      ))}
+      {canCreate && <Btn icon="plus" onClick={() => setCreating(true)}>{t("Create classroom")}</Btn>}
+      {creating && (
+        <Modal title={t("Create classroom")} close={() => setCreating(false)}>
+          <Form label="Create classroom" onSubmit={async (b) => {
+            const c = await api("classrooms", "POST", b);
+            await refresh();
+            setCreating(false);
+            nav("classroom/" + c.id);
+          }}>
+            <Field label={t("Classroom name")}>
+              <input name="name" required maxLength={100} />
+            </Field>
+            <Field label={t("Description")}>
+              <textarea name="description" rows={3} />
+            </Field>
+          </Form>
         </Modal>
       )}
-    </>
+    </div>
   );
 }
 function AssignmentForm({ classId, existing, close, done }) {
@@ -222,7 +183,7 @@ export function Classroom({ id }) {
   const { classroom, manage, roster, assignments } = res.data;
   return (
     <>
-      <LinkBtn to="classrooms">{t("All classrooms")}</LinkBtn>
+      <LinkBtn to="settings">{t("Account settings")}</LinkBtn>
       <PageHead
         title={classroom.name}
         sub={classroom.description}

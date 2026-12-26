@@ -564,11 +564,11 @@ test("an interrupted activation rolls back on the next launcher before it serves
   const dir = await temporary(t),
     baseDir = await base(dir),
     dataDir = path.join(dir, "data");
-  const module = new URL("../scripts/studio-launcher.mjs", import.meta.url)
+  const launcherUrl = new URL("../scripts/studio-launcher.mjs", import.meta.url)
     .href;
   const code =
     "import {runStudioLauncher} from " +
-    JSON.stringify(module) +
+    JSON.stringify(launcherUrl) +
     "; process.exitCode=await runStudioLauncher(" +
     JSON.stringify({ baseDir, dataDir }) +
     ")";
@@ -595,4 +595,74 @@ test("an interrupted activation rolls back on the next launcher before it serves
   assert.deepEqual(notes(dataDir), ["original"]);
   await command(dataDir, baseVersion);
   assert.equal(await resumed, 0);
+});
+
+test("automatic updates are opt-in, persistent and respect host activity, checks and exact version", async t => {
+  const dir = await temporary(t);
+  const remote = github(archive());
+  let now = 1000;
+  const first = updater(dir, remote, { now: () => now });
+  const applied = [];
+  const save = async version => applied.push(version);
+  await first.tickAutomatic({ idle: () => true, activate: save });
+  assert.equal(remote.requests.length, 0);
+  assert.equal((await first.status({ localOnly: true })).automatic, false);
+  await assert.rejects(first.setAutomatic("true"), /Choose whether/);
+  await first.setAutomatic(true);
+  const manager = updater(dir, remote, { now: () => now });
+  assert.equal((await manager.status({ localOnly: true })).automatic, true);
+  await manager.tickAutomatic({ idle: () => false, activate: save });
+  assert.equal(remote.requests.length, 1);
+  assert.deepEqual(applied, []);
+  now += 60000;
+  await manager.tickAutomatic({ idle: () => true, activate: async version => {
+    const staged = await manager.install(version);
+    assert.equal(staged.prepared, true);
+    await save(version);
+  } });
+  assert.deepEqual(applied, [targetVersion]);
+  assert.equal(remote.requests.filter(url => url === latest).length, 2);
+  await manager.setAutomatic(false);
+  assert.equal(await first.automaticEnabled(), false);
+  await manager.tickAutomatic({ idle: () => true, activate: save });
+  assert.equal(applied.length, 1);
+});
+
+test("automatic updates never downgrade, replace the same version or loop on rollback", async t => {
+  const dir = await temporary(t);
+  const remote = github(archive());
+  const tasks = [];
+  const opts = { idle: () => true, activate: version => tasks.push(version) };
+  for (const version of [targetVersion, "9.1.0"]) {
+    const current = updater(dir, remote, { release: release(version) });
+    await current.setAutomatic(true);
+    await current.tickAutomatic(opts);
+  }
+  const manager = updater(dir, remote);
+  await writeFile(path.join(dir, "updates", "state.json"), JSON.stringify({ lastFailure: { version: targetVersion } }));
+  await manager.tickAutomatic(opts);
+  assert.deepEqual(tasks, []);
+  await writeFile(path.join(dir, "updates", "state.json"), "{}");
+  await manager.tickAutomatic({ ...opts, idle: async () => { await manager.setAutomatic(false); return true; } });
+  assert.deepEqual(tasks, []);
+  const unsupported = updater(dir, remote, { supported: false });
+  await assert.rejects(unsupported.setAutomatic(true), /unavailable/);
+});
+
+test("automatic staging failures are retried only after cooldown and never reveal private details", async t => {
+  const dir = await temporary(t);
+  let now = 1000, attempts = 0;
+  const manager = updater(dir, github(archive()), { now: () => now });
+  await manager.setAutomatic(true);
+  const opts = { idle: () => true, activate: () => { attempts++; throw Error("private failure"); } };
+  await Promise.all([manager.tickAutomatic(opts), manager.tickAutomatic(opts)]);
+  now += 3599000;
+  await manager.tickAutomatic(opts);
+  assert.equal(attempts, 1);
+  const status = await manager.status({ localOnly: true });
+  assert.match(status.automaticFailure, /retry/);
+  assert.doesNotMatch(JSON.stringify(status), /private failure/);
+  now += 2000;
+  await manager.tickAutomatic(opts);
+  assert.equal(attempts, 2);
 });

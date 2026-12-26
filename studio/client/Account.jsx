@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { InstitutionActions } from "./Classrooms";
 import SystemSettings from "./SystemSettings";
 import {
   useStudio,
@@ -317,6 +318,10 @@ export function Settings() {
           </div>
         </section>
         <SystemSettings />
+        <InstitutionActions />
+        <a className="text-btn" href="/notices.txt" target="_blank" rel="noreferrer">
+          {t("Open-source notices")}
+        </a>
       </div>
       {data.user.role !== "guest" && (
         <div className="actions">
@@ -336,72 +341,6 @@ export function Settings() {
           </Btn>
         </div>
       )}
-    </>
-  );
-}
-export function Help() {
-  const { t, newProject } = useStudio();
-  return (
-    <>
-      <PageHead
-        title={t("Learning resources")}
-        sub={t("A guide to the BuatanMalaysia AI workspace.")}
-      />
-      <div className="guide surface pad">
-        <h2>{t("Your first browser project")}</h2>
-        {[
-          [
-            "projects",
-            "Create a project",
-            "Give it a name, choose a template, and describe your goal.",
-          ],
-          [
-            "chat",
-            "Build with the assistant",
-            "Choose a permitted model and mode. Describe a change, review the proposal, and apply it.",
-          ],
-          [
-            "preview",
-            "Run your preview",
-            "Use Build to try your project. Switch between desktop and mobile to check its layout.",
-          ],
-          [
-            "code",
-            "Edit and export",
-            "Open Code to edit your files. Save your changes and download a ZIP from Export.",
-          ],
-        ].map(([icon, title, body]) => (
-          <div className="guide-row" key={title}>
-            <span className="tile blue">
-              <Icon name={icon} />
-            </span>
-            <div>
-              <h3>{t(title)}</h3>
-              <p>{t(body)}</p>
-            </div>
-          </div>
-        ))}
-        <Btn variant="primary" icon="plus" onClick={() => newProject("blank")}>
-          {t("Create project")}
-        </Btn>
-      </div>
-      <div className="surface pad info-block">
-        <Brand />
-        <p>{t("Build Locally. Innovate Globally. · By HAX Venture")}</p>
-        <p>
-          {t(
-            "The studio uses CodeMirror, React, Vinext, Lucide, and the Vercel AI SDK.",
-          )}
-        </p>
-        <a
-          className="text-btn"
-          href="/notices.txt"
-          target="_blank"
-          rel="noreferrer"
-        >
-          {t("Open-source notices")}
-        </a>
-      </div>
     </>
   );
 }

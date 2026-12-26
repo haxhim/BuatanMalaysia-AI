@@ -4,15 +4,34 @@
 
 <h1 align="center">Buma AI Studio · Buatan Malaysia AI</h1>
 
-Build and edit websites in your browser, in English or Malay. Your projects and their databases stay on your laptop.
-
-## What you need
-
-You need a Mac, Windows or Linux computer, a web browser and an internet connection for setup. The website installer checks for Git and helps install it if needed. Studio sets up Docker and Docker Compose on supported systems. Node.js and SQLite are included.
+Build websites and apps in Malay or English in a dedicated desktop window. Your local Studio host keeps the projects, account data and published apps. You can also open Studio in a web browser on your computer or phone.
 
 ## Install on your computer
 
-Choose **Install Studio** on the Buma AI website. Download the setup file for your operating system and follow the prompts. Your computer may ask for administrator approval, developer tools or a restart. If Windows requests a restart, run setup again afterwards.
+Download **Buma AI Studio** from [the official releases](https://github.com/haxhim/BuatanMalaysia-AI/releases/latest). The desktop files appear after the release checks pass. Choose a file that matches your computer.
+
+| Computer | File | Installation |
+| --- | --- | --- |
+| Windows 10 or 11, x64 | `Buma-Studio-windows-x64.exe` | Run the installer and open Buma AI Studio from Start. |
+| Mac with Apple silicon, macOS 13+ | `Buma-Studio-mac-arm64.dmg` | Open the disk image and drag Buma AI Studio to Applications. |
+| Mac with Intel, macOS 13+ | `Buma-Studio-mac-x64.dmg` | Use the Intel image and drag the app to Applications. |
+| Linux x86-64 | `Buma-Studio-linux-x86_64.AppImage` | Allow the AppImage to run as a program and open it on a compatible distribution with FUSE. |
+
+Check the SHA-256 file in the release. These desktop builds do not have a verified Windows publisher or Apple notarization. Your system may block them. The web installer below remains available. [Desktop platform support](https://github.com/electron/electron#platform-support) and [Docker host requirements](https://docs.docker.com/desktop/setup/install/windows-install/) differ. A Windows 10 host running Docker Desktop needs a compatible serviced 22H2 edition, WSL 2 and virtualization.
+
+1. Start your existing local Studio, or start [Docker with Compose](https://docs.docker.com/get-started/get-docker/) for first setup. Open **Buma AI Studio**. It looks for local Studio containers, including custom ports. Use the port control to select a host or enter a port.
+2. For a new installation only, expand **New to Buma AI?** and choose **Set up a new Studio** to use the included package on port 4173. Internet access is needed to download Docker base images. An existing container or orphaned default volume blocks this action.
+3. Sign in with your existing Studio account. Desktop and browsers have separate sessions. If you are using a guest workspace, create a Studio account in the original session before switching devices to keep that workspace. Closing the desktop app leaves Docker and your published apps running.
+
+**Updates.** In Account settings, unlock system controls and enable **Automatic updates** for the Studio host. It checks stable releases hourly and waits for 30 minutes of inactivity before restarting. Close or hide Studio tabs and windows to allow idle time. Active app requests can delay installation. The launcher tests the new runtime and restores its previous version and database after a failed activation. Update the desktop window itself with the matching installer from Releases.
+
+### Open Studio on your phone
+
+Use [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) with HTTPS enabled on your private network. Install Tailscale on both devices and make its CLI available on the computer. Select **Phone → Start QR pairing** in the desktop app. Scan the single-use code within two minutes, then sign in to Studio in your phone’s browser. Keep your computer awake. **Disconnect**, quitting the desktop app or the eight-hour limit ends access. A new pairing requires a new scan. No public Docker port is opened. Local-only features such as linking a ChatGPT plan stay on the host computer.
+
+### Web installation
+
+On [buma-ai.com](https://buma-ai.com) choose the web installer for your operating system. Follow the prompts for Git, Docker and Compose. This option adds a browser shortcut. The local address continues to work alongside the desktop app.
 
 ### Manual installation with Git
 
@@ -59,7 +78,7 @@ For command-based tools, the host operator can create `mcp.json` under `STUDIO_D
 
 Use the environment variable names above as examples. Supply their values on the host. Keep the configuration file, keys and local databases out of version control. Docker Desktop must be able to reach a local HTTP server through `host.docker.internal`.
 
-## Open Buma AI again
+## Reopen Studio with the web shortcut
 
 Interactive setup adds a **Buma AI** shortcut after Studio is ready. Double-click it to see Buma in your default browser while Docker and Studio start. The page opens the verified local address automatically, reusing the existing container and data. You can close the tab without stopping Studio.
 
@@ -79,16 +98,7 @@ Keep your Studio folder in place. If you move it, remove the old shortcut and ru
 
 ## Add a module in Studio
 
-Open **Resources → Integrations** (**Sumber → Integrasi**) and choose **Add module → Install module**. The [Buma Marketplace](https://github.com/haxhim/Buma-Marketplace/tree/main/modules) loads automatically. Each module appears in the sidebar with its own dashboard, ten interactive AI starter projects, ten practice activities and ten website templates. All three collections are available in Malay and English. You can use all four at once.
-
-| Module | On the dashboard | Example project |
-| --- | --- | --- |
-| Buma Kids | Paint a symmetrical wau bulan, fly it over the fields and save a postcard. | Plan a family picnic on a RM30 budget. |
-| Buma Teens | Draw batik patterns, animate a poster and export your designs. | Plan and shoot a 30-second film. |
-| Buma Uni | Move a campus bus departure and compare passenger wait times. Keep a final-year project log. | Rehearse an internship interview. |
-| Buma Business | Track sales and expenses, plan campaigns, design posters, automate customer replies and run a POS. | Compare two campaigns for a kuih shop. |
-
-In Studio 0.5.0, every official module opens on **Dashboard**, followed by **Build with AI → Activities → Website templates**. Existing installations of the modules use the new navigation automatically.
+Open **Resources → Integrations** (**Sumber → Integrasi**), select **Buma Business** and choose **Add module → Install module**. [Buma Marketplace](https://github.com/haxhim/Buma-Marketplace/tree/main/modules) now lists Business as the only official pack. It opens directly on its dashboard with 27 tools. Existing saved projects, published apps and local records remain on their original host.
 
 ### Buma Business tools
 
@@ -144,20 +154,14 @@ Open **Dashboard → WhatsApp AI** locally, even in a guest workspace. Choose **
 
 ### Start from a website
 
-In Studio 0.4.0 or later, open **Website templates** in an active Buma module or **Templates → Module templates** to browse all installed collections. Try the controls in a desktop or mobile preview. For example, Buma Kids has a virtual pet and a weekly habit tracker. Teens has a badminton tournament, Uni has an interactive shuttle map and Business has a tailoring service.
+Open **Templates → Module templates** to try the ten Business websites on desktop and mobile, including a local coffee shop and a tailoring service.
 
 - **Use template** opens the project form with the name and goal filled in. **Create project** also lists websites by module. The project gets its own HTML, CSS, JavaScript and editing guides.
 - **Save to My templates** stores a personal copy you can reuse or export as a ZIP. Copied projects and saved templates keep their original language after switching the interface or removing the module. The previews use temporary sample data. Creating a copy makes no AI request.
 
-![Buma Kids website gallery in Malay](studio/docs/screenshots/buma-websites.png)
+### Work with projects
 
-### Work with projects and activities
-
-From **Dashboard**, open **Build with AI**. Try a working project, choose **Build features** for code changes or **Ask Buma** for guidance and open the AI workspace. Your first message is an editable draft. Connect a provider and press **Send instruction**. Review the proposed files and use **Apply changes** to update the preview. You can keep asking for changes, edit code yourself, and publish a saved revision with **Deploy**.
-
-Choose **Buma AI** in AI connections to use a Buma key with `https://platform.buma-ai.com/v1`. Load your available models or enter an enabled model ID such as `bm-balanced`. Other configured providers also work. The provider receives the project source, message, attachments and relevant conversation history when you send. Include only information you intend to share. Business and Uni can copy a visible summary into a draft on request. Dashboard records are never automatically attached.
-
-Open **Activities** to try an activity. Mark it complete to save progress, or select **Build with AI** to open the activity source with a suggested message. Select **Deploy this project when created** to publish on your Studio host. The generated project uses the language selected at creation. Your private dashboard records stay separate. Each activity starts fresh when you reload it.
+Choose **Buma AI** in AI connections to use a Buma key with `https://platform.buma-ai.com/v1`. Load your available models or enter an enabled model ID such as `bm-balanced`. Other configured providers also work. The provider receives the project source, message, attachments and relevant conversation history when you send. Include only information you intend to share. Business can copy a visible summary into a draft on request. Dashboard records are never automatically attached.
 
 Choose **Add from GitHub or file** for a public repository or a local `buma.json`. Review the source and contents before installation. Only validated module data is imported. Studio supplies the interactive tools and never executes code downloaded from a module repository. Once installed, the dashboard and project templates work without GitHub. Use **Installed** to disable a module without losing its data. Removing a module deletes its dashboard and progress, while projects and published apps remain independent.
 

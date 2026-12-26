@@ -1,0 +1,43 @@
+appId: com.haxventure.buma.studio
+productName: Buma AI Studio
+copyright: Copyright HAX VENTURE
+asar: true
+files:
+  - main.cjs
+  - host.cjs
+  - mobile.cjs
+  - preload.cjs
+  - shell.html
+  - shell.css
+  - shell.js
+extraResources:
+  - from: ../..
+    to: host
+    filter: [BuatanMalaysia-AI.zip, Dockerfile, .dockerignore, compose.yaml, LICENSE]
+  - from: ../scripts/buma.png
+    to: buma.png
+mac:
+  icon: ../scripts/buma.icns
+  category: public.app-category.developer-tools
+  target: dmg
+  minimumSystemVersion: '13.0'
+  artifactName: 'Buma-Studio-mac-${arch}.dmg'
+  identity: '-'
+win:
+  icon: ../scripts/buma.ico
+  target: nsis
+  artifactName: 'Buma-Studio-windows-${arch}.exe'
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+linux:
+  icon: ../scripts/buma.png
+  target: AppImage
+  category: Development
+  artifactName: 'Buma-Studio-linux-${arch}.AppImage'
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false

@@ -24,6 +24,7 @@ const fileLimit = 48 * 1024 * 1024;
 const entryLimit = 4096;
 const hour = 60 * 60_000;
 const minRefresh = 15_000;
+export const automaticIdleMs = 30 * 60_000;
 const validVersion = /^(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}$/;
 const validDigest = /^[a-f0-9]{64}$/;
 
@@ -560,6 +561,15 @@ async function stageRelease(updates, release, fetchImpl) {
   }
 }
 
+// This is an installation preference, never an account or project setting.
+// The host CLI and the operator-only API share the same atomic writer.
+export async function setAutomaticUpdates(dataDir, enabled) {
+  requireValue(typeof enabled === "boolean", 400, "Choose whether to enable automatic updates.");
+  const dir = path.join(path.resolve(dataDir), "updates");
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  await writeAtomic(path.join(dir, "automatic.json"), JSON.stringify({ enabled }));
+}
+
 export function createStudioUpdater({
   dataDir,
   release,
@@ -575,7 +585,15 @@ export function createStudioUpdater({
     checkedAt = null,
     error = null,
     inFlight,
-    installing = false;
+    installing = false,
+    scheduling = false,
+    autoFailure = null,
+    retryAfter = 0;
+  async function automaticEnabled() {
+    if (!supported) return false;
+    const preference = await readJson(path.join(updates, "automatic.json"), {});
+    return preference?.enabled === true;
+  }
   async function check() {
     if (inFlight) return inFlight;
     inFlight = (async () => {
@@ -603,6 +621,8 @@ export function createStudioUpdater({
       currentVersion,
       repository,
       supported: Boolean(supported),
+      automatic: await automaticEnabled(),
+      automaticFailure: autoFailure,
       latestVersion: cached?.version ?? null,
       releaseUrl: cached
         ? projectUrl + "/releases/tag/v" + cached.version
@@ -617,7 +637,34 @@ export function createStudioUpdater({
       lastFailure: state.lastFailure ?? null,
     };
   }
-  return {
+  const updater = {
+    async setAutomatic(enabled) {
+      requireValue(supported, 409, "Updates are unavailable on this host.");
+      await setAutomaticUpdates(dataDir, enabled);
+      autoFailure = null;
+      retryAfter = 0;
+      return current();
+    },
+    automaticEnabled,
+    // The host calls this without a browser session. The verified GitHub
+    // release is the only possible candidate. Never retry a rolled-back build.
+    async tickAutomatic({ idle, activate }) {
+      if (!supported || scheduling || installing || now() < retryAfter) return;
+      scheduling = true;
+      try {
+        if (!(await automaticEnabled())) return;
+        const status = await updater.status();
+        if (!status.available || status.lastFailure?.version === status.latestVersion) return;
+        if (!(await idle()) || !(await automaticEnabled())) return;
+        await activate(status.latestVersion);
+        autoFailure = null;
+      } catch {
+        retryAfter = now() + hour;
+        autoFailure = "Automatic update postponed. Studio will retry in an hour.";
+      } finally {
+        scheduling = false;
+      }
+    },
     async status({ refresh = false, localOnly = false } = {}) {
       if (
         supported &&
@@ -666,4 +713,5 @@ export function createStudioUpdater({
       }
     },
   };
+  return updater;
 }

@@ -1,4 +1,12 @@
 {
+  "Automatic updates": "Automatic updates",
+  "Automatic updates could not be changed.": "Automatic updates could not be changed.",
+  "Choose whether to enable automatic updates.": "Choose whether to enable automatic updates.",
+  "Automatic update postponed. Studio will retry in an hour.": "Automatic update postponed. Studio will retry in an hour.",
+  "The last update failed. Automatic installation will wait for a newer release.": "The last update failed. Automatic installation will wait for a newer release.",
+  "Unlock to change": "Unlock to change",
+  "Checks official releases hourly. After 30 minutes of inactivity, Studio backs up the database and briefly restarts with its apps to install a newer version.": "Checks official releases hourly. After 30 minutes of inactivity, Studio backs up the database and briefly restarts with its apps to install a newer version.",
+  "This local build is ahead of the latest official release ({version}).": "This local build is ahead of the latest official release ({version}).",
   "Accepted by provider": "Accepted by provider",
   "Automatic delivery needs a host connector and an active local session. Editing the rule, pausing Studio or signing out stops it. Refresh to check handoffs.": "Automatic delivery needs a host connector and an active local session. Editing the rule, pausing Studio or signing out stops it. Refresh to check handoffs.",
   "Check provider": "Check provider",

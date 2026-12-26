@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+    />
+    <title>Buma AI Studio</title>
+    <link rel="stylesheet" href="shell.css" />
+  </head>
+  <body>
+    <header>
+      <div class="nav">
+        <button data-action="back" data-tip="Back|Kembali">
+          <svg><path d="m14 6-6 6 6 6" /></svg>
+        </button>
+        <button data-action="forward" data-tip="Forward|Ke hadapan">
+          <svg><path d="m10 6 6 6-6 6" /></svg>
+        </button>
+        <button
+          data-action="reload"
+          data-tip="Reload Studio|Muat semula Studio"
+        >
+          <svg><path d="M20 12a8 8 0 1 1-2.4-5.7L20 9m0-6v6h-6" /></svg>
+        </button>
+      </div>
+      <div class="title">Buma AI <span>Studio</span></div>
+      <aside>
+        <button data-action="choose" data-tip="Choose Studio|Pilih Studio">
+          <i></i><span id="status">Studio</span>
+        </button>
+        <button data-action="phone" data-tip="Connect a phone|Sambung telefon">
+          <svg>
+            <rect x="6" y="2" width="12" height="20" rx="3" />
+            <path d="M11 18h2" /></svg
+          ><span data-ms="Telefon">Phone</span>
+        </button>
+        <button
+          data-action="browser"
+          data-tip="Open in browser|Buka dalam pelayar"
+        >
+          <svg>
+            <path
+              d="M13 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-7M11 13l9-9m0 6V4h-6"
+            />
+          </svg>
+        </button>
+        <button data-action="lang">BM</button>
+      </aside>
+    </header>
+    <main>
+      <article>
+        <div id="loading" role="status">
+          <div class="orb"></div>
+          <h1 data-ms="Membuka Studio">Opening Studio</h1>
+          <p
+            data-ms="Menyemak hos tempatan. Pemasangan pertama mungkin mengambil beberapa minit."
+          >
+            Checking the local host. First setup may take a few minutes.
+          </p>
+        </div>
+        <div id="choose" hidden>
+          <small>Buma AI Studio <span id="version"></span></small>
+          <h1 data-ms="Ruang kerja anda">Your workspace</h1>
+          <p
+            data-ms="Buka Studio pada komputer ini. Projek dan aplikasi kekal di hos asal."
+          >
+            Open Studio on this computer. Projects and apps stay on the original
+            host.
+          </p>
+          <div id="hosts"></div>
+          <form>
+            <label for="port" data-ms="Port tempatan">Local port</label>
+            <div class="row">
+              <div class="port">
+                127.0.0.1:<input
+                  required
+                  id="port"
+                  type="number"
+                  min="1024"
+                  max="65535"
+                  value="4173"
+                />
+              </div>
+              <button class="primary" data-ms="Sambung">Connect</button>
+            </div>
+          </form>
+          <div class="row">
+            <button data-action="choose" data-ms="Cari semula">
+              Scan again
+            </button>
+            <button
+              data-action="link"
+              data-value="docker"
+              data-ms="Dapatkan Docker ↗"
+            >
+              Get Docker ↗
+            </button>
+          </div>
+          <details>
+            <summary data-ms="Pertama kali menggunakan Buma AI?">
+              New to Buma AI?
+            </summary>
+            <p
+              data-ms="Jalankan Docker dengan Compose. Buma akan membina Studio daripada pakej yang disertakan pada port 4173 dan memuat turun imej asas Docker."
+            >
+              Run Docker with Compose. Buma will set up the bundled Studio on
+              port 4173 and download Docker base images.
+            </p>
+            <button
+              data-action="create"
+              class="primary"
+              data-ms="Sediakan Studio baharu"
+            >
+              Set up a new Studio
+            </button>
+          </details>
+        </div>
+        <div id="phone" hidden>
+          <small data-ms="Akses web peribadi">Private web access</small>
+          <h1 data-ms="Sambung telefon">Connect a phone</h1>
+          <div id="intro">
+            <p
+              data-ms="Gunakan Tailscale pada komputer dan telefon dalam rangkaian peribadi yang sama. Pastikan HTTPS dan Serve tersedia."
+            >
+              Use Tailscale on your computer and phone in the same private
+              network. Enable HTTPS and Serve first.
+            </p>
+            <p
+              data-ms="Buma akan membuka sambungan peribadi sementara. Imbas kod dalam dua minit, kemudian log masuk ke akaun Studio anda di telefon."
+            >
+              Buma will open a temporary private connection. Scan within two
+              minutes, then sign in to your Studio account on the phone.
+            </p>
+            <button
+              class="primary"
+              data-action="pair"
+              data-ms="Mulakan sambungan QR"
+            >
+              Start QR pairing
+            </button>
+            <button
+              data-action="link"
+              data-value="private"
+              data-ms="Panduan Tailscale ↗"
+            >
+              Tailscale guide ↗
+            </button>
+          </div>
+          <div id="active" hidden>
+            <img id="qr" width="224" height="224" alt="QR" />
+            <p
+              id="paired"
+              data-ms="Telefon disambungkan. Log masuk di telefon untuk membuka projek akaun anda."
+            >
+              Phone paired. Sign in on your phone to open your account’s
+              projects.
+            </p>
+            <p
+              data-ms="Akses tamat apabila anda putuskan sambungan, keluar daripada aplikasi atau selepas lapan jam."
+            >
+              Access ends when you disconnect, quit the desktop app or reach
+              eight hours.
+            </p>
+            <button data-action="off" data-ms="Putuskan sambungan">
+              Disconnect
+            </button>
+          </div>
+        </div>
+        <p id="error" hidden role="alert"></p>
+        <button data-action="resume" hidden data-ms="Kembali ke Studio">
+          Return to Studio
+        </button>
+      </article>
+    </main>
+    <script src="shell.js"></script>
+  </body>
+</html>

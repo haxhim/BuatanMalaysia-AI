@@ -77,6 +77,8 @@ export function StudioUpdateNotice() {
 }
 
 export function StudioUpdates({
+  operator,
+  manage,
   confirmVersion,
   onRequest,
   onUnlock,
@@ -153,6 +155,22 @@ export function StudioUpdates({
     storeActivation(item);
     setActivation(item);
     setTimedOut(false);
+  }
+  async function toggleAutomatic() {
+    if (activeRequest.current || !data?.supported || !operator) return;
+    activeRequest.current = true;
+    setSending(true);
+    setIssue("");
+    try {
+      await api("system/updates/automatic", "POST", { enabled: !data.automatic });
+      await checkRelease();
+    } catch (err) {
+      if (err.status === 403) manage();
+      else setIssue(err.message || "Automatic updates could not be changed.");
+    } finally {
+      activeRequest.current = false;
+      setSending(false);
+    }
   }
   async function install() {
     if (activeRequest.current || !confirmVersion) return;
@@ -256,6 +274,10 @@ export function StudioUpdates({
                         "Studio is now running version {version}.",
                         installedVersion,
                       )
+                    : data.supported && isVersion(data.latestVersion) &&
+                        normalized(installedVersion) !== normalized(data.latestVersion) &&
+                        installed(installedVersion, data.latestVersion)
+                      ? versionText("This local build is ahead of the latest official release ({version}).", data.latestVersion)
                     : data.latestVersion
                       ? t("Studio is up to date.")
                       : !data.supported && !checked
@@ -289,6 +311,28 @@ export function StudioUpdates({
           {t("Official releases")}
           <ArrowUpRight size={13} aria-hidden="true" />
         </a>
+        {data?.supported && typeof data.automatic === "boolean" && !activation && (
+          <div className="studio-auto-update">
+            <div>
+              <strong>{t("Automatic updates")}</strong>
+              <span>{t(data.automatic ? "On" : "Off")}</span>
+              {operator ? (
+                <button type="button" role="switch" aria-label={t("Automatic updates")}
+                  aria-checked={data.automatic} disabled={checking || sending}
+                  onClick={toggleAutomatic} />
+              ) : (
+                <button type="button" onClick={manage}>{t("Unlock to change")}</button>
+              )}
+            </div>
+            <p>{t("Checks official releases hourly. After 30 minutes of inactivity, Studio backs up the database and briefly restarts with its apps to install a newer version.")}</p>
+            {data.automatic && data.lastFailure?.version === data.latestVersion && (
+              <p role="status">{t("The last update failed. Automatic installation will wait for a newer release.")}</p>
+            )}
+            {data.automatic && data.automaticFailure && (
+              <p role="status">{t(data.automaticFailure)}</p>
+            )}
+          </div>
+        )}
         <Err error={issue} />
       </div>
       <div className="system-buttons">

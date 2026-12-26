@@ -117,6 +117,12 @@ export async function systemSettings(parts, body, { db, req, u, env }) {
     controls.lock(session);
     return json({ ok: true });
   }
+  if (action === "updates/automatic") {
+    check(typeof env.studioUpdater?.setAutomatic === "function" && typeof env.requestUpdate === "function",
+      409, "Updates are unavailable on this host.");
+    check(typeof body.enabled === "boolean", 400, "Choose whether to enable automatic updates.");
+    return json(await env.studioUpdater.setAutomatic(body.enabled));
+  }
   if (action === "updates") {
     check(typeof env.requestUpdate === "function", 409, "Updates are unavailable on this host.");
     check(typeof body.version === "string" && /^\d{1,9}\.\d{1,9}\.\d{1,9}$/.test(body.version),

@@ -121,24 +121,16 @@ test("Modules, library and project form share the same website. Saving keeps its
     ).id;
     const base = "/?lang=en#/module/" + installed[pack.workspace];
     await page.goto(base);
-    const tabs = page.locator(".mx-tabs a");
-    await expect(tabs).toHaveText(["Dashboard", /Build with AI\s*10/, /Activities\s*1$/, /Website templates\s*10/]);
-    await expect(tabs.first()).toHaveAttribute("aria-current", "page");
-    for (const [index, route] of [[1, "/build"], [2, "/projects"], [3, "/websites"], [0, ""]]) {
-      await tabs.nth(index).click();
-      await expect(page).toHaveURL(url => url.hash === "#/module/" + installed[pack.workspace] + route);
-      await expect(tabs.nth(index)).toHaveAttribute("aria-current", "page");
-    }
-    await page.goto(base + "/dashboard");
-    await expect(tabs.first()).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".mx-module-name h1")).toHaveText(manifest.name);
+    await expect(page.locator(".mx-tabs")).toHaveCount(0);
   }
   const button = (scope, name) =>
     scope.getByRole("button", { name, exact: true });
   const dialog = page.getByRole("dialog");
   const cards = page.locator(".web-grid .library-card");
   const title = "My Sunshine Week";
-  await page.goto("/?lang=en#/module/" + installed.kids);
-  await page.getByRole("link", { name: /Website templates.*10/ }).click();
+  await page.goto("/?lang=en#/templates/modules");
+  await page.getByLabel("Filter by module").selectOption(installed.kids);
   await expect(cards).toHaveCount(10);
   await page
     .getByRole("searchbox", { name: "Search website templates" })

@@ -274,7 +274,7 @@ test("Administrator, lecturer and student complete the browser workflows", async
     const teacher = await client();
     await login(teacher, "lecturer");
     await teacher
-      .getByRole("link", { name: "My classrooms", exact: true })
+      .getByRole("link", { name: "Account settings", exact: true })
       .click();
     await button(teacher, "Create classroom").click();
     const unique =
@@ -533,4 +533,15 @@ test("A home prompt survives connection setup and opens exactly one private star
   expect(writes[0][1]).toEqual({name: expect.any(String), template: "shop", deploy: false});
   await page.getByRole("link", { name: "Back to dashboard" }).click();
   await expect(brief).toHaveValue("");
+});
+
+test("retired workspace pages return to Dashboard and stay out of navigation and search", async ({page}) => {
+  for (const route of ["help","assignments","classrooms"]) {
+    await page.goto("/?lang=en#/" + route);
+    await expect(page).toHaveURL(/#\/dashboard$/);
+    await expect(page.locator('a[href="#/' + route + '"]')).toHaveCount(0);
+  }
+  await page.locator(".search-button").first().click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("dialog").getByText(/^(My classrooms|Assignments|Learning resources)$/)).toHaveCount(0);
 });

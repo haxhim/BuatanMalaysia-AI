@@ -915,7 +915,7 @@ function WorkspaceBody({ pack, section, record, reload }) {
           <span className="mx-store-mark" aria-hidden="true"><Store size={25} strokeWidth={1.8} /></span>
         ) : <ModuleArt workspace={m.workspace} />}
       </div>
-      {(Panel || m.builders) && (
+      {!pack.websites && (Panel || m.builders) && (
         <nav className="mx-tabs" aria-label={t("Module pages")}>
           {Panel && (
             <a
@@ -940,12 +940,6 @@ function WorkspaceBody({ pack, section, record, reload }) {
             {t(m.builders ? "Activities" : "Project templates")}{" "}
             <small>{m.templates.length}</small>
           </a>
-          {pack.websites && (
-            <a href={base + "/websites"} aria-current={websites ? "page" : undefined}>
-              <GalleryHorizontal size={17} />
-              {t("Website templates")} <small>{pack.websites.length}</small>
-            </a>
-          )}
         </nav>
       )}
       {error && (

@@ -134,10 +134,7 @@
 }
 .app-shell:is(
     [data-screen="settings"],
-    [data-screen="connections"],
-    [data-screen="help"],
-    [data-screen="classrooms"],
-    [data-screen="assignments"]
+    [data-screen="connections"]
   )
   .main-content {
   max-width: 1140px;

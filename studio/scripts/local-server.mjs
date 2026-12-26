@@ -19,7 +19,7 @@ import { isArtworkPath } from "../public/app-files.js";
 import { localDatabase, root } from "../server/local-db.mjs";
 import { prepareStarterDatabase } from "./export-database.mjs";
 import { installationControl } from "./installation-control.mjs";
-import { createStudioUpdater, lockUpdates } from "./studio-updates.mjs";
+import { automaticIdleMs, createStudioUpdater, lockUpdates } from "./studio-updates.mjs";
 const dataFolder = path.resolve(process.env.STUDIO_DATA_DIR || path.join(root, "data"));
 const supervised = process.env.STUDIO_SUPERVISED === "1" && typeof process.send === "function";
 if (supervised) {
@@ -68,6 +68,28 @@ let draining = false;
 let installing = false;
 let nextVersion;
 let ready = !supervised;
+let lastActivity = Date.now();
+let requestsInProgress = 0;
+function observeActivity(incoming, out) {
+  // The container probes GET / every five seconds. Visible editors send a
+  // heartbeat, and every app request stays active until its response closes.
+  if (incoming.url === "/" && !incoming.headers["x-studio-active"] &&
+      !incoming.headers.accept?.includes("text/html")) return;
+  requestsInProgress++;
+  lastActivity = Date.now();
+  let ended = false;
+  function done() {
+    if (ended) return;
+    ended = true;
+    requestsInProgress--;
+    lastActivity = Date.now();
+  }
+  out.once("finish", done);
+  out.once("close", done);
+}
+function quietHost() {
+  return ready && !paused && !stopping && !requestsInProgress && Date.now() - lastActivity >= automaticIdleMs;
+}
 // Persist only the initiating session's hash. A restart must not silently
 // expose the Studio workspace. An operator can recover even after expiry.
 const pauseFile = path.join(dataFolder, "studio-paused");
@@ -82,6 +104,14 @@ const workflowTimer = setInterval(() => {
   });
 }, 5000);
 workflowTimer.unref();
+const updateTimer = supervised && setInterval(() => {
+  if (!ready || paused || stopping || installing) return;
+  void studioUpdater.tickAutomatic({
+    idle: async () => quietHost() && !(await activeJobs()) && quietHost(),
+    activate: version => requestUpdate(null, version),
+  });
+}, 60_000);
+if (updateTimer) updateTimer.unref();
 try {
   paused = pauseState(readFileSync(pauseFile, "utf8"));
 } catch (error) {
@@ -107,8 +137,11 @@ async function pauseStudio(session) {
 process.on("message", message => {
   if (supervised && message?.type === "studio:serve") ready = true;
 });
+async function activeJobs() {
+  return dbOps(state.DB).one("SELECT 1 FROM runs WHERE state IN ('queued','running') UNION ALL SELECT 1 FROM automation_runs WHERE status='running' LIMIT 1");
+}
 async function checkIdle() {
-  const active = await dbOps(state.DB).one("SELECT 1 FROM runs WHERE state IN ('queued','running') LIMIT 1");
+  const active = await activeJobs();
   check(!active, 409, "Finish the active AI request before updating Studio.");
 }
 async function requestUpdate(out, version) {
@@ -118,6 +151,9 @@ async function requestUpdate(out, version) {
   try {
     await checkIdle();
     const result = await studioUpdater.install(version);
+    // Work may have started, or an operator may have opted out, while
+    // downloading. Leave the verified files staged until the next idle period.
+    if (!out && (!(await studioUpdater.automaticEnabled()) || !quietHost())) return;
     await requestShutdown(out, version);
     return result;
   } finally {
@@ -138,6 +174,7 @@ async function requestShutdown(out, version) {
     stopping = false;
     throw error;
   }
+  if (!out) return drain();
   out.once("finish", drain);
   out.once("close", drain);
   if (out.destroyed) drain();
@@ -146,6 +183,7 @@ function drain() {
   if (draining) return;
   draining = true;
   clearInterval(workflowTimer);
+  if (updateTimer) clearInterval(updateTimer);
   studioRequests.abort();
   const timer = setTimeout(() => server.closeAllConnections(), 5000);
   timer.unref();
@@ -182,7 +220,7 @@ const watchStudio = `<script>
   async function checkStudio() {
     if (document.hidden) return;
     try {
-      const result = await fetch("/", { method: "HEAD", cache: "no-store" });
+      const result = await fetch("/", { method: "HEAD", cache: "no-store", headers: { "X-Studio-Active": "1" } });
       if (result.headers.get("x-studio-paused") === "1")
         location.replace("/?lang=" + (document.documentElement.lang === "ms" ? "ms" : "en"));
     } catch {}
@@ -305,6 +343,7 @@ const server = http.createServer(async (incoming, out) => {
     out.end(JSON.stringify({ error: stopping ? "Studio is shutting down." : "Studio is starting." }));
     return;
   }
+  observeActivity(incoming, out);
   try {
     const base = process.env.PUBLIC_ORIGIN || "http://" + incoming.headers.host;
     const url = new URL(incoming.url, base);
