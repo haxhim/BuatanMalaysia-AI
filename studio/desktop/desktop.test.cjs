@@ -50,6 +50,20 @@ test("read-only discovery handles custom ports and rejects remote daemons", asyn
     );
   await assert.rejects(createHost(".", run), /exists/);
 });
+test("Docker CLI on Windows lists all CRLF-separated Studio hosts", async () => {
+  const second = "a".repeat(64);
+  const run = async (_tool, [command]) =>
+    ({
+      context: "npipe:////./pipe/docker_engine",
+      ps: id + "\r\n" + second,
+      inspect:
+        binding + "\r\n" + binding.replace(id, second).replace("4183", "4173"),
+    })[command];
+  assert.deepEqual(
+    (await containers(run)).map((h) => h.port),
+    [4183, 4173],
+  );
+});
 test("do not attach to orphaned data on first install", async () => {
   let start;
   const run = async (_tool, args) => {

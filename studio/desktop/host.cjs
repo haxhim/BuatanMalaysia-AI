@@ -135,7 +135,7 @@ async function containers(run = command) {
       "label=com.docker.compose.service=studio",
     )
   )
-    .split("\n")
+    .split(/\r?\n/)
     .filter(Boolean);
   if (!ids.length) return [];
   if (ids.some((id) => !/^[a-f0-9]{64}$/.test(id))) throw new Error("invalid");
@@ -149,7 +149,7 @@ async function containers(run = command) {
     format,
     ...ids,
   );
-  return rows.split("\n").map(describe).filter(Boolean);
+  return rows.split(/\r?\n/).map(describe).filter(Boolean);
 }
 
 async function waitForStudio(port) {
@@ -163,7 +163,9 @@ async function createHost(folder, run = command) {
   if ((await containers(run)).length) throw new Error("exists");
   // An orphaned volume can contain a newer installation. Never attach or replace it implicitly.
   const names = await run("docker", ["volume", "ls", "-q"]);
-  if (names.split("\n").some((n) => n === "buatanmalaysia-studio_studio-state"))
+  if (
+    names.split(/\r?\n/).some((n) => n === "buatanmalaysia-studio_studio-state")
+  )
     throw new Error("volume");
   await run(
     "docker",
