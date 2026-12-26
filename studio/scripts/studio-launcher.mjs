@@ -163,9 +163,8 @@ async function recoverOnStartup(dataDir, updates, state) {
 
 async function cachePortableBaseline(base, updates, version) {
   const pkg = await readJson(path.join(base, "package.json"));
-  if (pkg.name !== "buatanmalaysia-ai-portable") return;
-  // A manual Docker image replacement removes the old image. Keep its self-
-  // contained runtime only. The volume must never acquire the original .env.
+  if (pkg.name !== "buma-studio-runtime") return;
+  // Keep a fallback for a desktop upgrade. Never copy local configuration.
   const parent = path.join(updates, "baselines");
   const destination = path.join(parent, version);
   if (await exists(destination)) return;
@@ -185,10 +184,13 @@ async function cachePortableBaseline(base, updates, version) {
         force: false,
       });
     await mkdir(path.join(temp, "scripts"), { mode: 0o700 });
-    await copyFile(
-      path.join(base, "scripts/local-server.mjs"),
-      path.join(temp, "scripts/local-server.mjs"),
-    );
+    for (const name of ["local-server.mjs","mcp-example.mjs","wasm/simd.wasm","wasm/nosimd.wasm"]) {
+      const file = path.join(base, "scripts", name);
+      if (name !== "local-server.mjs" && !(await exists(file))) continue;
+      const target = path.join(temp, "scripts", name);
+      await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
+      await copyFile(file, target);
+    }
     await rename(temp, destination);
     await syncDirectory(parent);
   } finally {
@@ -242,13 +244,19 @@ async function launchRuntime({
   function stop() {
     if (closed || stopping) return;
     stopping = true;
-    child.kill("SIGTERM");
+    if (child.connected) child.send({ type: "studio:stop" }, (err) => {
+      if (err && !closed) child.kill("SIGTERM");
+    });
+    else child.kill("SIGTERM");
     killer = setTimeout(() => child.kill("SIGKILL"), stopTimeout);
     killer.unref();
   }
   const timedOut = setTimeout(stop, readyTimeout);
   timedOut.unref();
   function onMessage(message) {
+    if (message?.type === "studio:listening" && process.connected && !stopping) {
+      process.send({ type: "studio:listening", port: message.port });
+    }
     if (
       message?.type === "studio:update" &&
       ready &&
@@ -413,8 +421,12 @@ if (
   process.argv[1] &&
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
+  if (!process.connected || !process.env.BUMA_DESKTOP_KEY)
+    throw new Error("Start Buma AI Studio from the desktop app.");
   const stop = new AbortController();
   const abort = () => stop.abort();
+  process.once("disconnect", abort);
+  process.on("message", (msg) => { if (msg?.type === "studio:stop") abort(); });
   process.once("SIGINT", abort);
   process.once("SIGTERM", abort);
   try {
@@ -428,6 +440,7 @@ if (
     );
     process.exitCode = 1;
   } finally {
+    if (process.connected) process.disconnect();
     process.off("SIGINT", abort);
     process.off("SIGTERM", abort);
   }

@@ -36,29 +36,8 @@ export function issueSystemCode(folder) {
   return code;
 }
 
-// The bundled Compose file publishes Studio on loopback. Inside its Linux
-// container, connections from that port arrive via the default bridge gateway.
-function dockerGateway() {
-  try {
-    const routes = readFileSync("/proc/net/route", "utf8").split("\n");
-    for (const line of routes) {
-      const [, destination, gateway] = line.trim().split(/\s+/);
-      if (
-        destination === "00000000" &&
-        /^[0-9a-f]{8}$/i.test(gateway) &&
-        gateway !== "00000000"
-      )
-        return [...Buffer.from(gateway, "hex")].reverse().join(".");
-    }
-  } catch {
-    // A nonstandard network can still use the explicit operator grant.
-  }
-  return null;
-}
-
-export function installationControl(folder, { docker = false } = {}) {
+export function installationControl(folder) {
   const sessions = new Map();
-  const gateway = docker ? dockerGateway() : null;
   // Resuming the local UI can consume a code without granting operator rights.
   function consumeCode(code) {
     if (typeof code !== "string" || !/^[A-Za-z0-9_-]{32}$/.test(code))
@@ -77,7 +56,7 @@ export function installationControl(folder, { docker = false } = {}) {
     consumeCode,
     localRequest(req, address) {
       const peer = address?.replace(/^::ffff:/, "");
-      if (!peer || !["127.0.0.1", "::1", gateway].includes(peer)) return false;
+      if (!peer || !["127.0.0.1", "::1"].includes(peer)) return false;
       const url = new URL(req.url);
       if (
         !["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) ||

@@ -130,12 +130,7 @@ export async function manageDeployment(p, action, b, ctx) {
       ),
     ]);
     return json({
-      host:
-        env.STUDIO_DEPLOY_TARGET === "docker"
-          ? "docker"
-          : env.HOSTED
-            ? "worker"
-            : "node",
+      host: "desktop",
       deployment: current ? { ...current, path: basePath(current.id) } : null,
       payments: {
         brand: config?.brand || "",

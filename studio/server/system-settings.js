@@ -42,12 +42,7 @@ export async function systemSettings(parts, body, { db, req, u, env }) {
       local: Boolean(controls),
       canShutdown,
       canPause,
-      host:
-        env.STUDIO_DEPLOY_TARGET === "docker"
-          ? "docker"
-          : env.HOSTED
-            ? "hosted"
-            : "node",
+      host: "desktop",
       active,
       apps: apps.map(app => ({
         ...app, published: Boolean(app.published), path: "/apps/" + app.id + "/",

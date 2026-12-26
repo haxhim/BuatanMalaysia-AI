@@ -83,11 +83,7 @@ export function DeploymentPanel({ project, save, close, openFile }) {
           <div className="deployment-host">
             <Icon name="layers" size={16} />
             {t(
-              info.host === "docker"
-                ? "Local Docker host"
-                : info.host === "worker"
-                  ? "Cloudflare Workers host"
-                  : "Local Node.js host",
+              "This computer",
             )}
           </div>
           {live && (

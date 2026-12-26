@@ -3,8 +3,8 @@ import path from "node:path";
 const roots = [
   "react",
   "react-dom",
-  "next",
-  "vinext",
+  "qrcode",
+  "@whiskeysockets/baileys",
   "lucide-react",
   "codemirror",
   "@codemirror/lang-html",
@@ -73,19 +73,6 @@ const chunks = [
 ];
 for (const [body, names] of groups)
   chunks.push([...names].sort().join("\n") + "\n\n" + body);
-const nextCompiled = path.resolve("node_modules/next/dist/compiled");
-if (existsSync(nextCompiled))
-  for (const dir of readdirSync(nextCompiled, { withFileTypes: true })) {
-    if (!dir.isDirectory()) continue;
-    for (const file of readdirSync(path.join(nextCompiled, dir.name)))
-      if (/^license(?:\.txt|\.md)?$/i.test(file))
-        chunks.push(
-          "Next.js bundled component — " +
-            dir.name +
-            "\n\n" +
-            readFileSync(path.join(nextCompiled, dir.name, file), "utf8"),
-        );
-  }
 writeFileSync(
   "public/notices.txt",
   chunks.join("\n\n----------------------------------------\n\n") + "\n",

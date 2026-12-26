@@ -1,29 +1,23 @@
 # BuatanMalaysia AI
 
-[Muat turun Buma AI Studio](https://github.com/haxhim/BuatanMalaysia-AI/releases/latest) untuk Windows 10 atau 11 x64, macOS 13 ke atas (Apple silicon atau Intel) atau Linux x86-64. Buka aplikasi dan pilih hos Docker sedia ada. Untuk pemasangan baharu, jalankan Docker dengan Compose dan pilih **Sediakan Studio baharu**. Semak syarat Docker untuk sistem anda.
-
-Pelayar masih boleh digunakan. Untuk telefon, gunakan Tailscale dengan HTTPS Serve pada rangkaian peribadi. Pilih **Telefon → Mulakan sambungan QR** dan imbas kod dalam dua minit. Log masuk dengan akaun Studio yang sama. Sesi tetamu berbeza antara peranti. Akses tamat apabila anda memutuskan sambungan, menutup aplikasi desktop atau selepas lapan jam.
+[Muat turun Buma AI Studio](https://github.com/haxhim/BuatanMalaysia-AI/releases/latest) untuk Windows 10 atau 11 x64, macOS 13 ke atas (Apple silicon atau Intel) atau Linux x86-64. Pasang dan buka aplikasi. Studio boleh digunakan tanpa Docker, Git atau pemasangan Node.js berasingan.
 
 ## Bahasa paparan
 
 Pilih **BM** untuk Bahasa Melayu atau **EN** untuk English pada bar atas. Pilihan itu turut tersedia dalam ruang pembina. Pelayar mengingati pilihan anda apabila aplikasi dibuka semula. Templat baharu mengikut bahasa yang dipilih semasa projek dicipta.
 
-## Jalankan studio
+## Jalankan Studio
 
-Selepas mengekstrak pakej atau memuat turun kod daripada GitHub, buka terminal di sebelah fail `compose.yaml`. Jalankan `sh ./install.sh` untuk macOS atau Linux, atau `.\install.cmd` untuk Windows. Pemasang **BuatanMalaysia AI by Hex** memaparkan URL apabila Studio sedia. Tambah `off`, `start` atau `status` di hujung arahan untuk mengawal hos. Dalam pelayar, pemilik hos juga boleh memilih **Tetapan akaun → Tetapan sistem → Matikan hos dan aplikasi**. [Panduan muat turun dan pemasangan](../README.md#install-on-your-computer)
+Buka aplikasi desktop dan log masuk atau pilih sesi tetamu. Studio menyimpan projek dan pangkalan data pada komputer ini. Pilih **Studio → Tunjukkan folder ruang kerja** untuk melihat folder data. Jika anda pernah menggunakan versi lama, [buat salinan sandaran dahulu](../README.md#moving-from-an-older-workspace). Data lama tidak dipindahkan secara automatik.
 
-Dengan Docker dan Compose, ekstrak pakej Studio, masuk ke folder yang mengandungi `compose.yaml` dan jalankan `docker compose up --build -d --wait`. Perintah `docker compose port studio 4173` menunjukkan port yang boleh dibuka. Port lalai ialah 4173. Tetapkan `STUDIO_PORT` dalam `.env` untuk menggunakan port lain. Projek dan pangkalan data disimpan dalam volume `studio-state`.
+## Sambung telefon
 
-Untuk menjalankan Studio terus melalui Node, pasang Node.js 24 LTS pada komputer yang akan menjadi pelayan. Buka terminal dalam folder ini dan jalankan
+Pilih **Telefon** dalam aplikasi desktop.
 
-~~~sh
-npm ci
-npm start
-~~~
+- **Sambung melalui Tailscale** jika kedua-dua peranti menggunakan tailnet yang sama. Aktifkan HTTPS Serve dan pastikan CLI Tailscale tersedia pada komputer.
+- **Sambung melalui Wi-Fi** jika kedua-dua peranti menggunakan rangkaian IPv4 peribadi yang sama. Pilih rangkaian komputer. Jika pelayar memaparkan amaran sijil, pastikan cap jari SHA-256 sepadan dengan paparan komputer. Gunakan Tailscale jika anda tidak dapat mengesahkannya.
 
-Buka [studio dalam Bahasa Melayu](http://127.0.0.1:4173/?lang=ms) atau [studio dalam English](http://127.0.0.1:4173/?lang=en). Ruang tetamu menyediakan tiga projek contoh yang boleh disunting. Untuk menyimpan projek di bawah akaun sendiri, pilih **Log masuk** dan cipta akaun. Simpan kod pemulihan yang dipaparkan semasa pendaftaran.
-
-Untuk kelas yang menggunakan beberapa komputer, letakkan pelayan di belakang proksi HTTPS. Tetapkan **PUBLIC_ORIGIN** kepada alamat HTTPS institusi dan berikan alamat tersebut kepada pelajar. Pangkalan data SQLite dan kunci penyulitan tempatan disimpan dalam folder **data**. [Contoh tetapan persekitaran](.env.example)
+Imbas kod QR sekali dalam masa dua minit. Log masuk dengan akaun Studio yang sama untuk membuka projek anda. Sesi tetamu berbeza antara peranti. Biarkan komputer dan aplikasi desktop berjalan. Akses tamat selepas lapan jam, apabila anda menutup aplikasi atau memilih **Putuskan sambungan**.
 
 ## Templat laman web Buma
 
@@ -35,7 +29,7 @@ Dalam **Integrasi**, pasang Buma Business. Buka **Templat → Templat modul** un
 
 ## Guna langganan ChatGPT sendiri
 
-1. Buka [Sambungan AI](http://127.0.0.1:4173/?lang=ms#/connections) pada komputer yang menjalankan Studio melalui Node atau Docker. Gunakan alamat `http://127.0.0.1` dan port yang dipaparkan oleh pemasang.
+1. Buka **Sambungan AI** dalam aplikasi desktop pada komputer anda.
 2. Pilih **Teruskan dengan ChatGPT**. Log masuk pada halaman OpenAI dan benarkan penggunaan pelan anda. Anda tidak perlu memasukkan kunci API. Sambungan ini digunakan untuk pembantu AI dalam ruang kerja peribadi. Log masuk Studio kekal berasingan.
 3. Studio memilih model pertama yang tersedia untuk akaun anda. Gunakan **Pilih model** untuk menukarnya. Buka projek dan hantar arahan. Semak cadangan perubahan fail sebelum menggunakannya. Pilih **Model dan mod → Sambungan AI** untuk membuka halaman sambungan dalam tab baharu tanpa kehilangan draf. Panel ChatGPT hanya muncul di halaman Sambungan AI.
 4. Semak label **Menggunakan pelan ChatGPT** di ruang sembang. Permintaan yang layak termasuk **Uji model** menggunakan kuota atau kredit ChatGPT anda. Pilih [Urus penggunaan](https://chatgpt.com/settings/usage) untuk menyemak had. Jika akses ditolak atau had dicapai, Studio berhenti. Untuk menggunakan kunci API, pilih sambungan tersebut sendiri.
@@ -58,13 +52,9 @@ Untuk suntingan menggunakan API DeepSeek V4, Studio meminta jawapan terus dengan
 
 ## Aktifkan AI untuk institusi
 
-1. Daftar akaun menggunakan alamat e-mel pentadbir. Dalam terminal kedua pada pelayan, gantikan alamat contoh ini dengan e-mel tersebut.
+1. Daftar akaun pentadbir. Dalam salinan kod sumber, tetapkan `STUDIO_DATA_DIR` kepada laluan penuh folder ruang kerja. Jalankan `npm run admin:invite -- pentadbir@example.org` dalam folder `studio/` menggunakan alamat e-mel akaun itu.
+2. Salin pautan jemputan. Pilih **Studio → Buka jemputan yang disalin** dan terima jemputan dengan akaun tersebut.
 
-   ~~~sh
-   npm run admin:invite -- pentadbir@example.org
-   ~~~
-
-2. Buka pautan jemputan yang dicetak dan terima jemputan menggunakan akaun berkenaan.
 3. Di bahagian pentadbiran, masukkan URL penyedia, kunci API dan ID model yang diluluskan. Simpan sambungan dan uji senarai model. Pilih model yang menyokong panggilan alat untuk mod Pembangun.
 4. Tetapkan peruntukan permintaan pengguna. Jemput pensyarah melalui bahagian pengguna dan peranan. Pensyarah boleh mencipta kelas, menjemput pelajar dan menyediakan tugasan.
 
@@ -102,13 +92,13 @@ Pilih **Cipta projek** selepas memilih BM atau EN. Katalog menawarkan Projek Kos
 
 Semua templat menggunakan HTML, CSS dan JavaScript dengan SQLite pada pelayan. Tambah halaman di **pages/**, kod di **assets/** dan data benih peribadi di **data/**. AI boleh mencadangkan perubahan merentas fail. Anda boleh menyemak dan menggunakan cadangan itu dalam pembina.
 
-Pada Studio Docker, pilihan Deploy ditandakan secara lalai dan pautan aplikasi muncul sebaik sahaja projek dicipta. Untuk menerbitkan projek secara manual, tandakan **Deploy projek ini semasa dicipta** atau pilih **Deploy → Deploy projek** dalam pembina. Pelayan menyediakan pangkalan data dan memberikan pautan aplikasi. **Deploy versi terkini** mengemas kini halaman pada pautan yang sama. Akaun pelanggan, pesanan dan pertanyaan kekal tersimpan. Pratonton menggunakan ruang data yang berasingan untuk ujian.
+Untuk menerbitkan projek secara manual, tandakan **Deploy projek ini semasa dicipta** atau pilih **Deploy → Deploy projek** dalam pembina. Pelayan menyediakan pangkalan data dan memberikan pautan aplikasi. **Deploy versi terkini** mengemas kini halaman pada pautan yang sama. Akaun pelanggan, pesanan dan pertanyaan kekal tersimpan. Pratonton menggunakan ruang data yang berasingan untuk ujian.
 
 Dalam **Deploy → Data aplikasi**, pemilik boleh menyemak pesanan dan pertanyaan. Untuk portal keahlian, SaaS, halaman jualan atau kedai, masukkan Brand ID dan kunci rahsia di **Pembayaran CHIP**. CHIP dihubungi oleh pelayan untuk mengesahkan status, rujukan, mata wang dan jumlah bayaran. Gunakan alamat HTTPS awam untuk menerima panggilan balik CHIP. [Dokumentasi CHIP](https://developer.chip-in.asia/api.html)
 
 Ikon **Pangkalan data** pada bar kiri projek memaparkan struktur jadual, rekod dan akaun pratetap. Pilih data terbitan untuk mengubah pengguna aplikasi langsung. Paparkan kata laluan awal sekali atau jana kata laluan baharu. Laras Studio menyediakan dua akaun berasingan untuk pengguna dan admin.
 
-Di **Tetapan akaun → Tetapan sistem**, anda boleh menyahaktifkan aplikasi sendiri. Di alamat tempatan pada komputer hos, semua sesi Studio termasuk sesi tetamu boleh memilih **Matikan hos dan aplikasi** dan mengesahkan atau membatalkannya tanpa kod. Tindakan ini menghentikan aplikasi dan permintaan AI aktif untuk semua pengguna. Projek yang disimpan dan tetapan penerbitan akan kekal. Untuk mematikan Studio dari jauh, mengemas kini Studio atau menyahaktifkan aplikasi merentas ruang kerja, buka kawalan hos dengan kod daripada `docker compose exec studio npm run --silent system:code`. Hidupkan semula dengan `docker compose start studio`.
+Di **Tetapan akaun → Tetapan sistem**, anda boleh menghentikan atau memulakan aplikasi satu demi satu. Pilih **Matikan Studio sahaja** untuk membiarkan aplikasi terus berjalan semasa aplikasi desktop dibuka. **Matikan hos dan aplikasi** menghentikan aplikasi tempatan dan permintaan AI selepas pengesahan. Buka semula Studio untuk menyambung kerja. Dapatkan kod sekali guna di **Studio → Kod kawalan hos** untuk tindakan yang memerlukan akses hos.
 
 **Projek saya → ⋯ → Simpan sebagai templat** menyimpan versi semasa ke **Templat → Templat saya**. Pilih **Eksport templat** untuk berkongsi ZIP. Pilih **Import templat** untuk menerima pakej Studio atau laman statik dengan `index.html`. Projek baharu membawa fail asal dan asetnya. Akaun pelanggan, sesi, pesanan dan kunci rahsia kekal di pemasangan yang menyimpannya. [Buka Templat saya](http://127.0.0.1:4173/?lang=ms#/templates/mine)
 

@@ -11,9 +11,8 @@ files:
   - shell.css
   - shell.js
 extraResources:
-  - from: ../..
-    to: host
-    filter: [BuatanMalaysia-AI.zip, Dockerfile, .dockerignore, compose.yaml, LICENSE]
+  - from: runtime
+    to: runtime
   - from: ../scripts/buma.png
     to: buma.png
 mac:

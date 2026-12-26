@@ -19,7 +19,7 @@ const provider = await startTestProvider();
 let child;
 try {
   const entries = unzipSync(
-    readFileSync(process.argv[2] || "../BuatanMalaysia-AI.zip"),
+    readFileSync(process.argv[2] || "desktop/Buma-Studio.runtime"),
   );
   for (const [name, contents] of Object.entries(entries)) {
     assert(
@@ -38,16 +38,16 @@ try {
     env = {
       ...process.env,
       PORT: "0",
-      HOST: "127.0.0.1",
+      NODE_ENV: "test", HOST: "127.0.0.1",
       PUBLIC_ORIGIN: "",
       STUDIO_DATA_DIR: path.join(scratch, "data"),
       PROVIDER_ORIGINS: provider.origin,
       AI_API_KEY: "",
       AI_MODELS: "",
     };
-  const readme = readFileSync(path.join(cwd, "README.md"), "utf8");
-  assert.match(readme, /src="local-dist\/brand\/mascot-3d\.png"/);
-  assert.match(readme, /\[MIT License\]\(LICENSE\)/);
+  for (const name of ["install.sh", "install.ps1", "install.cmd", "Dockerfile", "compose.yaml"])
+    assert(!entries["BuatanMalaysia-AI/" + name]);
+  assert(!JSON.parse(readFileSync(path.join(cwd,"package.json"))).scripts);
   assert.deepEqual(readFileSync(path.join(cwd, "LICENSE")), readFileSync(new URL("../../LICENSE", import.meta.url)));
   assert.match(readFileSync(path.join(cwd, "local-dist/brand/mascot-cli.txt"), "ascii"), /#{3,}/);
   child = spawn(process.execPath, ["scripts/local-server.mjs"], {

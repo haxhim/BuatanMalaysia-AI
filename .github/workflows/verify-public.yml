@@ -45,15 +45,19 @@ jobs:
           else
             python3 scripts/release-version.py
           fi
-      - name: Build and test the portable Studio
+      - name: Build and test the private desktop runtime
         working-directory: studio
         run: |
           npm ci --no-audit --no-fund
           npm test
           npm run package:portable
           npm run test:portable
+          npm run test:projects
+      - name: Exercise independent app and automation deployments
+        working-directory: studio
+        run: |
           npm run test:docker
-          node tests/docker-update-smoke.mjs
+          node tests/docker-automation-smoke.mjs
       - name: Verify project links and preview navigation
         working-directory: studio
         env:
@@ -65,29 +69,15 @@ jobs:
         run: |
           mkdir -p release-files
           python3 scripts/public-release.py --output release-files/BuatanMalaysia-AI-GitHub.zip
-          cp BuatanMalaysia-AI.zip release-files/
+          cp studio/desktop/Buma-Studio.runtime release-files/
           cd release-files
-          sha256sum BuatanMalaysia-AI.zip BuatanMalaysia-AI-GitHub.zip > SHA256SUMS.txt
+          sha256sum Buma-Studio.runtime BuatanMalaysia-AI-GitHub.zip > SHA256SUMS.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: public-release
           path: release-files/
           if-no-files-found: error
           compression-level: 0
-
-  windows-launcher:
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - name: Windows PowerShell and Command Prompt
-        shell: powershell
-        run: .\studio\tests\installer-windows.ps1
-      - name: PowerShell 7
-        shell: pwsh
-        run: .\studio\tests\installer-windows.ps1
 
   desktop:
     needs: verify
@@ -97,10 +87,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, flags: "--win --x64", file: Buma-Studio-windows-x64.exe }
-          - { os: macos-latest, flags: "--mac --arm64", file: Buma-Studio-mac-arm64.dmg }
-          - { os: macos-latest, flags: "--mac --x64", file: Buma-Studio-mac-x64.dmg }
-          - { os: ubuntu-latest, flags: "--linux --x64", file: Buma-Studio-linux-x86_64.AppImage }
+          - { os: windows-latest, arch: x64, flags: "--win --x64", file: Buma-Studio-windows-x64.exe }
+          - { os: macos-latest, arch: arm64, flags: "--mac --arm64", file: Buma-Studio-mac-arm64.dmg }
+          - { os: macos-26-intel, arch: x64, flags: "--mac --x64", file: Buma-Studio-mac-x64.dmg }
+          - { os: ubuntu-latest, arch: x64, flags: "--linux --x64", file: Buma-Studio-linux-x86_64.AppImage }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -109,6 +99,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          architecture: ${{ matrix.arch }}
           cache-dependency-path: studio/desktop/package-lock.json
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
@@ -120,13 +111,19 @@ jobs:
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
           set -eu
-          node -e "const fs=require('node:fs');const crypto=require('node:crypto'); const digest=crypto.createHash('sha256').update(fs.readFileSync('verified/BuatanMalaysia-AI.zip')).digest('hex'); if (!fs.readFileSync('verified/SHA256SUMS.txt','utf8').includes(digest+'  BuatanMalaysia-AI.zip')) throw Error('ZIP checksum mismatch')"
-          cp verified/BuatanMalaysia-AI.zip .
+          node -e "if (process.arch !== '${{ matrix.arch }}') throw Error('Node architecture mismatch')"
+          export BUMA_RUNTIME_SHA256="$(awk '/  Buma-Studio[.]runtime$/ { print $1 }' verified/SHA256SUMS.txt)"
+          test "${#BUMA_RUNTIME_SHA256}" = 64
+          cp verified/Buma-Studio.runtime studio/desktop/
+          node -e "const fs=require('node:fs');const file='studio/release.json';const info=JSON.parse(fs.readFileSync(file));info.version=process.env.VERSION;fs.writeFileSync(file, JSON.stringify(info,null,2)+'\n')"
           cd studio/desktop
           npm ci --no-audit --no-fund
           npm test
           npm run package -- ${{ matrix.flags }} -c.extraMetadata.version="$VERSION"
           test -s "dist/${{ matrix.file }}"
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            node verify-mac.mjs "${{ matrix.arch }}"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: desktop-${{ matrix.file }}
@@ -135,7 +132,7 @@ jobs:
           compression-level: 0
 
   publish:
-    needs: [verify, windows-launcher, desktop]
+    needs: [verify, desktop]
     if: needs.verify.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -165,7 +162,7 @@ jobs:
           if existing=$(gh release view "$tag" --json isDraft,targetCommitish); then
             jq -e --arg sha "$GITHUB_SHA" '.isDraft == true and .targetCommitish == $sha' <<<"$existing" > /dev/null
           else
-            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Buma AI Studio $tag · Desktop and web" --generate-notes
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Buma AI Studio $tag · Desktop" --generate-notes
           fi
-          gh release upload "$tag" BuatanMalaysia-AI.zip BuatanMalaysia-AI-GitHub.zip SHA256SUMS.txt Buma-Studio-* --clobber
+          gh release upload "$tag" Buma-Studio.runtime BuatanMalaysia-AI-GitHub.zip SHA256SUMS.txt Buma-Studio-* --clobber
           gh release edit "$tag" --draft=false --latest

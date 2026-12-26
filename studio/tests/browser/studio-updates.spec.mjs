@@ -29,7 +29,7 @@ async function fixture(page, baseURL, options = {}) {
       json: {
         local: true,
         canShutdown: true,
-        host: "docker",
+        host: "desktop",
         active: 0,
         operator: state.operator,
       },
@@ -148,7 +148,7 @@ test("an official offer opens the settings row and only an unlocked, freshly con
   await offered.click();
   const unlock = page.getByRole("dialog", { name: "Unlock to update Studio" });
   await expect(
-    unlock.getByText("docker compose exec studio npm run --silent system:code"),
+    unlock.getByText("Open Studio → Host control code"),
   ).toBeVisible();
   await button(unlock, "Cancel").click();
   expect(state.attempts).toEqual([]);

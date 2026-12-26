@@ -1,2 +1,4 @@
 dist/
+runtime/
+Buma-Studio.runtime
 node_modules/

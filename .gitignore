@@ -7,13 +7,6 @@
 !/LICENSE
 !/AGENTS.md
 !/package.json
-!/Dockerfile
-!/.dockerignore
-!/compose.yaml
-!/install.sh
-!/install.cmd
-!/install.ps1
-!/BuatanMalaysia-AI.zip
 !/scripts/
 !/studio/
 !/templates/

@@ -124,7 +124,7 @@ async function overview({ db, u, env }) {
     ),
     enabled: !!org.enabled,
     hosted: !!env.HOSTED,
-    docker: env.STUDIO_DEPLOY_TARGET === "docker",
+    desktop: true,
   });
 }
 async function projects(parts, b, ctx) {
@@ -173,7 +173,7 @@ async function projects(parts, b, ctx) {
         "INSERT INTO business_counters(project,integration) SELECT id,? FROM projects WHERE id=? AND owner=?",
         b.integration, pid, u.id,
       ]);
-    if ((b.deploy ?? ctx.env.STUDIO_DEPLOY_TARGET === "docker") === true)
+    if (b.deploy === true)
       batch.push([
         "INSERT INTO deployments(project,id,files,revision,updated) SELECT id,?,files,1,? FROM projects WHERE id=?",
         id(),

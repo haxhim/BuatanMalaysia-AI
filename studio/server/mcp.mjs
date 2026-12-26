@@ -207,7 +207,6 @@ export function createMcp({
   servers = {},
   example,
   env = process.env,
-  dockerHost = false,
   idleMs = 10 * 60 * 1000,
 } = {}) {
   const active = new Map();
@@ -259,7 +258,7 @@ export function createMcp({
           const { url } = endpoint(data.url);
           cfg = { url: url.href, token: data.token };
         }
-        const transport = cfg.url ? await remote(cfg, port, dockerHost) : stdio(cfg, env);
+        const transport = cfg.url ? await remote(cfg, port) : stdio(cfg, env);
         if (!active.has(id)) {
           await transport.close();
           check(false, 'MCP_EXPIRED');

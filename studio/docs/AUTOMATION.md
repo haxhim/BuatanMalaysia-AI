@@ -68,7 +68,7 @@ A field path can contain up to 200 characters and 32 dotted segments. Each segme
 
 ## Scheduling and consent
 
-The local Node host checks due workflows every five seconds while Studio is running. A browser tab can close. The hosted Worker supports design and Run now. Activation requires a local request. Studio pause suspends polling. Non-AI schedules resume after restart and coalesce missed intervals into one run. Event triggers use a creation time and row watermark captured at activation. Polls read only live rows after that watermark. Enabling again skips the disabled period.
+The desktop runtime checks due workflows every five seconds while Studio is running. Activate a workflow from the computer running Studio. Disconnecting a phone leaves it active. Studio pause suspends polling. Non-AI schedules resume after restart and coalesce missed intervals into one run. Event triggers use a creation time and row watermark captured at activation. Polls read only live rows after that watermark. Enabling again skips the disabled period.
 
 The scheduler claims one run per workflow and advances its cursor in the same SQLite batch before inference. A crash can interrupt a claimed run. Studio marks stale running rows as failed after three minutes on the next history check or execution. It does not replay claimed events. Review the result before using Run now. A failed automatic AI run pauses its trigger.
 

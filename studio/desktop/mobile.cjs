@@ -1,10 +1,23 @@
-// Temporary HTTPS on a private tailnet. A one-use pairing challenge is independent
+// Temporary HTTPS on a private tailnet or LAN. A one-use pairing challenge is independent
 // of Studio login and never travels to the Studio server or any external QR service.
 const { createServer, request } = require("node:http");
-const { randomBytes } = require("node:crypto");
+const { X509Certificate, randomBytes } = require("node:crypto");
+const { createServer: createSecureServer } = require("node:https");
+const { networkInterfaces } = require("node:os");
+const { isIPv4 } = require("node:net");
+const { promisify } = require("node:util");
 const { once } = require("node:events");
-const { spawn } = require("node:child_process");
-const { binary, command, originFor } = require("./host.cjs");
+const { spawn, execFile } = require("node:child_process");
+const { tailscale, originFor } = require("./host.cjs");
+const run = promisify(execFile);
+const command = async (args) =>
+  (
+    await run(tailscale(), args, {
+      windowsHide: true,
+      timeout: 12000,
+      maxBuffer: 4194304,
+    })
+  ).stdout;
 const QRCode = require("qrcode");
 const code = () => randomBytes(32).toString("base64url");
 const cookie = "__Host-buma-pair";
@@ -22,16 +35,46 @@ const reject = (res, status = 403) => {
     "Buma AI Studio · Pair again from your computer / Imbas semula kod QR pada komputer.",
   );
 };
-function pairedProxy(port, host, now = Date.now) {
+const limit = 8 * 3600 * 1000;
+const privateIp = (ip) =>
+  isIPv4(ip) && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
+const int = (ip) => ip.split(".").reduce((n, b) => (n << 8) | Number(b), 0);
+function networks(interfaces = networkInterfaces()) {
+  return Object.entries(interfaces).flatMap(([name, list]) =>
+    (list || [])
+      .filter(
+        (n) =>
+          !n.internal &&
+          privateIp(n.address) &&
+          isIPv4(n.netmask) &&
+          int(n.netmask),
+      )
+      .map(({ address, netmask }) => ({ name, address, netmask })),
+  );
+}
+const neighbor = (iface, peer) =>
+  privateIp(peer) &&
+  ((int(iface.address) ^ int(peer)) & int(iface.netmask)) === 0;
+
+function pairedProxy(port, host, now = Date.now, { key, tls, iface } = {}) {
   const target = originFor(port);
-  const origin = "https://" + host;
+  const authority = () =>
+    iface ? iface.address + ":" + server.address().port : host;
   const proof = code(),
     ticket = code(),
     deadline = now() + 120000;
-  let used = false;
-  const server = createServer(async (req, res) => {
+  let used = false,
+    expires = deadline;
+  const server = tls
+    ? createSecureServer({ ...tls, minVersion: "TLSv1.2" })
+    : createServer();
+  server.on("request", async (req, res) => {
+    const host = authority();
+    const origin = "https://" + host;
     const h = req.headers;
     if (
+      now() >= expires ||
+      (iface && !neighbor(iface, req.socket.remoteAddress)) ||
       h.host !== host ||
       !req.url.startsWith("/") ||
       req.url.startsWith("//") ||
@@ -69,6 +112,7 @@ function pairedProxy(port, host, now = Date.now) {
       }
       if (used || deadline < now() || value !== proof) return reject(res);
       used = true;
+      expires = now() + limit;
       res.writeHead(204, {
         "set-cookie":
           cookie +
@@ -99,7 +143,8 @@ function pairedProxy(port, host, now = Date.now) {
     ]) {
       if (h[key] !== undefined) headers[key] = h[key];
     }
-    if (h.origin) headers.origin = "http://" + host;
+    if (key) headers["x-buma-desktop"] = key;
+    if (h.origin) headers.origin = origin;
     headers.cookie = cookies
       .filter((c) => !c.startsWith(cookie + "="))
       .join("; ");
@@ -126,28 +171,99 @@ function pairedProxy(port, host, now = Date.now) {
   });
   return {
     server,
-    url: origin + gate + "#" + proof,
+    get url() {
+      return "https://" + authority() + gate + "#" + proof;
+    },
+    expired: () => now() >= expires,
     paired: () => used,
     deadline,
   };
 }
-async function share(port, onStop) {
-  const status = JSON.parse(await command("tailscale", ["status", "--json"]));
+async function localProxy(port, key, iface) {
+  const { generate } = require("selfsigned");
+  const { cert, private: privateKey } = await generate(
+    [{ name: "commonName", value: "Buma AI Studio" }],
+    {
+      algorithm: "sha256",
+      keyType: "ec",
+      curve: "P-256",
+      notBeforeDate: new Date(Date.now() - 60000),
+      notAfterDate: new Date(Date.now() + limit + 180000),
+      extensions: [
+        { name: "basicConstraints", cA: false },
+        { name: "keyUsage", digitalSignature: true },
+        { name: "extKeyUsage", serverAuth: true },
+        { name: "subjectAltName", altNames: [{ type: 7, ip: iface.address }] },
+      ],
+    },
+  );
+  const proxy = pairedProxy(port, null, Date.now, {
+    key,
+    iface,
+    tls: { key: privateKey, cert },
+  });
+  proxy.fingerprint = new X509Certificate(cert).fingerprint256;
+  return proxy;
+}
+async function share(port, key, choice, onStop) {
+  if (choice === "tailscale") return shareTailnet(port, key, onStop);
+  const iface = networks().find((n) => n.address === choice);
+  if (!iface) throw Error("network");
+  const proxy = await localProxy(port, key, iface);
+  const { server } = proxy;
+  let done = false,
+    timer;
+  function stop() {
+    if (done) return;
+    done = true;
+    clearInterval(timer);
+    server.close();
+    server.closeAllConnections();
+    onStop();
+  }
+  try {
+    server.listen(0, iface.address);
+    await once(server, "listening");
+    const qr = await QRCode.toDataURL(proxy.url, { width: 320, margin: 3 });
+    timer = setInterval(() => {
+      if (
+        proxy.expired() ||
+        !networks().some(
+          (n) =>
+            n.name === iface.name &&
+            n.address === iface.address &&
+            n.netmask === iface.netmask,
+        )
+      )
+        stop();
+    }, 1000);
+    return {
+      stop,
+      qr,
+      fingerprint: proxy.fingerprint,
+      paired: proxy.paired,
+      closed: () => done,
+    };
+  } catch (error) {
+    stop();
+    throw error;
+  }
+}
+async function shareTailnet(port, key, onStop) {
+  const status = JSON.parse(await command(["status", "--json"]));
   const dns = status?.Self?.DNSName?.replace(/\.$/, "").toLowerCase();
   if (status.BackendState !== "Running" || !/^[a-z0-9.-]+\.ts\.net$/.test(dns))
     throw new Error("tailscale");
   const tcp = 16483;
   const host = dns + ":" + tcp;
-  const current = JSON.parse(
-    await command("tailscale", ["serve", "status", "--json"]),
-  );
+  const current = JSON.parse(await command(["serve", "status", "--json"]));
   if (
     current?.TCP?.[tcp] ||
     current?.Web?.[host] ||
     current?.AllowFunnel?.[host]
   )
     throw new Error("occupied");
-  const proxy = pairedProxy(port, host);
+  const proxy = pairedProxy(port, host, Date.now, { key });
   const { server } = proxy;
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -165,7 +281,7 @@ async function share(port, onStop) {
     onStop();
   }
   try {
-    child = spawn(binary("tailscale"), ["serve", "--https=" + tcp, target], {
+    child = spawn(tailscale(), ["serve", "--https=" + tcp, target], {
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -192,12 +308,12 @@ async function share(port, onStop) {
     const qr = await QRCode.toDataURL(proxy.url, { width: 320, margin: 3 });
     if (done) throw new Error("closed");
     timer = setInterval(() => {
-      if (Date.now() > proxy.deadline + (proxy.paired() ? 28680000 : 0)) stop();
+      if (proxy.expired()) stop();
     }, 1000);
-    return { stop, qr, paired: proxy.paired, deadline: proxy.deadline };
+    return { stop, qr, paired: proxy.paired, closed: () => done };
   } catch (e) {
     stop();
     throw e;
   }
 }
-module.exports = { pairedProxy, share };
+module.exports = { pairedProxy, share, localProxy, networks, neighbor };

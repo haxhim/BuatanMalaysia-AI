@@ -119,7 +119,7 @@ export function NewProject({ initial = "blank", close }) {
           />
         </Field>
         <label className="check-label">
-          <input name="deploy" type="checkbox" defaultChecked={data.docker} />{" "}
+          <input name="deploy" type="checkbox" />{" "}
           {t("Deploy this project when created")}
         </label>
       </Form>

@@ -11,16 +11,15 @@ const button = (scope, name) =>
   scope.getByRole("button", { name, exact: true });
 
 // Every process and its database belong to this test, including the instance that actually exits.
-async function launch(folder, processes, port = 0, target = "node") {
+async function launch(folder, processes, port = 0) {
   const child = spawn(process.execPath, ["scripts/local-server.mjs"], {
     cwd: studioRoot,
     env: {
       ...process.env,
-      HOST: "127.0.0.1",
+      NODE_ENV: "test", HOST: "127.0.0.1",
       PORT: String(port),
       PUBLIC_ORIGIN: "",
       STUDIO_DATA_DIR: folder,
-      STUDIO_DEPLOY_TARGET: target,
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -35,7 +34,7 @@ async function launch(folder, processes, port = 0, target = "node") {
     child.stdout.on("data", (chunk) => {
       output += chunk.toString();
       const found =
-        /BuatanMalaysia AI is running at (http:\/\/127\.0\.0\.1:\d+)\s/.exec(
+        /Studio test fixture at (http:\/\/127\.0\.0\.1:\d+)\s/.exec(
           output,
         );
       if (found) resolve(found[1]);
@@ -50,12 +49,10 @@ test("Turn off Studio confirms directly, shuts down once and reconnects to saved
   const scratch = await mkdtemp(path.join(tmpdir(), "buatan-power-browser-")),
     processes = [];
   try {
-    const dockerCommands = browserName === "webkit";
     const { origin, exited } = await launch(
       scratch,
       processes,
       0,
-      dockerCommands ? "docker" : "node",
     );
     const post = (route, data = {}) =>
       page.request.post(origin + "/api/" + route, {
@@ -110,17 +107,7 @@ test("Turn off Studio confirms directly, shuts down once and reconnects to saved
     expect(actions).toEqual([
       ["POST", "/api/system/shutdown", { confirm: true }],
     ]);
-    if (dockerCommands) {
-      await expect(
-        card.getByText("sh ./install.sh start", { exact: true }),
-      ).toBeVisible();
-      await expect(
-        card.getByText("install.cmd start", { exact: true }),
-      ).toBeVisible();
-    } else
-      await expect(
-        card.getByText("npm start", { exact: true }),
-      ).toBeVisible();
+    await expect(card.getByText("Reopen Buma AI Studio on this computer to start it again.")).toBeVisible();
     const [codeAfterStop, signal] = await exited;
     expect([codeAfterStop, signal]).toEqual([0, null]);
     const reconnect = button(card, "Reconnect to Studio");
@@ -132,7 +119,6 @@ test("Turn off Studio confirms directly, shuts down once and reconnects to saved
       scratch,
       processes,
       Number(new URL(origin).port),
-      dockerCommands ? "docker" : "node",
     );
     await reconnect.click();
     await expect(off).toBeEnabled();
@@ -162,7 +148,7 @@ test("Turn off Studio confirms directly, shuts down once and reconnects to saved
   }
 });
 
-test("Hosted system settings display the service capability while leaving deployment controls available", async ({
+test("Restricted system settings disable power actions while leaving deployment controls available", async ({
   page,
   baseURL,
 }) => {
@@ -173,7 +159,7 @@ test("Hosted system settings display the service capability while leaving deploy
   await page.route("**/api/system", (route) =>
     route.fulfill({
       json: {
-        host: "hosted",
+        host: "desktop",
         local: false,
         operator: false,
         canShutdown: false,
@@ -184,7 +170,7 @@ test("Hosted system settings display the service capability while leaving deploy
   await page.goto("/?lang=en#/settings");
   const card = page.getByRole("region", { name: "System settings" });
   await expect(button(card, "Turn off host and apps")).toBeDisabled();
-  await expect(card.getByText(/The hosting provider manages/)).toBeVisible();
+  await expect(card.getByText(/Studio shutdown is unavailable/)).toBeVisible();
   await expect(button(card, "Unlock host controls")).toHaveCount(0);
   await expect(button(card, "Deactivate my apps")).toBeEnabled();
 });

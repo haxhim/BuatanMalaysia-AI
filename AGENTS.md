@@ -1,6 +1,6 @@
 # BuatanMalaysia AI contributor guide
 
-The repository root ships the Studio Docker launcher and portable release. Edit platform code under `studio/`. Inside an exported app, edit `source/` and read that project's own `source/AGENTS.md` and `source/README.md` for the exact page, event and database map. Each built-in starter has a Malay and an English edition.
+Studio ships as a standalone desktop application. Docker is optional for exported deployments only. Edit platform code under `studio/`. Inside an exported app, edit `source/` and read that project's own `source/AGENTS.md` and `source/README.md` for the exact page, event and database map. Each built-in starter has a Malay and an English edition.
 
 ## Find the implementation
 
@@ -9,7 +9,7 @@ The repository root ships the Studio Docker launcher and portable release. Edit 
 | Starter pages and content | `studio/shared/templates.js` assembles the blank project, `member-shop-templates.js` and `corporate-sales-templates.js`. Neighbouring layout, style and client modules build the corresponding source files. | A project's editable file map in `projects.files` |
 | AI editing guidance | `studio/shared/project-guide.js` generates the localized README, AGENTS, collections manifest and SQL queries. `studio/server/agent.js` supplies current source to the selected model. | Proposed file changes require approval and a matching revision. |
 | Project clarifications | `studio/server/agent-questions.js`, `server/agent.js`, `client/AgentQuestion.jsx`, `client/Workspace.jsx` | Migration `0015_agent_questions.sql` stores the pending batch and answered rounds on the same run. The original provider revision and quota reservation remain bound to the request. Answering never approves edits. |
-| Local ChatGPT plan | `studio/scripts/local-server.mjs`, `server/chatgpt*.mjs`, `server/connections.js`, `client/ChatGPT.jsx` | Local loopback only. An owner-scoped `ai_connections` row holds the encrypted registration and rotating tokens. The host ID stays in the data volume. Never route plan failures to an API key. |
+| Local ChatGPT plan | `studio/scripts/local-server.mjs`, `server/chatgpt*.mjs`, `server/connections.js`, `client/ChatGPT.jsx` | Local loopback only. An owner-scoped `ai_connections` row holds the encrypted registration and rotating tokens. The host ID stays in the private workspace. Never route plan failures to an API key. |
 | Local MCP tools | `studio/client/McpAccess.jsx`, `client/McpPanel.jsx`, `server/mcp.mjs`, `server/mcp-transport.mjs`, `scripts/mcp-example.mjs` | Keep MCP local to the personal session. Only host-configured stdio commands are executable. The browser confirms calls and can attach results as draft text. Test `tests/mcp.test.mjs` and `tests/browser/mcp.spec.mjs`. |
 | Template gallery and personal library | `studio/client/TemplateLibrary.jsx`, `client/Dashboard.jsx`, `server/template-library.js` | Owner-scoped snapshots in `user_templates`; imported media in `template_asset_parts`, keyed by SHA-256 and chunk index |
 | Marketplace and module dashboards | `studio/client/Integrations.jsx`, `client/modules/`, `server/integrations.js`, `shared/module-project.js`, `shared/module-activities.js`, `shared/module-styles.js` | `user_integrations` holds an owner-scoped manifest, dashboard data and completion status. Generated projects use independent copies in `projects.files`. |
@@ -25,7 +25,8 @@ The repository root ships the Studio Docker launcher and portable release. Edit 
 | SaaS editor and billing | `studio/shared/system-templates.js`, `shared/system-client.js`, `server/app-billing.js`, `server/chip-payments.js` | Personal documents and Pro versions use `app_records`. `system.overview` checks the application admin role. The `app_billing` ledger holds CHIP plan purchases and sales, scoped to a member or visitor. A verified, unexpired pass opens paid features. |
 | Host shutdown | `studio/client/SystemSettings.jsx`, `server/system-settings.js`, `scripts/installation-control.mjs`, `scripts/local-server.mjs` | Owners can stop and restart individual published snapshots. The local Studio pause gate keeps apps and the signed callback running. A local loopback session can confirm shutdown directly. A single-use OS operator code still unlocks remote shutdown, updates and cross-workspace deactivation for the current Studio session. Shutdown drains the local server and exits cleanly. |
 | Application preview and publishing | `studio/public/app-runtime.js`, `public/app-files.js`, `server/deployment.js`, `client/DeploymentPanel.jsx` | Published source in `deployments.files`, independently scoped by project and stage |
-| Docker distribution | `compose.yaml`, `studio/docker/`, `studio/scripts/build-export-kit.mjs`, `build-starter-databases.mjs`, `export-database.mjs`, `package-portable.mjs`, `app-host.mjs` | Local Studio defaults to 4173, independent apps to 4174. `STUDIO_PORT` and `APP_PORT` select host ports. Named volumes preserve data across builds. |
+| Desktop app and phone access | `studio/desktop/main.cjs`, `host.cjs`, `mobile.cjs`, `prepare.mjs`, `studio/scripts/studio-launcher.mjs`, `local-server.mjs` | The bundled Node runtime uses a private loopback session and an OS user data workspace. Only the paired HTTPS proxy may forward phone requests. Preserve QR expiration and desktop-only privileges. |
+| Deployment exports | `studio/docker/`, `studio/scripts/build-export-kit.mjs`, `export-database.mjs`, `app-host.mjs` | Independent app packages support Docker Compose and Node.js. Exported workflows use their own Docker preset. |
 
 The visual page editor in `studio/client/VisualPreview.jsx` edits a local draft through `client/visual-draft.js`. The model in `shared/visual-source.js` maps text, image layers and sibling sections back to the selected HTML page. The bridge in `shared/visual-bridge.js` selects rendered elements inside the editable preview. The Merlimau example exercises saving, publication and export.
 
@@ -35,14 +36,14 @@ The project assistant receives the saved revision and file index of the authoriz
 
 Paths without a `studio/` prefix in a table row are relative to `studio/`. Store interface messages in both `studio/client/locales/en.json` and `ms.json`. A saved project's source language belongs to its author. Provider keys and CHIP configuration belong to the host.
 
-For project questions, also run `node --test tests/chatgpt.test.mjs`, `npm run test:worker` and the portable smoke test. Check that an answer sent from another client updates the waiting card without replacing unsaved files. A pending question can be cancelled through the existing run stop action.
+For project questions, also run `node --test tests/chatgpt.test.mjs`, the desktop tests and the runtime smoke test. Check that an answer sent from another client updates the waiting card without replacing unsaved files. A pending question can be cancelled through the existing run stop action.
 
 ## Change a template feature
 
 1. Choose the affected template and locale. Follow the page links from `index.html`. Check the emitted source and the localized template guide before changing the generator. Each built-in template runs on the same HTML, CSS, JavaScript, host SDK and SQLite stack.
 2. To add a collection, introduce `data/<name>.json` with unique row IDs and declare its access under `database/collections.json` via `shared/project-guide.js`. Call `StudioApp.request('content.list', {collection: name})` for declared collections. Use `members.content` for the protected member library and `shop.catalog` for the store. Private per-member changes use `records.save`, `records.list` and `records.remove`.
 3. For a new host operation, validate the request on the server and scope SQL by project, stage and owner where appropriate. Parameterize writes. Put changes that must succeed together in one `db.batch`. Keep customer records, credentials, SQL and private seed files outside the public browser bundle. SQL in an imported template is editable documentation and stays within the project.
-4. For a schema change, edit `db/schema.ts`, run `npm run db:generate` in `studio/`, inspect the generated migration and exercise it with SQLite and local D1. Update the guide's file map and verification recipe to match the actual feature.
+4. For a schema change, edit `db/schema.ts`, run `npm run db:generate` in `studio/`, inspect the generated migration and exercise it with SQLite. Update the guide's file map and verification recipe to match the actual feature.
 5. To change template exchange, test both raw site ZIPs and Studio packages. Save a template, modify the source project, clone the older snapshot, export, import with a different owner and compare source bytes. A new installation receives a clean database built from the exported seed. User activity stays in its application's volume.
 
 ## Change a Marketplace module
@@ -51,20 +52,8 @@ Edit official content in the separate `haxhim/Buma-Marketplace` repository under
 
 ## Build and verify
 
-The public GitHub source is assembled with `python3 scripts/public-release.py --output BuatanMalaysia-AI-GitHub.zip`. Review new distributable files before adding their paths to `scripts/public-files.txt`. Keep machine-specific hosting identifiers, operator configuration, actual databases and workspace documents local. Build the portable Studio after changing `install.sh`, `install.cmd`, `install.ps1` or the application. The Windows and POSIX entry points run against the Compose file beside the installer.
+Use Node 24 and `npm run setup` at the root, then `npm start` to develop in Electron. See [verification](studio/docs/VERIFICATION.md#reproduce) for the full test sequence. Keep interface changes bilingual, including the native shell. Test with Docker off. Exercise Docker separately for exported deployments.
 
-The official update channel is `haxhim/BuatanMalaysia-AI`. The GitHub workflow builds a versioned `release.json` and publishes `BuatanMalaysia-AI.zip`. The local host verifier is `studio/scripts/studio-updates.mjs`. The stable launcher in `studio/scripts/studio-launcher.mjs` checks the new runtime and rolls back a failed activation. Keep host authorization in `server/system-settings.js` and the data volume outside the selected runtime directory. Run `node tests/docker-update-smoke.mjs` from `studio/` after rebuilding the portable ZIP to exercise an actual upgrade and rollback.
+The official update channel is `haxhim/BuatanMalaysia-AI`. From `studio/`, `npm run package:portable` creates the internal update payload `desktop/Buma-Studio.runtime` for the supervisor. The desktop packaging step adds the matching Node executable and license. Keep the workspace outside the selected runtime. Test updates, rollback and the unchanged project deployment kits. CI publishes a checksum file and desktop builds for Windows, Linux and both Mac architectures.
 
-Run these commands from `studio/` after `npm ci` with Node.js 24. The Docker test requires a running Docker Engine with Compose.
-
-```sh
-npm test
-npm run build:local
-npm run test:browser
-npm run test:worker
-npm run package:portable
-npm run test:portable
-npm run test:docker
-```
-
-Browser tests use Chrome and Playwright's Firefox and WebKit. The Docker test deploys five working starters in both languages, installs their independent app ZIPs and checks persistent records across container replacement. It also rotates a preset password and verifies that an operator can stop the isolated Studio container, restart it and recover the same app URL and login. Test resources use temporary directories and unique Compose projects. Packaging writes `../BuatanMalaysia-AI.zip`. Rebuild the root Docker image after regenerating that archive. [Verification details](studio/docs/VERIFICATION.md)
+Review distributable paths in `scripts/public-files.txt`. Run `python3 scripts/test-release.py`, `python3 scripts/public-release.py --before-build` and, after building, `python3 scripts/public-release.py --output BuatanMalaysia-AI-GitHub.zip` from the repository root. Keep credentials, private workspaces, documents, local packaging output and machine-specific identifiers out of source control.

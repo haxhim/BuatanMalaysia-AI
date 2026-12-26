@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -7,16 +7,16 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
+import { issueSystemCode } from "../scripts/installation-control.mjs";
 import { promisify } from "node:util";
 import { unzipSync } from "fflate";
 import { pageRoute } from "../public/app-files.js";
 import { attendanceSchema } from "./attendance-proposal.mjs";
 
 const run = promisify(execFile);
-const archive =
-  process.argv[2] ||
-  fileURLToPath(new URL("../../BuatanMalaysia-AI.zip", import.meta.url));
+const archive = "desktop/Buma-Studio.runtime";
+const local = process.argv.includes("--local");
+const running = new Set();
 const scratch = await mkdtemp(path.join(os.tmpdir(), "buatan-docker-smoke-"));
 const runId = "bmtest-" + randomUUID().replaceAll("-", "").slice(0, 16);
 const active = [];
@@ -79,6 +79,30 @@ async function waitForPage(url, marker) {
   throw Error("Service did not become ready at " + url + " (" + last + ")");
 }
 
+// Studio always runs outside containers with temporary data. The same
+// exported app archives can also be tested natively without an engine.
+async function startProcess(cwd, studio = false) {
+  const port = await freePort();
+  const data = path.join(cwd, "data");
+  const origin = "http://127.0.0.1:" + port;
+  let child, exited;
+  async function start() {
+    child = spawn(process.execPath, [studio ? "scripts/local-server.mjs" : "_host/start.mjs"], {
+      cwd, env: { NODE_ENV: "test", PORT: String(port), HOST: "127.0.0.1", STUDIO_DATA_DIR: data },
+      stdio: ["ignore","ignore","inherit"],
+    });
+    running.add(child);
+    exited = once(child, "exit").then(([code]) => { running.delete(child); return code; });
+    await waitForPage(origin + "/", studio ? "BuatanMalaysia AI" : "published-app");
+  }
+  async function stop() {
+    child.kill();
+    await exited;
+  }
+  await start();
+  return { origin, data, start, stop, exited: () => exited, recreate: async () => { await stop(); await start(); } };
+}
+
 async function startStack(
   cwd,
   service,
@@ -87,18 +111,11 @@ async function startStack(
   marker,
   label = service,
 ) {
+  assert.equal(service, "app");
+  if (local) return startProcess(cwd);
   const port = await freePort(),
     name = runId + "-" + label;
-  const env = { ...process.env, [variable]: String(port), COMPOSE_PROJECT_NAME: name, BMAI_NO_BROWSER: "1" };
-  async function launcher(action) {
-    const windows = process.platform === "win32";
-    const executable = windows ? "powershell.exe" : "sh";
-    const args = windows
-      ? ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(cwd, "install.ps1"), action]
-      : [path.join(cwd, "install.sh"), action];
-    const result = await run(executable, args, { cwd: scratch, env, maxBuffer: 8 * 1024 * 1024 });
-    return result.stdout;
-  }
+  const env = { ...process.env, [variable]: String(port), COMPOSE_PROJECT_NAME: name };
   const compose = async (...args) => {
     try {
       return (
@@ -160,13 +177,7 @@ async function startStack(
   // Compose only manages volumes declared under this new, random project name.
   active.push({ compose, name });
   const origin = "http://127.0.0.1:" + port;
-  if (service === "studio") {
-    const output = await launcher("install");
-    assert(output.includes("BuatanMalaysia AI") && output.includes(origin), "Installer must show its name and working URL");
-    assert((await launcher("status")).includes(origin), "Status must report the mapped local URL");
-  } else {
-    await compose("up", "--build", "--detach", service);
-  }
+  await compose("up", "--build", "--detach", service);
   const binding = await compose("port", service, String(internalPort));
   const address = binding.match(/:(\d+)\s*$/m);
   assert.equal(
@@ -178,7 +189,6 @@ async function startStack(
   return {
     origin,
     compose,
-    launcher,
     stop: () => compose("stop", service),
     async recreate() {
       const before = await compose("ps", "--quiet", service);
@@ -282,16 +292,10 @@ async function verifyOrder(person, base, expected) {
 
 try {
   await extract(await readFile(archive), scratch);
-  const studio = await startStack(
-    path.join(scratch, "BuatanMalaysia-AI"),
-    "studio",
-    "STUDIO_PORT",
-    4173,
-    "BuatanMalaysia AI",
-  );
+  const studio = await startProcess(path.join(scratch, "BuatanMalaysia-AI"), true);
   const owner = client(studio.origin);
   await owner.json("/api/auth/guest", "POST", {});
-  assert.equal((await owner.json("/api/overview")).docker, true);
+  assert.equal((await owner.json("/api/overview")).desktop, true);
   assert.equal((await owner.json("/api/overview")).chatGPT, true);
   const attempt = await owner.json("/api/connections/chatgpt/start", "POST", {});
   await owner.json("/api/connections/chatgpt/cancel", "POST", attempt);
@@ -315,13 +319,13 @@ try {
         {
           name: template + " " + language,
           template,
-          ...(language === "ms" ? { deploy: true } : {}),
+          deploy: true,
         },
         language,
       );
       const route = "/api/projects/" + id;
       const state = await owner.json(route + "/deployment");
-      assert.equal(state.host, "docker");
+      assert.equal(state.host, "desktop");
       const base = state.deployment.path;
       assert.match(base, /^\/apps\/[a-z0-9-]+\/$/);
       const appURL = studio.origin + base;
@@ -488,7 +492,7 @@ try {
   assert.equal((await pupil.action(exampleApp, "tables.list", { table: "attendance" })).rows[0].data.status, "hadir");
   await owner.json(exampleRoute + "/deployment", "DELETE");
   const restored = await owner.json(member.route + "/deployment");
-  assert.equal(restored.host, "docker");
+  assert.equal(restored.host, "desktop");
   assert.equal(restored.deployment.path, member.base);
   assert.equal(restored.deployment.revision, revision);
   assert.equal(restored.members, 1);
@@ -639,15 +643,7 @@ try {
     (await owner.request("/api/system/shutdown", "POST", {})).status,
     400,
   );
-  const controlCode = await studio.compose(
-    "exec",
-    "-T",
-    "studio",
-    "npm",
-    "run",
-    "--silent",
-    "system:code",
-  );
+  const controlCode = issueSystemCode(studio.data);
   await owner.json("/api/system/unlock", "POST", { code: controlCode });
   assert.equal((await owner.json("/api/system")).active, 11);
   assert.equal((await otherOwner.json("/api/system")).active, 1);
@@ -663,35 +659,11 @@ try {
   const stopping = await owner.request("/api/system/shutdown", "POST", { confirm: true });
   assert.equal(stopping.status, 202);
   assert.equal((await stopping.json()).stopping, true);
-  for (let attempt = 0; attempt < 25; attempt++) {
-    if (
-      await studio.compose(
-        "ps",
-        "--all",
-        "--status",
-        "exited",
-        "--quiet",
-        "studio",
-      )
-    )
-      break;
-    await delay(400);
-  }
-  await delay(1200);
-  assert.equal(
-    await studio.compose(
-      "ps",
-      "--all",
-      "--format",
-      "{{.State}} {{.ExitCode}}",
-      "studio",
-    ),
-    "exited 0",
-  );
+  assert.equal(await studio.exited(), 0);
   await assert.rejects(
     fetch(studio.origin, { signal: AbortSignal.timeout(1500) }),
   );
-  assert((await studio.launcher("start")).includes(studio.origin));
+  await studio.start();
   await waitForPage(studio.origin, "BuatanMalaysia AI");
   assert.equal((await owner.json("/api/system")).operator, false);
   assert.equal((await owner.request(separateApp.path)).status, 404);
@@ -700,14 +672,18 @@ try {
     memberData.email,
   );
   assert.equal((await owner.json(dbRoute + "/members")).total, 2);
-  await studio.launcher("off");
+  await studio.stop();
   await assert.rejects(fetch(studio.origin, { signal: AbortSignal.timeout(1500) }));
-  assert((await studio.launcher("start")).includes(studio.origin));
+  await studio.start();
   assert.equal((await owner.json(dbRoute + "/members")).total, 2);
   console.log(
-    "Host controls and the terminal off command stopped the isolated Studio. Starting it restored its URL, saved login and publication choices.",
+    "Host controls stopped the isolated Studio. Starting it restored its URL, saved login and publication choices.",
   );
 } finally {
+  for (const child of running) {
+    child.kill();
+    await once(child, "exit");
+  }
   const failures = [];
   for (const { compose, name } of active.reverse()) {
     try {

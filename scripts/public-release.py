@@ -23,8 +23,8 @@ PRIVATE_DIRS = {".git", ".ssh", ".aws", ".openai", ".wrangler", ".codex", ".agen
 PRIVATE_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".db", ".sqlite-wal", ".sqlite-shm", ".log", ".bak")
 SENSITIVE_NAME = re.compile(r"(?:^|_)(?:API_KEY|SECRET(?:_KEY)?|PRIVATE_KEY|TOKEN|PASSWORD|ENCRYPTION_KEY)$", re.I)
 SEED = re.compile(r"(?:^|/)(?:database/starter|starters/(?:blank|membership|corporate|sales|shop|system)-(?:en|ms))\.sqlite$")
-STUDIO_TOP = {"scripts", "local-dist", "docs", "drizzle", "AGENTS.md", "README.md", "LICENSE", ".env.example", "release.json",
-              "compose.yaml", "Dockerfile", ".dockerignore", "package.json", "install.sh", "install.ps1", "install.cmd"}
+RUNTIME = "Buma-Studio.runtime"
+STUDIO_TOP = {"scripts", "local-dist", "drizzle", "LICENSE", "release.json", "package.json"}
 TEMPLATE_TOP = {"_host", "source", "database", "drizzle", "starters", "app.json", ".env.example",
                 "compose.yaml", "Dockerfile", ".dockerignore", "package.json", "AGENTS.md", "README.md"}
 TOKEN_PATTERNS = [
@@ -114,7 +114,7 @@ class Audit:
     def inspect(self, name, data, parent=""):
         safe_name(name)
         location = parent + name
-        if name.endswith(".zip"):
+        if name == RUNTIME or name.endswith(".zip"):
             if parent.count("!") > 3:
                 raise ReleaseError(f"Excessive archive nesting at {location}")
             digest = sha256(data).digest()
@@ -126,7 +126,7 @@ class Audit:
                     entry = item.filename.rstrip("/")
                     safe_name(entry)
                     parts = entry.split("/")
-                    if name == APP + ".zip":
+                    if name == RUNTIME:
                         if parts[0] != APP or len(parts) > 1 and parts[1] not in STUDIO_TOP:
                             raise ReleaseError(f"Unlisted Studio package path in {location}: {entry}")
                     elif name in ("studio/public/automation/docker.zip", APP + "/local-dist/automation/docker.zip"):
@@ -182,22 +182,25 @@ def public_paths():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, help="Write an audited, GitHub-ready source ZIP")
-    parser.add_argument("--before-build", action="store_true", help="Audit inputs before CI rebuilds the portable ZIP")
+    parser.add_argument("--before-build", action="store_true", help="Audit inputs before CI rebuilds the desktop runtime")
     args = parser.parse_args()
     if args.before_build and args.output:
-        raise ReleaseError("Build the current portable installer before packaging a release")
+        raise ReleaseError("Build the current desktop runtime before packaging a release")
     paths = public_paths()
+    runtime = ROOT / "studio/desktop" / RUNTIME
     if not args.before_build:
-        with ZipFile(ROOT / (APP + ".zip")) as portable:
-            for name, source in [("install.sh", "install.sh"), ("install.cmd", "install.cmd"),
-                                 ("install.ps1", "install.ps1"), ("release.json", "studio/release.json")]:
-                entry = f"{APP}/{name}"
-                if entry not in portable.namelist() or (portable.read(entry).replace(b"\r\n", b"\n")
-                        != (ROOT / source).read_bytes().replace(b"\r\n", b"\n")):
-                    raise ReleaseError(f"Rebuild the portable ZIP to include the current {name}")
+        with ZipFile(runtime) as package:
+            if package.read(f"{APP}/release.json").replace(b"\r\n", b"\n") != (ROOT / "studio/release.json").read_bytes().replace(b"\r\n",b"\n"):
+                raise ReleaseError("Rebuild the desktop runtime for this release")
+            required = {"local-dist/index.html", "local-dist/app-kit.zip", "scripts/local-server.mjs",
+                        "scripts/studio-launcher.mjs", "scripts/wasm/simd.wasm", "scripts/wasm/nosimd.wasm"}
+            if not all(f"{APP}/{name}" in package.namelist() for name in required):
+                raise ReleaseError("Incomplete desktop runtime")
     if args.output and (args.output.resolve() in {ROOT / p for p in paths} or args.output.suffix.lower() != ".zip"):
         raise ReleaseError("Choose an output ZIP outside the public file manifest")
     audit = Audit()
+    if not args.before_build:
+        audit.inspect(RUNTIME, runtime.read_bytes())
     with tempfile.TemporaryDirectory(dir=args.output.resolve().parent if args.output else None) as tmp:
         stage = Path(tmp) / "public.zip"
         archive = ZipFile(stage, "w", ZIP_DEFLATED, compresslevel=6) if args.output else None

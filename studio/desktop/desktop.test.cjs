@@ -3,16 +3,21 @@ const assert = require("node:assert/strict");
 const { once } = require("node:events");
 const { createServer } = require("node:http");
 const {
-  containers,
-  describe,
   originFor,
-  verify,
-  createHost,
+  hostSettings,
+  startHost,
+  controlCode,
 } = require("./host.cjs");
-const { pairedProxy } = require("./mobile.cjs");
-const id = "f".repeat(64);
-const binding =
-  id + "|buatanmalaysia-studio-local|/studio|running|127.0.0.1|4183";
+const { join } = require("node:path");
+const { tmpdir } = require("node:os");
+const { mkdtemp, rm, writeFile } = require("node:fs/promises");
+const {
+  pairedProxy,
+  networks,
+  neighbor,
+  localProxy,
+  share,
+} = require("./mobile.cjs");
 const fixture = async (t, server) => {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -22,7 +27,7 @@ const fixture = async (t, server) => {
   });
   return server.address().port;
 };
-test("only valid local ports and Compose bindings", () => {
+test("only valid local ports", () => {
   assert.equal(originFor(4183), "http://127.0.0.1:4183");
   for (const port of [
     "443",
@@ -35,69 +40,61 @@ test("only valid local ports and Compose bindings", () => {
     null,
   ])
     assert.throws(() => originFor(port));
-  assert.equal(describe(binding).port, 4183);
-  assert.equal(describe(binding.replace("127.0.0.1", "0.0.0.0")), null);
-  assert.equal(describe(binding.replace(id, "--flag")), null);
 });
-test("read-only discovery handles custom ports and rejects remote daemons", async () => {
-  const run = async (_tool, [sub]) =>
-    ({ context: "unix:///docker.sock", ps: id, inspect: binding })[sub];
-  assert.deepEqual(await containers(run), [describe(binding)]);
-  if (!process.env.DOCKER_HOST)
-    await assert.rejects(
-      containers(async () => "ssh://remote"),
-      /remote/,
-    );
-  await assert.rejects(createHost(".", run), /exists/);
-});
-test("Docker CLI on Windows lists all CRLF-separated Studio hosts", async () => {
-  const second = "a".repeat(64);
-  const run = async (_tool, [command]) =>
-    ({
-      context: "npipe:////./pipe/docker_engine",
-      ps: id + "\r\n" + second,
-      inspect:
-        binding + "\r\n" + binding.replace(id, second).replace("4183", "4173"),
-    })[command];
+test("LAN choices are private IPv4 interfaces and only neighbors can connect", async () => {
+  const entries = [
+    "10.0.1.5",
+    "127.0.0.1",
+    "0.0.0.0",
+    "192.168.5.3",
+    "172.20.4.5",
+    "172.33.1.7",
+    "8.8.8.8",
+    "100.84.44.23",
+    "::1",
+  ].map((address) => ({ address, netmask: "255.255.255.0" }));
+  const allowed = networks({ test: entries });
   assert.deepEqual(
-    (await containers(run)).map((h) => h.port),
-    [4183, 4173],
+    allowed.map((n) => n.address),
+    ["10.0.1.5", "192.168.5.3", "172.20.4.5"],
+  );
+  assert.ok(neighbor(allowed[0], "10.0.1.40"));
+  assert.ok(!neighbor(allowed[0], "10.0.2.1"));
+  assert.ok(!neighbor(allowed[0], "1.1.1.1"));
+  await assert.rejects(
+    share(4173, "key", "0.0.0.0", () => {}),
+    /network/,
+  );
+  await assert.rejects(
+    share(4173, "key", "example.com", () => {}),
+    /network/,
   );
 });
-test("do not attach to orphaned data on first install", async () => {
-  let start;
-  const run = async (_tool, args) => {
-    start = args;
-    return {
-      context: "unix:///docker.sock",
-      ps: "",
-      volume: "buatanmalaysia-studio_studio-state",
-    }[args[0]];
-  };
-  await assert.rejects(createHost(".", run), /volume/);
-  assert.equal(start[0], "volume");
-  await createHost(".", async (t, args) =>
-    args[0] === "volume" ? "" : run(t, args),
-  );
-  assert.ok(start.includes("--no-recreate"));
-  assert.ok(!start.includes("--force-recreate"));
-});
-test("an unrelated HTTP server cannot be mistaken for Studio", async (t) => {
-  let found = false;
-  const port = await fixture(
-    t,
-    createServer((_req, res) => {
-      res.setHeader("content-type", "text/html");
-      res.end(
-        found
-          ? '<title>BuatanMalaysia AI</title><div id="root"></div><script src="/assets/studio.js"></script>'
-          : "Welcome",
-      );
-    }),
-  );
-  assert.equal(await verify(port), false);
-  found = true;
-  assert.equal(await verify(port), true);
+test("LAN certificate is bound to the selected address and an off-subnet connection is refused", async (t) => {
+  const iface = { address: "192.168.1.2", netmask: "255.255.255.0" };
+  const proxy = await localProxy(4173, "key", iface);
+  const port = await fixture(t, proxy.server);
+  const https = require("node:https");
+  assert.equal(new URL(proxy.url).origin, "https://192.168.1.2:" + port);
+  const res = await new Promise((resolve, reject) => {
+    https
+      .get(
+        {
+          hostname: "127.0.0.1",
+          port,
+          path: "/_buma_pair",
+          headers: { host: "192.168.1.2:" + port },
+          rejectUnauthorized: false,
+        },
+        resolve,
+      )
+      .on("error", reject);
+  });
+  const cert = res.socket.getPeerCertificate();
+  assert.equal(cert.fingerprint256, proxy.fingerprint);
+  assert.ok(cert.subjectaltname.includes(iface.address));
+  assert.equal(res.statusCode, 403);
+  res.resume();
 });
 test("private phone access requires one-time pairing, blocks cross-site posts, strips proxy secrets and preserves sessions", async (t) => {
   let headers,
@@ -114,7 +111,7 @@ test("private phone access requires one-time pairing, blocks cross-site posts, s
   let time = 0;
   const host = "desktop.test.ts.net:16483";
   const origin = "https://" + host;
-  const proxy = pairedProxy(port, host, () => time);
+  const proxy = pairedProxy(port, host, () => time, { key: "private-desktop" });
   const local = await fixture(t, proxy.server);
   const get = (path, extra = {}, body) =>
     new Promise((resolve, reject) => {
@@ -162,6 +159,7 @@ test("private phone access requires one-time pairing, blocks cross-site posts, s
       cookie,
       origin,
       "oai-authenticated-user-id": "attacker",
+      "x-buma-desktop": "wrong",
       "x-studio-request": "1",
     },
     "{}",
@@ -173,6 +171,10 @@ test("private phone access requires one-time pairing, blocks cross-site posts, s
   assert.equal(headers["oai-authenticated-user-id"], undefined);
   assert.equal(headers["x-studio-request"], "1");
   assert.match(result.headers["set-cookie"][0], /; Secure/);
+  assert.equal(headers["x-buma-desktop"], "private-desktop");
+  assert.equal(headers.origin, origin);
+  time = 8 * 3600 * 1000 + 1;
+  assert.equal((await get("/", { cookie })).statusCode, 403);
   assert.equal(hits, 1);
 });
 test("an unscanned QR expires after two minutes", async (t) => {
@@ -200,3 +202,135 @@ test("an unscanned QR expires after two minutes", async (t) => {
   });
   assert.equal(status, 403);
 });
+
+test(
+  "bundled runtime boots with empty PATH, private Studio, API tools and an HTTPS phone session",
+  { timeout: 60000 },
+  async (t) => {
+    const root = join(__dirname, "runtime");
+    const workspace = await mkdtemp(join(tmpdir(), "buma-host-"));
+    t.after(() =>
+      rm(workspace, { recursive: true, force: true, maxRetries: 5 }),
+    );
+    await writeFile(
+      join(workspace, ".env"),
+      "PORT=2\nNODE_OPTIONS=wrong\nHOST=0.0.0.0\nMCP_EXAMPLE_TOKEN=local-only\n",
+    );
+    const opts = await hostSettings(
+      root,
+      workspace,
+      join(root, process.platform === "win32" ? "node.exe" : "node"),
+    );
+    assert.equal(opts.env.NODE_OPTIONS, undefined);
+    assert.equal(opts.env.HOST, undefined);
+    assert.equal(opts.env.MCP_EXAMPLE_TOKEN, "local-only");
+    opts.env.PATH = workspace;
+    const occupied = await fixture(
+      t,
+      createServer((req, res) => res.end("busy")),
+    );
+    let runtime;
+    const { port, key } = await new Promise((resolve, reject) => {
+      runtime = startHost(opts, occupied, {
+        onReady: resolve,
+        onExit: (code) => reject(Error("Early exit " + code)),
+      });
+      t.after(() => runtime.stop());
+    });
+    assert.notEqual(port, occupied);
+    const base = originFor(port);
+    assert.equal((await fetch(base)).status, 403);
+    assert.equal((await fetch(base + "/index.html")).status, 403);
+    const headers = {
+      "x-buma-desktop": key,
+      "x-studio-request": "1",
+      "content-type": "application/json",
+      origin: base,
+    };
+    assert.match(
+      await (await fetch(base, { headers })).text(),
+      /BuatanMalaysia AI/,
+    );
+    const guest = await fetch(base + "/api/auth/guest", {
+      method: "POST",
+      headers,
+      body: "{}",
+    });
+    assert.equal(guest.status, 201);
+    headers.cookie = guest.headers.get("set-cookie").split(";")[0];
+    const data = await (
+      await fetch(base + "/api/overview", { headers })
+    ).json();
+    assert.ok(data.desktop && data.mcp && data.chatGPT);
+    const connection = await fetch(base + "/api/mcp/connect", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ accountId: data.user.id, server: "buma-local" }),
+    });
+    assert.ok(
+      (await connection.json()).tools.some(
+        (item) => item.name === "count_text",
+      ),
+    );
+    const code = await controlCode(opts);
+    assert.ok(
+      (
+        await fetch(base + "/api/system/unlock", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ code }),
+        })
+      ).ok,
+    );
+    const phone = "test.ts.net:16483",
+      origin = "https://" + phone;
+    const pair = pairedProxy(port, phone, Date.now, { key });
+    const bridge = await fixture(t, pair.server);
+    const call = (path, cookie = "", body) =>
+      new Promise((resolve, reject) => {
+        const req = require("node:http").request(
+          {
+            hostname: "127.0.0.1",
+            port: bridge,
+            method: body ? "POST" : "GET",
+            path,
+            headers: {
+              host: phone,
+              origin,
+              cookie,
+              "x-studio-request": "1",
+              "content-type": "application/json",
+            },
+          },
+          (res) => {
+            let payload = "";
+            res
+              .on("data", (b) => (payload += b))
+              .on("end", () => resolve({ res, payload }));
+          },
+        );
+        req.on("error", reject);
+        req.end(body);
+      });
+    const ticket = (
+      await call("/_buma_pair", "", new URL(pair.url).hash.slice(1))
+    ).res.headers["set-cookie"][0].split(";")[0];
+    assert.match((await call("/", ticket)).payload, /BuatanMalaysia AI/);
+    const phoneGuest = await call("/api/auth/guest", ticket, "{}");
+    assert.equal(phoneGuest.res.statusCode, 201);
+    const session =
+      ticket + "; " + phoneGuest.res.headers["set-cookie"][0].split(";")[0];
+    const phoneData = JSON.parse(
+      (await call("/api/overview", session)).payload,
+    );
+    assert.ok(phoneData.desktop);
+    assert.notEqual(phoneData.user.id, data.user.id);
+    assert.equal(phoneData.mcp, false);
+    assert.equal(phoneData.chatGPT, false);
+    assert.equal(
+      JSON.parse((await call("/api/system", session)).payload).canShutdown,
+      false,
+    );
+    assert.equal(await runtime.stop(), 0);
+  },
+);

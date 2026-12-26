@@ -2,7 +2,8 @@
   "name": "buatanmalaysia-workspace",
   "private": true,
   "scripts": {
-    "setup": "npm --prefix studio ci",
+    "setup": "npm --prefix studio ci && npm --prefix studio/desktop ci",
+    "build": "npm --prefix studio run package:desktop",
     "start": "npm --prefix studio start",
     "dev": "npm --prefix studio start",
     "system:code": "npm --prefix studio run system:code --silent",

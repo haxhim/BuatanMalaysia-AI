@@ -22,13 +22,19 @@ import { installationControl } from "./installation-control.mjs";
 import { automaticIdleMs, createStudioUpdater, lockUpdates } from "./studio-updates.mjs";
 const dataFolder = path.resolve(process.env.STUDIO_DATA_DIR || path.join(root, "data"));
 const supervised = process.env.STUDIO_SUPERVISED === "1" && typeof process.send === "function";
+// The renderer belongs to the desktop session. An ordinary browser cannot
+// open Studio on loopback. Tests opt in explicitly on isolated data folders.
+const desktopKey = process.env.BUMA_DESKTOP_KEY;
+delete process.env.BUMA_DESKTOP_KEY;
+if (!(supervised && /^[a-f0-9]{64}$/.test(desktopKey || "")) &&
+    !(process.env.NODE_ENV === "test" && process.env.STUDIO_DATA_DIR))
+  throw new Error("Open the Buma AI Studio desktop app.");
 if (supervised) {
   const unlockRuntime = await lockUpdates(path.join(dataFolder, "updates"), "runtime");
   process.once("exit", unlockRuntime);
 }
 const state = localDatabase(dataFolder);
 const mcp = createMcp({
-  dockerHost: process.env.STUDIO_DEPLOY_TARGET === "docker",
   servers: loadMcpServers(path.join(dataFolder, "mcp.json")),
   example: path.join(root, "scripts/mcp-example.mjs"),
 });
@@ -43,9 +49,7 @@ const env = {
   HOSTED: false,
   businessFollowups: createFollowups(),
   automation,
-  installationControl: installationControl(dataFolder, {
-    docker: process.env.STUDIO_DEPLOY_TARGET === "docker",
-  }),
+  installationControl: installationControl(dataFolder),
   studioUpdater,
   prepareStarterDatabase,
   loadAppKit: () => readFile(path.join(root, "local-dist/app-kit.zip")),
@@ -71,7 +75,7 @@ let ready = !supervised;
 let lastActivity = Date.now();
 let requestsInProgress = 0;
 function observeActivity(incoming, out) {
-  // The container probes GET / every five seconds. Visible editors send a
+  // Visible editors send a
   // heartbeat, and every app request stays active until its response closes.
   if (incoming.url === "/" && !incoming.headers["x-studio-active"] &&
       !incoming.headers.accept?.includes("text/html")) return;
@@ -135,7 +139,12 @@ async function pauseStudio(session) {
   }
 }
 process.on("message", message => {
-  if (supervised && message?.type === "studio:serve") ready = true;
+  if (!supervised) return;
+  if (message?.type === "studio:stop") stopProcess();
+  if (message?.type === "studio:serve") {
+    ready = true;
+    process.send({ type: "studio:listening", port: server.address().port });
+  }
 });
 async function activeJobs() {
   return dbOps(state.DB).one("SELECT 1 FROM runs WHERE state IN ('queued','running') UNION ALL SELECT 1 FROM automation_runs WHERE status='running' LIMIT 1");
@@ -233,9 +242,6 @@ const watchStudio = `<script>
 function pausedPage(ms, local, owner, csrf, failed) {
   const tr = (en, my) => ms ? my : en;
   const title = tr("Studio is off", "Studio ditutup");
-  const command = env.STUDIO_DEPLOY_TARGET === "docker"
-    ? "docker compose exec studio npm run --silent system:code"
-    : "npm run --silent system:code";
   return `<!doctype html><html lang="${tr("en","ms")}"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · BuatanMalaysia AI</title>
 <style>
@@ -250,8 +256,8 @@ function pausedPage(ms, local, owner, csrf, failed) {
 ${local ? `<form action="/_studio/resume?lang=${tr("en","ms")}" method="post">
 <input type="hidden" name="csrf" value="${csrf}">
 ${failed ? `<p role="alert">${tr("Unable to resume. Refresh or generate a new host code.", "Studio gagal dibuka. Muat semula atau jana kod hos baharu.")}</p>` : ""}
-${owner ? "" : `<p>${tr("In the Studio folder, run this command and enter the single-use code within 10 minutes.", "Dalam folder Studio, jalankan arahan ini dan masukkan kod sekali guna dalam masa 10 minit.")}</p>
-<code>${command}</code><label>${tr("Host control code","Kod kawalan hos")}<input type="password" name="code" autocomplete="off" maxlength="32" required></label>`}
+${owner ? "" : `<p>${tr("Choose Studio → Host control code in the desktop menu. Enter the code within 10 minutes.", "Pilih Studio → Kod kawalan hos dalam menu desktop. Masukkan kod dalam masa 10 minit.")}</p>
+<label>${tr("Host control code","Kod kawalan hos")}<input type="password" name="code" autocomplete="off" maxlength="32" required></label>`}
 <button type="submit">${tr("Turn on Studio", "Hidupkan Studio")}</button></form>`
     : `<p>${tr("Open Studio on the host computer to turn it back on.", "Buka Studio pada komputer hos untuk menghidupkannya semula.")}</p>`}
 </main></html>`;
@@ -345,9 +351,28 @@ const server = http.createServer(async (incoming, out) => {
   }
   observeActivity(incoming, out);
   try {
-    const base = process.env.PUBLIC_ORIGIN || "http://" + incoming.headers.host;
+    const h = incoming.headers;
+    const localHost = "127.0.0.1:" + server.address().port;
+    const desktop = !!desktopKey && h["x-buma-desktop"] === desktopKey;
+    delete h["x-buma-desktop"];
+    // Only the QR proxy can supply the paired device's authority.
+    const mobile = desktop && h["x-forwarded-proto"] === "https";
+    if (!incoming.url.startsWith("/") || incoming.url.startsWith("//") ||
+        (!mobile && h.host !== localHost && h.host !== "localhost:" + server.address().port)) {
+      out.writeHead(403).end();
+      return;
+    }
+    const base = (mobile ? "https://" : "http://") + h.host;
     const url = new URL(incoming.url, base);
     const appTraffic = availableWhilePaused(url.pathname, incoming.method);
+    // The existing local CLI uses explicit JSON requests and its own session.
+    const cli = url.pathname.startsWith("/api/") && h.origin === base &&
+      h["x-studio-request"] === "1" && !h["sec-fetch-site"] && !h["sec-fetch-mode"];
+    const publicForm = /^\/api\/lead-forms\/[^/]+\/?$/.test(url.pathname);
+    if (url.origin !== base || (desktopKey && !desktop && !cli && !appTraffic && !publicForm)) {
+      out.writeHead(403, { "cache-control": "no-store" }).end();
+      return;
+    }
     if (paused && !appTraffic) return await servePaused(incoming, out, url);
     if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/apps/")) {
       const chunks = [];
@@ -434,19 +459,22 @@ const server = http.createServer(async (incoming, out) => {
     out.end("Page unavailable");
   }
 });
-server.listen(
-  Number(process.env.PORT || 4173),
-  process.env.HOST || "127.0.0.1",
-  () => {
-    console.log(
-      "BuatanMalaysia AI is running at http://" +
-        (process.env.HOST || "127.0.0.1") +
-        ":" +
-        server.address().port,
-    );
-    if (supervised) process.send({type: "studio:ready"});
-  },
-);
+function listen(port) {
+  const conflict = (error) => {
+    if (desktopKey && port && ["EADDRINUSE", "EACCES"].includes(error.code)) {
+      server.off("listening", listening);
+      listen(0);
+    } else throw error;
+  };
+  function listening() {
+    server.off("error", conflict);
+    if (supervised) process.send({ type: "studio:ready" });
+    else console.log("Studio test fixture at http://127.0.0.1:" + server.address().port);
+  }
+  server.once("error", conflict);
+  server.listen(port, "127.0.0.1", listening);
+}
+listen(Number(process.env.PORT || 4173));
 function stopProcess() {
   stopping = true;
   drain();

@@ -40,9 +40,8 @@ body {
 header,
 aside,
 .nav,
-.row,
+.status,
 button,
-.port,
 .title {
   display: flex;
   align-items: center;
@@ -82,7 +81,7 @@ svg {
   stroke-linejoin: round;
 }
 button,
-input {
+select {
   font: inherit;
   border: 0;
   background: transparent;
@@ -114,8 +113,7 @@ button:disabled {
   cursor: default;
 }
 button:focus-visible,
-summary:focus-visible,
-.port:focus-within {
+select:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -159,26 +157,50 @@ summary {
   font-size: 13px;
   font-weight: 600;
 }
-.row {
+.status {
   gap: 8px;
-  justify-content: space-between;
-  margin: 7px 0 12px;
-}
-.port {
-  flex: 1;
-  border: 1px solid var(--rule);
-  border-radius: 11px;
-  padding: 11px 14px;
-  line-height: 20px;
+  font-size: 13px;
+  margin-right: 6px;
   color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
-input {
-  font-weight: 600;
-  min-width: 70px;
-  width: 90px;
-  outline: none;
-  color: var(--ink);
+section {
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
+  margin-top: 14px;
+}
+h2 {
+  font-size: 16px;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+section p {
+  margin: 6px 0 12px;
+  font-size: 13px;
+}
+select {
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--base);
+}
+.secondary {
+  background: var(--soft);
+  min-height: 42px;
+  border: 1px solid var(--rule);
+}
+#fingerprint {
+  display: block;
+  overflow-wrap: anywhere;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--base);
+  font-size: 12px;
+  margin: 8px 0;
+}
+[data-action="resume"] {
+  color: var(--focus);
+  margin-top: 10px;
 }
 article button {
   width: 100%;
@@ -190,20 +212,6 @@ article button {
 }
 .primary:hover {
   background: #304bc1;
-}
-details {
-  border-top: 1px solid var(--rule);
-  padding-top: 18px;
-}
-details p {
-  font-size: 13px;
-}
-#hosts button {
-  background: var(--soft);
-  margin: 10px 0 16px;
-  justify-content: space-between;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
 }
 #error {
   color: var(--ink);

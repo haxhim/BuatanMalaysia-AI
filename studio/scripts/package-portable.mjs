@@ -8,7 +8,7 @@ import { templatesFor } from "../shared/templates.js";
 import { prepareStarterDatabase } from "./export-database.mjs";
 import "./build-local.mjs";
 
-const output = path.resolve(process.argv[2] || "../BuatanMalaysia-AI.zip");
+const output = path.resolve(process.argv[2] || "desktop/Buma-Studio.runtime");
 const files = {};
 const publicPaths = (await readFile("../scripts/public-files.txt", "utf8"))
   .split(/\r?\n/).filter(name => name.startsWith("studio/")).map(name => name.slice(7));
@@ -66,47 +66,13 @@ for (const name of await readdir("local-dist/assets"))
 for (const name of publicPaths) {
   if (name.startsWith("public/")) await add(name, "local-dist/" + name.slice(7));
   if (name.startsWith("drizzle/") && name.endsWith(".sql")) await add(name);
-  if (name.startsWith("docs/screenshots/")) await add(name);
 }
-await add(".env.example");
-const readme = await readFile("../README.md", "utf8");
-files["BuatanMalaysia-AI/README.md"] = strToU8(
-  readme.replaceAll("studio/public/", "local-dist/").replaceAll("studio/docs/", "docs/"),
-);
 await add("../LICENSE", "LICENSE");
 await add("release.json");
-for (const name of ["buma-setup.html", "buma-shortcut.sh", "buma.icns", "buma.ico", "buma.png"])
-  await add("scripts/" + name);
-await add("docker/AGENTS.md", "AGENTS.md");
-await add("../compose.yaml", "compose.yaml");
-for (const name of ["install.sh", "install.cmd", "install.ps1"]) {
-  const bytes = await readFile("../" + name);
-  files["BuatanMalaysia-AI/" + name] = name === "install.sh"
-    ? [bytes, { os: 3, attrs: 0o100755 * 65536 }]
-    : bytes;
-}
-await add("docker/studio.Dockerfile", "Dockerfile");
-await add("docker/portable.dockerignore", ".dockerignore");
-await add("docs/VERIFICATION.md");
-await add("docs/AUTOMATION.md");
+// This is an internal update payload for the desktop supervisor. It has
+// no shell launcher, distribution installer, npm start script or user data.
 files["BuatanMalaysia-AI/package.json"] = strToU8(
-  JSON.stringify(
-    {
-      name: "buatanmalaysia-ai-portable",
-      license: "MIT",
-      private: true,
-      type: "module",
-      engines: { node: ">=24" },
-      scripts: {
-        start: "node --env-file-if-exists=.env scripts/studio-launcher.mjs",
-        "system:code": "node --env-file-if-exists=.env scripts/system-code.mjs",
-        "admin:invite":
-          "node --env-file-if-exists=.env scripts/admin-invite.mjs",
-      },
-    },
-    null,
-    2,
-  ) + "\n",
+  JSON.stringify({ name: "buma-studio-runtime", private: true, type: "module", engines: { node: ">=24" } }),
 );
 await writeFile(output, zipSync(files, { level: 6 }));
 // Preserve the Compose project names from the first public downloads so upgrades reuse their volumes.

@@ -28,24 +28,15 @@
       </div>
       <div class="title">Buma AI <span>Studio</span></div>
       <aside>
-        <button data-action="choose" data-tip="Choose Studio|Pilih Studio">
-          <i></i><span id="status">Studio</span>
-        </button>
+        <span class="status"
+          ><i></i
+          ><span id="status" data-ms="Komputer ini">This computer</span></span
+        >
         <button data-action="phone" data-tip="Connect a phone|Sambung telefon">
           <svg>
             <rect x="6" y="2" width="12" height="20" rx="3" />
             <path d="M11 18h2" /></svg
           ><span data-ms="Telefon">Phone</span>
-        </button>
-        <button
-          data-action="browser"
-          data-tip="Open in browser|Buka dalam pelayar"
-        >
-          <svg>
-            <path
-              d="M13 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-7M11 13l9-9m0 6V4h-6"
-            />
-          </svg>
         </button>
         <button data-action="lang">BM</button>
       </aside>
@@ -55,121 +46,123 @@
         <div id="loading" role="status">
           <div class="orb"></div>
           <h1 data-ms="Membuka Studio">Opening Studio</h1>
-          <p
-            data-ms="Menyemak hos tempatan. Pemasangan pertama mungkin mengambil beberapa minit."
-          >
-            Checking the local host. First setup may take a few minutes.
+          <p data-ms="Menyediakan ruang kerja pada komputer ini.">
+            Preparing your workspace on this computer.
           </p>
         </div>
-        <div id="choose" hidden>
-          <small>Buma AI Studio <span id="version"></span></small>
-          <h1 data-ms="Ruang kerja anda">Your workspace</h1>
-          <p
-            data-ms="Buka Studio pada komputer ini. Projek dan aplikasi kekal di hos asal."
-          >
-            Open Studio on this computer. Projects and apps stay on the original
-            host.
+        <div id="failed" hidden>
+          <h1 data-ms="Studio tidak dapat dibuka">Studio couldn’t open</h1>
+        </div>
+        <div id="stopped" hidden>
+          <h1 data-ms="Studio ditutup">Studio is off</h1>
+          <p data-ms="Buka semula untuk menyambung kerja.">
+            Start Studio again to continue working.
           </p>
-          <div id="hosts"></div>
-          <form>
-            <label for="port" data-ms="Port tempatan">Local port</label>
-            <div class="row">
-              <div class="port">
-                127.0.0.1:<input
-                  required
-                  id="port"
-                  type="number"
-                  min="1024"
-                  max="65535"
-                  value="4173"
-                />
-              </div>
-              <button class="primary" data-ms="Sambung">Connect</button>
-            </div>
-          </form>
-          <div class="row">
-            <button data-action="choose" data-ms="Cari semula">
-              Scan again
-            </button>
-            <button
-              data-action="link"
-              data-value="docker"
-              data-ms="Dapatkan Docker ↗"
-            >
-              Get Docker ↗
-            </button>
-          </div>
-          <details>
-            <summary data-ms="Pertama kali menggunakan Buma AI?">
-              New to Buma AI?
-            </summary>
-            <p
-              data-ms="Jalankan Docker dengan Compose. Buma akan membina Studio daripada pakej yang disertakan pada port 4173 dan memuat turun imej asas Docker."
-            >
-              Run Docker with Compose. Buma will set up the bundled Studio on
-              port 4173 and download Docker base images.
-            </p>
-            <button
-              data-action="create"
-              class="primary"
-              data-ms="Sediakan Studio baharu"
-            >
-              Set up a new Studio
-            </button>
-          </details>
         </div>
         <div id="phone" hidden>
-          <small data-ms="Akses web peribadi">Private web access</small>
+          <small>Buma AI Studio</small>
           <h1 data-ms="Sambung telefon">Connect a phone</h1>
           <div id="intro">
             <p
-              data-ms="Gunakan Tailscale pada komputer dan telefon dalam rangkaian peribadi yang sama. Pastikan HTTPS dan Serve tersedia."
+              data-ms="Pilih sambungan dan imbas kod QR dengan telefon anda dalam masa dua minit."
             >
-              Use Tailscale on your computer and phone in the same private
-              network. Enable HTTPS and Serve first.
+              Choose a connection and scan the QR code with your phone within
+              two minutes.
             </p>
-            <p
-              data-ms="Buma akan membuka sambungan peribadi sementara. Imbas kod dalam dua minit, kemudian log masuk ke akaun Studio anda di telefon."
-            >
-              Buma will open a temporary private connection. Scan within two
-              minutes, then sign in to your Studio account on the phone.
-            </p>
-            <button
-              class="primary"
-              data-action="pair"
-              data-ms="Mulakan sambungan QR"
-            >
-              Start QR pairing
-            </button>
-            <button
-              data-action="link"
-              data-value="private"
-              data-ms="Panduan Tailscale ↗"
-            >
-              Tailscale guide ↗
-            </button>
+            <section>
+              <h2>Tailscale</h2>
+              <p
+                data-ms="Gunakan tailnet yang sama pada kedua-dua peranti. HTTPS Serve diperlukan."
+              >
+                Use the same tailnet on both devices with HTTPS Serve enabled.
+              </p>
+              <button
+                class="primary"
+                data-action="pair"
+                data-value="tailscale"
+                data-ms="Sambung melalui Tailscale"
+              >
+                Pair via Tailscale
+              </button>
+              <button
+                data-action="link"
+                data-value="private"
+                data-ms="Panduan Tailscale ↗"
+              >
+                Tailscale guide ↗
+              </button>
+            </section>
+            <section>
+              <h2 data-ms="Rangkaian setempat">Local network</h2>
+              <p
+                data-ms="Gunakan rangkaian Wi-Fi peribadi yang sama. Padankan cap jari sijil HTTPS dengan yang dipaparkan di sini."
+              >
+                Use the same private Wi-Fi. Match the HTTPS certificate
+                fingerprint with the one shown here.
+              </p>
+              <select id="network" aria-label="Network / Rangkaian"></select>
+              <button
+                class="secondary"
+                data-action="pair"
+                data-value="lan"
+                data-ms="Sambung melalui Wi-Fi"
+              >
+                Pair over Wi-Fi
+              </button>
+              <p
+                id="no-net"
+                hidden
+                data-ms="Sambung ke Wi-Fi peribadi dan buka semula Telefon."
+              >
+                Connect to a private network and reopen Phone.
+              </p>
+            </section>
           </div>
           <div id="active" hidden>
             <img id="qr" width="224" height="224" alt="QR" />
+            <div id="tls" hidden>
+              <small data-ms="Cap jari sijil komputer ini · SHA-256"
+                >This computer’s certificate · SHA-256</small
+              >
+              <code id="fingerprint"></code>
+              <p
+                data-ms="Sijil ini dijana untuk sesi ini. Jika anda tidak dapat mengesahkannya, gunakan Tailscale."
+              >
+                This certificate is generated for this session. If you can’t
+                verify it, use Tailscale.
+              </p>
+            </div>
             <p
               id="paired"
-              data-ms="Telefon disambungkan. Log masuk di telefon untuk membuka projek akaun anda."
+              data-ms="Telefon disambungkan. Log masuk dengan akaun Studio yang sama untuk membuka projek anda."
             >
-              Phone paired. Sign in on your phone to open your account’s
+              Phone paired. Sign in with the same Studio account to access your
               projects.
             </p>
             <p
-              data-ms="Akses tamat apabila anda putuskan sambungan, keluar daripada aplikasi atau selepas lapan jam."
+              data-ms="Biarkan Studio dibuka. Akses tamat selepas lapan jam, apabila anda keluar atau apabila sambungan diputuskan."
             >
-              Access ends when you disconnect, quit the desktop app or reach
-              eight hours.
+              Keep Studio open. Access ends after eight hours, when you quit or
+              when you disconnect.
             </p>
-            <button data-action="off" data-ms="Putuskan sambungan">
+            <button
+              class="secondary"
+              data-action="off"
+              data-ms="Putuskan sambungan"
+            >
               Disconnect
             </button>
           </div>
         </div>
         <p id="error" hidden role="alert"></p>
+        <button
+          class="primary"
+          data-action="start"
+          hidden
+          data-ms="Buka Studio"
+        >
+          Open Studio
+        </button>
         <button data-action="resume" hidden data-ms="Kembali ke Studio">
           Return to Studio
         </button>

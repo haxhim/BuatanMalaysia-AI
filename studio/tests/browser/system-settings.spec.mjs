@@ -28,7 +28,7 @@ test("Account settings keeps installation controls locked and confirms workspace
   await card.getByRole("button", { name: "Unlock host controls" }).click();
   const unlock = page.getByRole("dialog", { name: "Unlock host controls" });
   await expect(
-    unlock.getByText("npm run --silent system:code", { exact: true }),
+    unlock.getByText("Open Studio → Host control code"),
   ).toBeVisible();
   await unlock.getByLabel("Host control code").fill("invalid");
   await unlock.getByRole("button", { name: "Unlock controls" }).click();

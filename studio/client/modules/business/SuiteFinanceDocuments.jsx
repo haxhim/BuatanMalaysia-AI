@@ -15,7 +15,6 @@ function ReceiptPhoto({ src }) {
   const { t } = useFinance();
   if (!src?.startsWith("data:image/jpeg;base64,")) return null;
   // Thumbnails are already resized on the device and never use a remote optimizer.
-  // eslint-disable-next-line @next/next/no-img-element
   return <img className="bf-photo" src={src} alt={t("Receipt preview")} />;
 }
 

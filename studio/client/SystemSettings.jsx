@@ -17,45 +17,6 @@ import {
 } from "./ui";
 import "./system-settings.css";
 
-function RestartCommands({ docker }) {
-  const { t } = useStudio();
-  return (
-    <div className="system-restart">
-      <p>
-        {t(
-          "To restart Studio, run the command in its installation folder on the host computer.",
-        )}
-      </p>
-      {docker ? (
-        <dl className="system-platforms">
-          <div>
-            <dt>macOS / Linux</dt>
-            <dd>
-              <code className="system-command">sh ./install.sh start</code>
-            </dd>
-          </div>
-          <div>
-            <dt>{t("Windows (Command Prompt)")}</dt>
-            <dd>
-              <code className="system-command">install.cmd start</code>
-            </dd>
-          </div>
-          <div>
-            <dt>Docker Compose</dt>
-            <dd>
-              <code className="system-command">
-                docker compose start studio
-              </code>
-            </dd>
-          </div>
-        </dl>
-      ) : (
-        <code className="system-command">npm start</code>
-      )}
-    </div>
-  );
-}
-
 export default function SystemSettings() {
   const { t, lang } = useStudio();
   const { data, error, reload } = useLoad("system");
@@ -65,15 +26,12 @@ export default function SystemSettings() {
   const [issue, setIssue] = useState("");
   const [deactivated, setDeactivated] = useState(null);
   const [stopped, setStopped] = useState(false);
-  const [actionHost, setActionHost] = useState(null);
   const [updateVersion, setUpdateVersion] = useState("");
-  const docker = (data?.host || actionHost) === "docker";
   const canShutdown = data?.canShutdown === true;
   function openDialog(action, deployment = null) {
     setIssue("");
     setDeactivated(null);
     setApp(deployment);
-    if (data?.host) setActionHost(data.host);
     setDialog(action);
   }
   function closeDialog() {
@@ -175,7 +133,7 @@ export default function SystemSettings() {
       {stopped ? (
         <div className="system-offline" role="status">
           <h3>{t("Studio is shutting down.")}</h3>
-          <RestartCommands docker={docker} />
+          <p>{t("Reopen Buma AI Studio on this computer to start it again.")}</p>
           <div className="actions">
             <Btn
               icon="refresh"
@@ -279,9 +237,7 @@ export default function SystemSettings() {
                 <h3>{t("Studio host")}</h3>
               <p id="studio-host-status">
                 {t(
-                  data.host === "hosted" && !data.local
-                    ? "The hosting provider manages this service. Studio can be turned off from a local Node or Docker installation."
-                    : !canShutdown
+                  !canShutdown
                       ? "Studio shutdown is unavailable on this host."
                       : data.operator
                         ? "Host controls are unlocked. Turning off the host also stops all published apps."
@@ -341,14 +297,9 @@ export default function SystemSettings() {
           <Err error={issue} />
           <p>
             {t(
-              "Run this command in the Studio folder on the host. Enter the single-use code within 10 minutes.",
+              "Open Studio → Host control code in the desktop menu. Enter the single-use code within 10 minutes.",
             )}
           </p>
-          <code className="system-command">
-            {docker
-              ? "docker compose exec studio npm run --silent system:code"
-              : "npm run --silent system:code"}
-          </code>
           <Form
             label={
               unlockForUpdate ? "Continue to confirmation" : "Unlock controls"

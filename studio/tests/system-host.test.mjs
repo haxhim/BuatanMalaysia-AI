@@ -29,7 +29,7 @@ async function host(t) {
   async function start() {
     child = spawn(process.execPath, ["scripts/local-server.mjs"], {
       cwd: root,
-      env: { HOST: "127.0.0.1", PORT: "0", STUDIO_DATA_DIR: folder, STUDIO_SECRET: secret },
+      env: { NODE_ENV: "test", HOST: "127.0.0.1", PORT: "0", STUDIO_DATA_DIR: folder, STUDIO_SECRET: secret },
       stdio: ["ignore", "pipe", "inherit"],
     });
     exited = once(child, "exit");

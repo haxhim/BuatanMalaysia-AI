@@ -60,7 +60,7 @@ kit["_host/activity.mjs"] = new Uint8Array(
 kit["compose.yaml"] = new Uint8Array(await readFile("docker/app-compose.yaml"));
 kit["Dockerfile"] = new Uint8Array(await readFile("docker/app.Dockerfile"));
 kit[".dockerignore"] = new Uint8Array(
-  await readFile("docker/portable.dockerignore"),
+  await readFile("docker/app.dockerignore"),
 );
 kit["package.json"] = strToU8(
   JSON.stringify(

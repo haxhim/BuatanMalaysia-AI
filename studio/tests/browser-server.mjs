@@ -29,6 +29,11 @@ for (const [role, name] of [
     Date.now(),
   );
 }
+// All Playwright contexts share this fixture's loopback address. Give each
+// batch of guest sessions its own allowance in the disposable database.
+await db.run(
+  "CREATE TRIGGER fixture_guest_batch AFTER UPDATE ON throttles WHEN NEW.key LIKE 'guest:%' AND NEW.count=60 BEGIN DELETE FROM throttles WHERE key=NEW.key; END"
+);
 s.close();
 const child = spawn(process.execPath, ["--import", "./tests/chatgpt-fixture.mjs", "scripts/local-server.mjs"], {
   cwd: root,
@@ -36,7 +41,7 @@ const child = spawn(process.execPath, ["--import", "./tests/chatgpt-fixture.mjs"
   env: {
     ...process.env,
     PORT: String(port),
-    HOST: "127.0.0.1",
+    NODE_ENV: "test", HOST: "127.0.0.1",
     PUBLIC_ORIGIN: "http://127.0.0.1:" + port,
     AI_API_KEY: "",
     AI_MODELS: "",

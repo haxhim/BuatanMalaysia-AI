@@ -1,17 +1,26 @@
 {
   "name": "buma-ai-studio",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
-  "description": "Buma AI Studio desktop workspace for your local Docker installation",
+  "description": "Standalone Buma AI Studio for Windows, macOS and Linux",
   "author": "HAX VENTURE <haxventure@gmail.com>",
   "homepage": "https://buma-ai.com",
   "license": "MIT",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
+    "pretest": "node prepare.mjs",
     "test": "node --test desktop.test.cjs",
-    "package": "electron-builder --publish never"
+    "package": "electron-builder --publish never",
+    "smoke": "node smoke.cjs",
+    "prepackage": "node prepare.mjs"
   },
-  "dependencies": { "qrcode": "1.5.4" },
-  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" }
+  "dependencies": {
+    "qrcode": "1.5.4",
+    "selfsigned": "5.5.0"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
 }

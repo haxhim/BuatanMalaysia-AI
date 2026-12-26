@@ -12,17 +12,18 @@ const { join } = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { readFileSync, writeFileSync } = require("node:fs");
 const {
-  containers,
+  startHost,
+  hostSettings,
+  controlCode,
   originFor,
-  verify,
-  waitForStudio,
-  command,
-  createHost,
 } = require("./host.cjs");
-const { share } = require("./mobile.cjs");
+const { share, networks } = require("./mobile.cjs");
 const root = app.isPackaged
-  ? join(process.resourcesPath, "host")
-  : join(__dirname, "../..");
+  ? join(process.resourcesPath, "runtime")
+  : join(__dirname, "..");
+const node = app.isPackaged
+  ? join(root, process.platform === "win32" ? "node.exe" : "node")
+  : process.env.npm_node_execpath;
 const local = pathToFileURL(join(__dirname, "shell.html")).href;
 const releaseURL =
   "https://github.com/haxhim/BuatanMalaysia-AI/releases/latest";
@@ -38,11 +39,14 @@ let win,
   menuOpen = false,
   sharing,
   pending = false,
+  runtime,
+  settings,
   address,
   selected,
   saved,
-  available = [],
-  language;
+  desktopKey,
+  language,
+  quitting = false;
 let state = { screen: "loading" };
 const send = (props = {}) => {
   Object.assign(state, props);
@@ -54,12 +58,7 @@ function options() {
     connected: !!view,
     version: app.getVersion(),
     lang: language,
-    port: selected,
-    hosts: available.map(({ project, port, running }) => ({
-      project,
-      port,
-      running,
-    })),
+    networks: networks().map(({ address, name }) => ({ address, name })),
   };
 }
 function bounds() {
@@ -69,6 +68,7 @@ function bounds() {
   view.setVisible(!menuOpen);
 }
 function panel(screen, problem = "") {
+  if (quitting || !win) return;
   menuOpen = screen !== "studio";
   bounds();
   send({ ...options(), screen, problem });
@@ -78,7 +78,7 @@ function panel(screen, problem = "") {
 function stopMobile() {
   sharing?.stop();
   sharing = null;
-  send({ qr: null, paired: false, active: false });
+  send({ qr: null, paired: false, active: false, fingerprint: null });
 }
 async function external(url) {
   let link;
@@ -101,6 +101,9 @@ async function external(url) {
 function protect(contents, base, allowBlank = false) {
   function filter(event, url) {
     if (url.startsWith(base + "/") || (allowBlank && url === "about:blank"))
+      return;
+    // The sign-in popup must come back to the same private session.
+    if (allowBlank && /^https:\/\/(auth\.openai\.com|chatgpt\.com)\//.test(url))
       return;
     event.preventDefault();
     external(url).catch(() => {});
@@ -136,34 +139,31 @@ function dispose() {
     current.webContents.close();
   }
 }
-async function openStudio(port) {
+async function openStudio({ port, key }) {
+  if (quitting || !win) return;
   const url = originFor(port);
-  if (!(await verify(port).catch(() => false))) throw new Error("unavailable");
-  if (view && address === url) {
+  if (
+    view &&
+    address === url &&
+    desktopKey === key &&
+    !view.webContents.isCrashed()
+  ) {
     panel("studio");
-    if (
-      !view.webContents.getURL().startsWith(url + "/") ||
-      view.webContents.isCrashed()
-    )
-      await view.webContents.loadURL(url + "/");
     return;
   }
-  if (view) {
-    const result = await dialog.showMessageBox(win, {
-      type: "question",
-      message: t("Switch Studio?", "Tukar Studio?"),
-      detail: t(
-        "Save your work first. Phone access will stop.",
-        "Simpan kerja dahulu. Akses telefon akan dihentikan.",
-      ),
-      buttons: [t("Cancel", "Batal"), t("Switch", "Tukar")],
-      cancelId: 0,
-      defaultId: 0,
-    });
-    if (!result.response) return panel("studio");
-  }
   dispose();
-  const profile = session.fromPartition("persist:studio-" + port);
+  desktopKey = key;
+  const profile = session.fromPartition("persist:studio-desktop");
+  // Attach the private runtime capability only to requests for this child.
+  // It is never part of a URL, cookie, DOM, phone QR, or redirect off-device.
+  profile.webRequest.onBeforeSendHeaders((details, reply) => {
+    const headers = details.requestHeaders;
+    for (const k of Object.keys(headers))
+      if (k.toLowerCase() === "x-buma-desktop") delete headers[k];
+    if (desktopKey && new URL(details.url).origin === address)
+      headers["X-Buma-Desktop"] = desktopKey;
+    reply({ requestHeaders: headers });
+  });
   profile.setPermissionRequestHandler((_wc, permission, reply, details) => {
     reply(
       ["clipboard-sanitized-write", "fullscreen"].includes(permission) &&
@@ -182,9 +182,13 @@ async function openStudio(port) {
   view = next;
   address = url;
   selected = Number(port);
-  writeFileSync(saved, JSON.stringify({ port: selected, lang: language }), {
-    mode: 0o600,
-  });
+  writeFileSync(
+    saved,
+    JSON.stringify({ localPort: selected, lang: language }),
+    {
+      mode: 0o600,
+    },
+  );
   const wc = next.webContents;
   protect(wc, url);
   const history = () => {
@@ -197,41 +201,88 @@ async function openStudio(port) {
   wc.on("did-navigate-in-page", history);
   wc.on("did-navigate", history);
   wc.on("render-process-gone", () => {
-    if (view === next) panel("choose", "unavailable");
+    if (view === next) panel("failed", "unavailable");
   });
   wc.on("did-fail-load", (_, code, _desc, _url, main) => {
-    if (main && code !== -3 && view === next) panel("choose", "unavailable");
+    if (main && code !== -3 && view === next) panel("failed", "unavailable");
   });
-  panel("studio");
+  bounds();
   await wc.loadURL(url + "/");
+  if (view === next) panel("studio");
 }
-async function discover(automatic) {
-  available = [];
-  let issue = "";
-  try {
-    available = await containers();
-  } catch (e) {
-    issue = ["docker-missing", "remote"].includes(e.message)
-      ? e.message
-      : "docker";
+async function launch() {
+  panel("loading");
+  if (runtime) {
+    if (view && !view.webContents.isCrashed()) {
+      await view.webContents.loadURL(address + "/");
+      return panel("studio");
+    }
+    await runtime.stop();
   }
-  const preferred =
-    selected || (available.length === 1 ? available[0].port : null);
-  if (automatic && preferred && (await verify(preferred).catch(() => false)))
-    return openStudio(preferred);
-  if (automatic && !preferred && available.length === 0) {
-    const ready = await Promise.all(
-      [4173, 4183].map(async (p) =>
-        (await verify(p).catch(() => false)) ? p : null,
+  settings = await hostSettings(
+    root,
+    join(app.getPath("userData"), "workspace"),
+    node,
+  );
+  runtime = startHost(settings, selected || 4173, {
+    onReady(info) {
+      openStudio(info).catch(() => panel("failed", "unavailable"));
+    },
+    onExit(code) {
+      if (code !== 0) console.error("Runtime exited", code);
+      runtime = null;
+      desktopKey = null;
+      if (quitting) return;
+      dispose();
+      panel(code === 0 ? "stopped" : "failed", code === 0 ? "" : "unavailable");
+    },
+  });
+}
+// An invite is a route on this computer. Never navigate to a pasted host.
+async function openInvitation() {
+  if (!view) return;
+  const text = require("electron").clipboard.readText().trim();
+  const route = /(?:^|\/)#\/invite\/([a-f0-9]{64})$/.exec(text);
+  if (!route)
+    return dialog.showErrorBox(
+      "Buma AI Studio",
+      t(
+        "Copy a Studio invitation link first.",
+        "Salin pautan jemputan Studio dahulu.",
       ),
     );
-    if (ready.filter(Boolean).length === 1)
-      return openStudio(ready.find(Boolean));
+  await view.webContents.loadURL(address + "/#/invite/" + route[1]);
+  if (view) panel("studio");
+}
+async function hostCode() {
+  if (!settings || !view) return;
+  try {
+    const code = await controlCode(settings);
+    await dialog
+      .showMessageBox(win, {
+        type: "info",
+        message: t("Host control code", "Kod kawalan hos"),
+        detail:
+          code +
+          "\n\n" +
+          t(
+            "Single use. Expires in 10 minutes.",
+            "Sekali guna. Tamat dalam 10 minit.",
+          ),
+        buttons: [t("Close", "Tutup"), t("Copy code", "Salin kod")],
+        cancelId: 0,
+      })
+      .then(({ response }) => {
+        if (response === 1) require("electron").clipboard.writeText(code);
+      });
+  } catch {
+    dialog.showErrorBox(
+      "Buma AI Studio",
+      t("Could not create a code.", "Kod tidak dapat dijana."),
+    );
   }
-  panel("choose", issue);
 }
 const links = {
-  docker: "https://docs.docker.com/get-started/get-docker/",
   private: "https://tailscale.com/kb/1312/serve",
   release: releaseURL,
 };
@@ -240,14 +291,18 @@ async function handle(type, value) {
   if (type === "back") return wc?.navigationHistory.goBack();
   if (type === "forward") return wc?.navigationHistory.goForward();
   if (type === "reload") return wc?.reload();
-  if (type === "browser" && view) return shell.openExternal(address + "/");
+  if (type === "code") return hostCode();
   if (type === "link" && Object.hasOwn(links, value))
     return shell.openExternal(links[value]);
   if (type === "lang") {
     language = language === "ms" ? "en" : "ms";
-    writeFileSync(saved, JSON.stringify({ port: selected, lang: language }), {
-      mode: 0o600,
-    });
+    writeFileSync(
+      saved,
+      JSON.stringify({ localPort: selected, lang: language }),
+      {
+        mode: 0o600,
+      },
+    );
     return send({ lang: language });
   }
   if (pending) return;
@@ -258,54 +313,38 @@ async function handle(type, value) {
   try {
     if (type === "pair" && view && !sharing) {
       send({ busy: true, problem: "" });
-      const current = await share(selected, () => {
+      const initial = runtime;
+      const current = await share(selected, desktopKey, value, () => {
         sharing = null;
-        send({ active: false, paired: false, qr: null });
+        send({ active: false, paired: false, qr: null, fingerprint: null });
       });
-      if (!win || !view) {
+      if (
+        !win ||
+        !view ||
+        quitting ||
+        initial !== runtime ||
+        current.closed()
+      ) {
         current.stop();
         return;
       }
       sharing = current;
-      send({ active: true, qr: current.qr, deadline: current.deadline });
+      send({ active: true, qr: current.qr, fingerprint: current.fingerprint });
       return;
     }
-    panel("loading");
-    if (type === "auto" || type === "choose")
-      return await discover(type === "auto");
-    if (type === "create") {
-      await createHost(root);
-      await waitForStudio(4173);
-      return await openStudio(4173);
-    }
-    if (type === "open") {
-      const target = available.find((item) => item.port === Number(value));
-      if (target && !target.running) {
-        const match = (await containers()).find(
-          (item) => item.id === target.id,
-        );
-        if (!match || !/^buatanmalaysia-studio(?:[-_].*)?$/.test(match.project))
-          throw new Error("manual");
-        if (!match.running) await command("docker", ["start", match.id]);
-        await waitForStudio(match.port);
-      }
-      return await openStudio(value);
-    }
-    return panel("choose");
+    if (type === "start" && state.screen !== "studio") await launch();
   } catch (e) {
     if (type === "pair")
       return panel(
         "phone",
-        e.message === "occupied" ? "occupied" : "tailscale",
+        value === "tailscale"
+          ? e.message === "occupied"
+            ? "occupied"
+            : "tailscale"
+          : "network",
       );
-    const key = ["manual", "volume", "exists", "port", "unavailable"].includes(
-      e.message,
-    )
-      ? e.message
-      : type === "create"
-        ? "create"
-        : "unavailable";
-    panel("choose", key);
+    console.error("Desktop startup failed", e.code || e.name);
+    panel("failed", "unavailable");
   } finally {
     pending = false;
     send({ busy: false });
@@ -317,8 +356,8 @@ async function start() {
   try {
     const pref = JSON.parse(readFileSync(saved, "utf8"));
     if (["ms", "en"].includes(pref.lang)) language = pref.lang;
-    originFor(pref.port);
-    selected = Number(pref.port);
+    originFor(pref.localPort);
+    selected = Number(pref.localPort);
   } catch {
     selected = null;
   }
@@ -346,7 +385,7 @@ async function start() {
   win.once("closed", () => {
     win = null;
     dispose();
-    app.quit();
+    if (!quitting) app.quit();
   });
   ipcMain.handle("studio:action", (event, type, value) => {
     if (
@@ -363,9 +402,14 @@ async function start() {
       label: "Studio",
       submenu: [
         {
-          label: t("Choose Studio", "Pilih Studio"),
-          accelerator: "CmdOrCtrl+Shift+O",
-          click: () => handle("choose"),
+          label: t("Host control code", "Kod kawalan hos"),
+          click: hostCode,
+        },
+        {
+          label: t("Show workspace folder", "Tunjukkan folder ruang kerja"),
+          click: () => {
+            if (settings) void shell.openPath(settings.env.STUDIO_DATA_DIR);
+          },
         },
         {
           label: t("Connect phone", "Sambung telefon"),
@@ -373,8 +417,9 @@ async function start() {
           click: () => handle("phone"),
         },
         {
-          label: t("Open in browser", "Buka dalam pelayar"),
-          click: () => handle("browser"),
+          label: t("Open copied invitation", "Buka jemputan yang disalin"),
+          click: () =>
+            openInvitation().catch(() => panel("failed", "unavailable")),
         },
         {
           label: t("Desktop releases", "Keluaran desktop"),
@@ -388,7 +433,11 @@ async function start() {
     {
       label: t("View", "Paparan"),
       submenu: [
-        { role: "reload" },
+        {
+          label: t("Reload Studio", "Muat semula Studio"),
+          accelerator: "CmdOrCtrl+R",
+          click: () => handle("reload"),
+        },
         { role: "resetZoom" },
         { role: "zoomIn" },
         { role: "zoomOut" },
@@ -403,8 +452,17 @@ async function start() {
   setInterval(() => {
     if (sharing?.paired() && !state.paired) send({ paired: true, qr: null });
   }, 1000).unref();
-  await handle("auto");
+  await handle("start");
 }
+app.on("before-quit", (event) => {
+  if (quitting) return;
+  quitting = true;
+  stopMobile();
+  if (runtime) {
+    event.preventDefault();
+    runtime.stop().finally(() => app.quit());
+  }
+});
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", () => {

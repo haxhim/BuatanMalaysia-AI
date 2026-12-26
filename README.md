@@ -4,7 +4,7 @@
 
 <h1 align="center">Buma AI Studio · Buatan Malaysia AI</h1>
 
-Build websites and apps in Malay or English in a dedicated desktop window. Your local Studio host keeps the projects, account data and published apps. You can also open Studio in a web browser on your computer or phone.
+Build websites and apps in Malay or English. Buma AI Studio runs on your computer and keeps your projects, accounts and local deployments there. Pair a phone when you want to use the same workspace on a second screen.
 
 ## Install on your computer
 
@@ -17,47 +17,38 @@ Download **Buma AI Studio** from [the official releases](https://github.com/haxh
 | Mac with Intel, macOS 13+ | `Buma-Studio-mac-x64.dmg` | Use the Intel image and drag the app to Applications. |
 | Linux x86-64 | `Buma-Studio-linux-x86_64.AppImage` | Allow the AppImage to run as a program and open it on a compatible distribution with FUSE. |
 
-Check the SHA-256 file in the release. These desktop builds do not have a verified Windows publisher or Apple notarization. Your system may block them. The web installer below remains available. [Desktop platform support](https://github.com/electron/electron#platform-support) and [Docker host requirements](https://docs.docker.com/desktop/setup/install/windows-install/) differ. A Windows 10 host running Docker Desktop needs a compatible serviced 22H2 edition, WSL 2 and virtualization.
+Check the SHA-256 file in the release. These desktop builds lack a verified Windows publisher and Apple notarization. Your system may block them. See [desktop platform support](https://github.com/electron/electron#platform-support).
 
-1. Start your existing local Studio, or start [Docker with Compose](https://docs.docker.com/get-started/get-docker/) for first setup. Open **Buma AI Studio**. It looks for local Studio containers, including custom ports. Use the port control to select a host or enter a port.
-2. For a new installation only, expand **New to Buma AI?** and choose **Set up a new Studio** to use the included package on port 4173. Internet access is needed to download Docker base images. An existing container or orphaned default volume blocks this action.
-3. Sign in with your existing Studio account. Desktop and browsers have separate sessions. If you are using a guest workspace, create a Studio account in the original session before switching devices to keep that workspace. Closing the desktop app leaves Docker and your published apps running.
-
-**Updates.** In Account settings, unlock system controls and enable **Automatic updates** for the Studio host. It checks stable releases hourly and waits for 30 minutes of inactivity before restarting. Close or hide Studio tabs and windows to allow idle time. Active app requests can delay installation. The launcher tests the new runtime and restores its previous version and database after a failed activation. Update the desktop window itself with the matching installer from Releases.
+1. Install and open Studio. The app starts its own runtime and SQLite database. You can leave Docker off. Git, Node.js and a separate server are unnecessary on the user's computer.
+2. Sign in or start as a guest. Create a project and open Preview. Your work is saved under **Studio → Show workspace folder**. Use the same operating system account next time.
+3. To leave locally published projects running, choose **Turn off Studio only** in system settings and leave the desktop app running. Quitting the app stops its local services. For independent hosting, export a project or automation and run its Docker package on the deployment host.
 
 ### Open Studio on your phone
 
-Use [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) with HTTPS enabled on your private network. Install Tailscale on both devices and make its CLI available on the computer. Select **Phone → Start QR pairing** in the desktop app. Scan the single-use code within two minutes, then sign in to Studio in your phone’s browser. Keep your computer awake. **Disconnect**, quitting the desktop app or the eight-hour limit ends access. A new pairing requires a new scan. No public Docker port is opened. Local-only features such as linking a ChatGPT plan stay on the host computer.
+Select **Phone** in the desktop toolbar. Sharing stays off until you choose a connection.
 
-### Web installation
+- **Pair via Tailscale** works across networks. Sign in to the same tailnet on both devices. The computer needs the Tailscale CLI and [HTTPS Serve](https://tailscale.com/docs/reference/tailscale-cli/serve). Studio uses a temporary private route on port 16483.
+- **Pair over Wi-Fi** works on the same trusted private IPv4 network. Select the computer's network and allow private network access if prompted. Studio creates a temporary HTTPS certificate. If the phone shows a warning, compare its SHA-256 fingerprint with the one on the computer before continuing. Use Tailscale if you cannot verify it.
 
-On [buma-ai.com](https://buma-ai.com) choose the web installer for your operating system. Follow the prompts for Git, Docker and Compose. This option adds a browser shortcut. The local address continues to work alongside the desktop app.
+Scan the single-use QR within two minutes. Sign in with the same Studio account to see its projects. Guest sessions are separate. Keep the computer awake and Studio open. **Disconnect** revokes the pairing immediately. Access also ends when Studio quits or after eight hours. Pairing does not grant desktop-only access to chat plan sign-in, local MCP commands or host controls.
 
-### Manual installation with Git
+### Moving from an older workspace
 
-If you prefer to use Terminal or PowerShell, clone the official Studio repository.
+The desktop app creates a separate workspace and leaves earlier data volumes untouched. For individual projects, use the old Studio's project ZIP export and import it from Templates. Project exports omit live customer records and credentials.
 
-~~~sh
-git clone https://github.com/haxhim/BuatanMalaysia-AI.git
-cd BuatanMalaysia-AI
-~~~
+To preserve a full workspace, first make a private backup of the stopped old host's data directory. For a legacy container this was `/app/data`. Keep the original volume. Open **Studio → Show workspace folder**, then quit the new app completely. Keep a separate copy of the new folder before restoring anything. Restore the old `studio.sqlite` with its matching journal or WAL if present, `provider-encryption.key`, `chatgpt-host-id` and `business-baileys` in an empty workspace folder. Retain any original `STUDIO_SECRET` in the workspace's private `.env`. Leave old runtime files and updates behind. Reopen Studio and sign in. Guest browser sessions do not transfer. Keep backups until you have checked your accounts, projects and data.
 
-If you already have a checkout, open that folder. Run the install command below for your operating system. Buma shows progress in your browser during interactive setup. Leave the terminal open for Docker prompts. On Windows, run the command again after a requested restart. Set `BMAI_NO_BROWSER=1` to use terminal output only.
+### Building from source
 
-| Laptop | Install | Stop | Start again |
-| --- | --- | --- | --- |
-| Mac or Linux | `sh ./install.sh` | `sh ./install.sh off` | `sh ./install.sh start` |
-| Windows | `.\install.cmd` | `.\install.cmd off` | `.\install.cmd start` |
-
-When Studio is ready, open the address printed in the terminal. It is usually [http://127.0.0.1:4173](http://127.0.0.1:4173/). Describe your idea on the dashboard or choose a project template. You can review and change your prompt in the builder before sending it to AI. To edit with AI, open **AI connections**. Choose **Continue with ChatGPT** to use an eligible ChatGPT plan, or add a provider API key.
+Contributors need Node.js 24 and npm. Run `npm run setup` at the repository root, then `npm start` to open the desktop app or `npm run build` to package the current platform. See [verification](studio/docs/VERIFICATION.md).
 
 ## Use your ChatGPT subscription
 
-Open [AI connections](http://127.0.0.1:4173/?lang=en#/connections) at your local Studio port. Choose **Continue with ChatGPT**, sign in on OpenAI’s page and allow Studio to use your plan. Studio selects an available model automatically. You can change it under **Choose model**. This links AI usage to your personal workspace. Your Studio login stays separate.
+Open **AI connections** in the desktop app. Choose **Continue with ChatGPT**, sign in on OpenAI’s page and allow Studio to use your plan. Studio selects an available model automatically. You can change it under **Choose model**. This links AI usage to your personal workspace. Your Studio login stays separate.
 
 When you send an instruction, Studio shares the project source, recent project conversation for this connection, attachments and instruction with OpenAI. Eligible requests, including **Test model**, use your ChatGPT allowance or credits. You can [manage usage and limits](https://chatgpt.com/settings/usage). Studio never retries a failed plan request with a paid API key. Select **Sign out of ChatGPT** to end the session or **Remove** to forget the account locally.
 
-This option uses OpenAI’s [open-source sign-in flow](https://developers.openai.com/siwc/token-sharing-open-source) on local Node and Docker installations at `http://127.0.0.1`. Use the printed port. Classroom assignments keep their institution’s connection. For a paid or remotely hosted integration, [contact OpenAI](https://openai.com/form/sign-in-with-chatgpt-interest/) before enabling plan usage.
+This option uses OpenAI’s [open-source sign-in flow](https://developers.openai.com/siwc/token-sharing-open-source) on the computer running Studio. Classroom assignments keep their institution’s connection. For a paid or remotely hosted integration, [contact OpenAI](https://openai.com/form/sign-in-with-chatgpt-interest/) before enabling plan usage.
 
 ## Use MCP tools in project chat
 
@@ -65,36 +56,18 @@ In a personal workspace on the Studio device, open **AI connections → Open MCP
 
 A tool may read or change data on its server. Use a trusted [MCP server](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http). Enter its public HTTPS endpoint or a loopback URL with an explicit port above 1023. Keep tokens out of the URL. The optional bearer token is held in memory. Idle sessions close after ten minutes. OAuth sign-in and automatic model-initiated calls are unavailable.
 
-For command-based tools, the host operator can create `mcp.json` under `STUDIO_DATA_DIR` and restart Studio. The default directory is `data` under the runtime, or `/app/data` in the Docker volume. The executable and its arguments must exist inside that environment. A local personal session can use these tools, so register only commands and credentials appropriate for everyone who can use the device.
+For command-based tools, the host operator can create `mcp.json` in **Studio → Show workspace folder** and restart Studio. The executable and its arguments must exist inside that environment. A local personal session can use these tools, so register only commands and credentials appropriate for everyone who can use the device.
 
 ```json
 {
   "mcpServers": {
-    "stock": { "command": "node", "args": ["/opt/tools/stock.mjs"], "env": ["STOCK_READ_TOKEN"] },
-    "reports": { "url": "https://example.com/mcp", "bearerEnv": "REPORTS_TOKEN" }
+    "stock": { "command": "node", "args": ["/opt/tools/stock.mjs"], "env": ["MCP_STOCK_READ_TOKEN"] },
+    "reports": { "url": "https://example.com/mcp", "bearerEnv": "MCP_REPORTS_TOKEN" }
   }
 }
 ```
 
-Use the environment variable names above as examples. Supply their values on the host. Keep the configuration file, keys and local databases out of version control. Docker Desktop must be able to reach a local HTTP server through `host.docker.internal`.
-
-## Reopen Studio with the web shortcut
-
-Interactive setup adds a **Buma AI** shortcut after Studio is ready. Double-click it to see Buma in your default browser while Docker and Studio start. The page opens the verified local address automatically, reusing the existing container and data. You can close the tab without stopping Studio.
-
-In **Account settings → System settings**, choose how much to stop.
-
-- **Turn off Studio only** closes the editor and Studio API for everyone. Published apps, the POS and the signed WhatsApp callback stay available while the device and local host are running. Reopen the local Studio address in the same session or use a one-time host code to resume.
-- **Stop app** and **Start app** control an individual published version. The URL, accounts and data stay the same. Unpublished edits stay private.
-- **Turn off host and apps** stops the whole service. Use the desktop shortcut or installer to start it again. Save edits before either shutdown action. A local session including a guest can control Studio power.
-
-| System | Where to find Buma AI | Add a shortcut to an existing installation |
-| --- | --- | --- |
-| macOS | Desktop, as a small app with the Buma icon | `sh ./install.sh shortcut` |
-| Windows | Desktop | `.\install.cmd shortcut` |
-| Linux | Applications menu and the desktop when available | `sh ./install.sh shortcut` |
-
-Keep your Studio folder in place. If you move it, remove the old shortcut and run the command in the new folder. Existing shortcuts are left untouched. On Linux the desktop may ask you to allow launching. Docker must be accessible to your signed-in user. If administrator permission is needed, run the start command in a terminal. Set `BMAI_NO_SHORTCUT=1` before installation to skip shortcut creation. Headless, remote and terminal-only installations also skip it.
+Use `MCP_` names for tokens in the workspace’s private `.env`. Keep local secrets, configuration and databases out of version control.
 
 ## Add a module in Studio
 
@@ -131,7 +104,7 @@ Follow-up rules start in review mode. With a delivery adapter configured, save a
 
 ### Configure optional Business services
 
-Open **Telegram receipts → Host setup** for the installation ID. Set `BUSINESS_INTEGRATION_ID` on the host and add only the relevant settings below. Use the Compose project's local `.env` for Docker or the server environment for native Studio. Recreate the Compose service or restart the native server after changing these values. Each connector checks the signed-in local owner's installation. Keep credentials out of forms, prompts and exported projects.
+Open **Telegram receipts → Host setup** for the installation ID. Set `BUSINESS_INTEGRATION_ID` on the host and add only the relevant settings below. Use the private `.env` in **Studio → Show workspace folder** and restart Studio after editing it. Each connector checks the signed-in local owner's installation. Keep credentials out of forms, prompts and exported projects.
 
 - **Telegram** uses `BUSINESS_TELEGRAM_BOT_TOKEN` and `BUSINESS_TELEGRAM_CHAT_ID`. Use a dedicated bot with [pending updates](https://core.telegram.org/bots/api#getupdates) and no webhook. Fetching shows text and captions from the configured chat. Reviewing a supported photo retrieves it from Telegram. Studio does not acknowledge updates or reply through this bot.
 - **LHDN e-Invoice** uses `BUSINESS_MYINVOIS_CLIENT_ID` and `BUSINESS_MYINVOIS_CLIENT_SECRET` for a [MyInvois sandbox](https://sdk.myinvois.hasil.gov.my/faq/) taxpayer. Use test details for [domestic MYR invoice 1.0](https://sdk.myinvois.hasil.gov.my/documents/invoice-v1-0/). Check the submitted document status separately. If confirmation is lost, check the sandbox before attempting another submission.
@@ -167,7 +140,7 @@ Choose **Add from GitHub or file** for a public repository or a local `buma.json
 
 ## Automate a workflow
 
-Open [Buma Automation](http://127.0.0.1:4173/?lang=en#/automation) at your Studio port. Select **Templates** to search 80 ready-made workflows in English and Malay. Choose **No AI needed** to work locally, or use **Build with AI** to design a workflow with your linked provider. Test with sample data before activating a schedule or watching a live project. The [Automation guide](studio/docs/AUTOMATION.md) explains triggers, inbox results and background AI permissions.
+Open **Buma Automation** in Studio. Select **Templates** to search 80 ready-made workflows in English and Malay. Choose **No AI needed** to work locally, or use **Build with AI** to design a workflow with your linked provider. Test with sample data before activating a schedule or watching a live project. The [Automation guide](studio/docs/AUTOMATION.md) explains triggers, inbox results and background AI permissions.
 
 To keep a workflow running with your laptop off, select **Docker** on its canvas. Extract the ZIP on your VPS and run `docker compose up -d --build --wait` there. The package includes a standalone runner and an optional Ansible playbook. Schedules can stay private. New orders and enquiries in this separate deployment require an authenticated event sender. Read the deployment instructions in the ZIP before connecting a public hostname or an AI provider.
 

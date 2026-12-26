@@ -77,18 +77,13 @@ async function parseReply(res, id) {
   return JSON.parse(buffer);
 }
 
-export async function remote(config, ownPort, dockerHost = false) {
+export async function remote(config, ownPort) {
   const { url, local } = endpoint(config.url);
   requireMcp(!local || Number(url.port) !== ownPort, 'MCP_URL');
   const token = config.token || '';
   requireMcp(typeof token === 'string' && /^[!-~]{0,4096}$/.test(token), 'MCP_AUTH');
-  const bridge = dockerHost && local && url.hostname !== '[::1]';
   const host = url.host;
-  // In Docker, loopback otherwise targets the app container, not the user's Mac or PC.
-  const address = bridge
-    ? (await lookup('host.docker.internal', { family: 4 })).address
-    : await addressFor(url, local);
-  if (bridge) url.hostname = 'host.docker.internal';
+  const address = await addressFor(url, local);
   const headers = {
     host,
     accept: 'application/json, text/event-stream',

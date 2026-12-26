@@ -3,32 +3,19 @@
 Build Locally. Innovate Globally.  
 By HAX Venture
 
-Buma AI Studio opens in a dedicated desktop application or a web browser, including on a paired phone. [Desktop downloads and phone access](../README.md#install-on-your-computer) One server provides authentication, project storage, AI requests, classrooms, submission snapshots, and feedback. Personal projects support guest access with an eligible ChatGPT plan or a provider API key. Students and lecturers use accounts for coursework.
+Buma AI Studio runs as a standalone desktop app with optional phone pairing. [Desktop downloads and phone access](../README.md#install-on-your-computer) One server provides authentication, project storage, AI requests, classrooms, submission snapshots, and feedback. Personal projects support guest access with an eligible ChatGPT plan or a provider API key. Students and lecturers use accounts for coursework.
 
-Use **BM** for Bahasa Melayu or **EN** for English in the top bar. The first visit follows the browser language and subsequent visits use the saved choice. The interface, sample previews, starter projects, and AI language instructions support both languages. A new project uses the selected starter language. Saved source, feedback, and conversation history retain the author’s wording. The entry URLs also accept **?lang=ms** and **?lang=en**. [Panduan Bahasa Melayu](PANDUAN.md)
+Use **BM** for Bahasa Melayu or **EN** for English in the top bar. The first visit follows the browser language and subsequent visits use the saved choice. The interface, sample previews, starter projects, and AI language instructions support both languages. A new project uses the selected starter language. Saved source, feedback, and conversation history retain the author’s wording. [Panduan Bahasa Melayu](PANDUAN.md)
 
-## Start in Docker on macOS, Windows or Linux
+## Start Studio
 
-Open a terminal beside the root `compose.yaml`. Use `sh ./install.sh` on macOS or Linux or `.\install.cmd` on Windows. Open the URL printed by **BuatanMalaysia AI by Hex**. Run the same command with `off`, `start` or `status` to control the host. **Account settings → System settings → Turn off host and apps** opens the host-confirmation flow. [Download and installation guide](../README.md#install-on-your-computer)
+[Install the desktop app](../README.md#install-on-your-computer) and open it. Studio includes its own Node.js runtime and SQLite database. It starts privately on loopback and automatically chooses another port if its saved port is busy.
 
-Extract the portable Studio ZIP, open the directory containing `compose.yaml` and run `docker compose up --build -d --wait`. From a source checkout the same command runs at the repository root. `docker compose port studio 4173` reports the local address. The default host port is 4173. Set `STUDIO_PORT` in `.env` to change it. Docker publishes on loopback and stores Studio and application data in the `studio-state` volume. On a Docker Studio, the project creation form enables deployment by default and opens the local URL in the Deploy panel. [Local template catalog](http://127.0.0.1:4173/?lang=en#/templates)
-
-## Start directly with Node
-
-Install Node.js 24 LTS on the host. Run these commands from the folder containing this file.
-
-~~~sh
-npm ci
-npm start
-~~~
-
-Open [BuatanMalaysia AI](http://127.0.0.1:4173). The start command builds the browser client and starts the server. It creates the SQLite database, applies pending migrations, and generates the local provider-encryption key. Stop the server with Ctrl+C. Run the same start command to reopen it with existing projects.
-
-The initial dashboard opens a private guest workspace. Its three sample projects are editable. Saved guest templates transfer with your projects when you register or sign in. Signing up opens a personal workspace. Edited or newly created guest projects move into the account on registration or sign-in. Account recovery uses the single-use recovery code shown during registration. Save the replacement code after a reset.
+For development, install Node.js 24, run `npm run setup` at the repository root and open the app with `npm start`. Use **Studio → Show workspace folder** to find local data and the optional `.env`. See [.env.example](.env.example).
 
 ## Use your ChatGPT plan locally
 
-1. Open [AI connections](http://127.0.0.1:4173/?lang=en#/connections) at the port printed by Studio. Use the literal `http://127.0.0.1` address on the computer running Node or Docker. The feature is unavailable on proxied and hosted routes.
+1. Open **AI connections** in the desktop app on the computer running the workspace.
 2. Choose **Continue with ChatGPT**. Sign in on OpenAI’s page and grant separate permission to use your plan. This connects your assistant to the current Studio workspace. It does not create a Studio login. Eligibility depends on your ChatGPT account, workspace and OpenAI’s rollout.
 3. Studio automatically selects the first visible model for the account. **Choose model** changes it. **Test model** sends a short request using the plan. You can also connect from **Model and mode → AI connections** in a separate tab without losing the draft. Review file proposals before applying them.
 4. Check **Using ChatGPT plan** near the message box and [manage usage](https://chatgpt.com/settings/usage). Eligible requests consume your plan allowance or credits. If permission is missing or you reach a limit, Studio stops. A different billing method requires you to choose another connection.
@@ -51,37 +38,20 @@ Developer mode sends the saved project as context. For edits with the direct Dee
 
 ## Enable AI for an institution
 
-1. Create a regular account. In a second terminal on the server, run the command below with that account’s email.
+1. Create a regular account. In a source checkout, the computer operator can set `STUDIO_DATA_DIR` to the full workspace folder path and run `npm run admin:invite -- admin@example.org` from `studio/` with the account's email address.
+2. Copy the invitation link. In the desktop app choose **Studio → Open copied invitation** and **Accept invitation** while signed in with that account. Invitations expire after seven days.
 
-   ~~~sh
-   npm run admin:invite -- admin@example.org
-   ~~~
-
-2. Open the printed invitation in your signed-in browser and select **Accept invitation**. Administrator invitations expire after seven days and are bound to the email supplied.
 3. Open **Administration → AI provider**. Select a provider preset or enter an approved custom base URL. Enter the API key and the model IDs your provider has enabled. **Save connection** stores the key encrypted on the server. **Test connection** reads the provider’s model list.
 4. Set the default request allowance under **Institution settings**. **Users and roles** supports per-user overrides and access changes. **Usage reports** shows recorded requests and reported tokens.
 5. Use **Invite user** to invite a lecturer. In Account settings the lecturer can create a classroom, invite students, and publish assignments. Share the links with their intended recipients. Students use the institution’s model list and allowance automatically after accepting.
 
 The server supports Anthropic Messages, OpenAI Responses for modern OpenAI models, and Chat Completions for compatible models. OpenRouter key discovery checks its authenticated key endpoint before reading the model catalog. [OpenAI Responses](https://developers.openai.com/api/docs/guides/function-calling) · [Anthropic Messages](https://platform.claude.com/docs/en/api/messages/create) · [OpenRouter key verification](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-api-key) Developer mode uses function calling for its file proposals. Choose a model with tool support. Learning and Assessment provide text guidance. Every file proposal is reviewed before it can change the project. A failed request can be retried, and the user can stop generation. Local project creation, editing, previews, export, and classroom assessment work before provider setup.
 
-The platform administrator can create separate institutions and invite their first administrators from **Institution settings**. Each institution manages its own roster, provider, models, and allowances. On a private hosted Site, the verified owner email configured in the server environment grants platform administration.
+The platform administrator can create separate institutions and invite their first administrators from **Institution settings**. Each institution manages its own roster, provider, models, and allowances.
 
-## Connect other computers
+## Pair a phone
 
-The default address is local to the host. To serve a classroom, run one shared instance with a persistent data directory and put it behind an HTTPS reverse proxy. Configure the proxy to forward requests to the studio, and set **PUBLIC_ORIGIN** to the HTTPS URL students will open. If the proxy runs on a different host, set **HOST** to its reachable interface address. For an isolated LAN trial, use **HOST=0.0.0.0** and open the host’s LAN address from each client. Use HTTPS for real student accounts and provider configuration.
-
-Copy **.env.example** to **.env** to change settings. Restart the self-hosted server after changing the environment. Back up the SQLite database using SQLite’s online backup facility, or copy the data directory while the server is stopped. Preserve the encryption key with the backup.
-
-| Setting | Purpose |
-| --- | --- |
-| HOST, PORT | Listening interface and port. Defaults are 127.0.0.1 and 4173. |
-| PUBLIC_ORIGIN | Browser-facing origin behind a proxy. HTTPS enables Secure session cookies. |
-| STUDIO_DATA_DIR | Database and local encryption-key directory. Defaults to data inside this project. |
-| STUDIO_SECRET | Stable secret for AES-GCM provider-key encryption. The local server generates a key file when this value is empty. |
-| PROVIDER_ORIGINS | Comma-separated additional origins for custom services. The six preset endpoints are included. An explicitly listed loopback service can use HTTP. |
-| AI_API_KEY | Optional server-side provider key for the independent workspace. The administrator form also accepts a key. |
-| AI_BASE_URL, AI_MODELS | Optional initial provider URL and comma-separated model IDs for a new local database. Use administration settings for an existing institution. |
-| STUDIO_ADMIN_EMAIL | Verified hosted identity granted platform administration on the private Site. Self-hosted administrators use the invitation command. |
+Open **Phone** and pair using Tailscale HTTPS Serve or the same private Wi-Fi network. [Pairing and certificate checks](../README.md#open-studio-on-your-phone) explain the two-minute QR, separate sign-in and how to revoke access. Keep the desktop app running. Never forward the internal Studio port to the internet.
 
 ## Templates and deployment
 
@@ -98,7 +68,7 @@ Updating Studio enables these routes for projects already hosted there. To updat
 | E-commerce store | Kedai Rona has ten pages covering the storefront, filterable catalog, product details, materials, cart, registration, sign-in, checkout, receipt and order history. The server calculates totals from the catalog in Malaysian sen. |
 | System (SaaS) | Laras Studio has seven editable pages, private document editing, admin monitoring and Pro revision history. |
 
-All six templates use ordinary HTML, CSS and JavaScript. The host provisions SQLite on the first start. Each app has its own data namespace. Every starter is available in English and Bahasa Melayu. Choose the language before creating the project. [Open the template catalog](http://127.0.0.1:4173/#/templates)
+All six templates use ordinary HTML, CSS and JavaScript. The host provisions SQLite on the first start. Each app has its own data namespace. Every starter is available in English and Bahasa Melayu. Choose the language before creating the project. Open **Templates** in Studio.
 
 Choose **Deploy this project when created** to publish the starter on this server immediately, or use **Deploy → Deploy project** in the builder. Deployment snapshots the saved revision and provides a stable link under **/apps/**. Later edits appear at that link after **Deploy latest revision**. Preview uses a separate database namespace for testing. Republishing preserves accounts, orders and enquiries. Open **Deploy → Live data** to see customer activity. **Unpublish app** takes the app offline while retaining its data.
 
@@ -118,7 +88,7 @@ In **Developer** mode the assistant can propose a project database, pages and wo
 
 Open **Database** in a project’s left navigation. Select the deployed database to edit live records. The preview uses its own database. The sign-in presets show the initial password once and let the owner rotate it. Changing a password invalidates the old login sessions. The SaaS starter generates separate admin and user accounts. A standalone installation uses its own account management command, `docker compose exec app npm run members -- presets`.
 
-**Account settings → System settings** reports active deployments. Owners can stop or start their own deployments without changing their URL, data or published revision. **Turn off Studio only** suspends Studio until a local owner session or one-time operator code resumes it. The app runtime and verified WhatsApp callback stay online while the device and service run. At the local loopback address, any Studio session, including a guest session, can choose **Turn off host and apps** and confirm or cancel. Shutdown stops hosted apps and active AI requests for everyone. It preserves saved projects and deployment settings. Other connections need an unlocked host session to turn off Studio. For those sessions, updates and cross-workspace deactivation, choose **Unlock host controls** and enter a ten-minute single-use code from `docker compose exec studio npm run --silent system:code` or `npm run --silent system:code` on a direct Node installation. Use `docker compose start studio` or `npm start` to restart. Use **Start app** to restore an individually stopped deployment.
+**Account settings → System settings** lists active deployments. Stop or start individual apps without changing their URL, data or published revision. **Turn off Studio only** keeps apps and the signed WhatsApp callback running while the desktop app remains open. **Turn off host and apps** stops local deployments and AI requests after confirmation. Reopen Studio to resume. For protected actions select **Studio → Host control code** and enter the single-use code within ten minutes.
 
 ### CHIP Collect
 
@@ -153,22 +123,7 @@ A lecturer chooses a template or a saved project as the starter. Each student st
 
 ## Runtime and verification
 
-The browser UI extends the open-source Vinext/React foundation with CodeMirror 6, Lucide, and the Vercel AI SDK. The self-hosted server uses Node SQLite. The hosted Worker uses D1 and the platform sign-in boundary. Both runtimes use the same application and authorization code. Local accounts use salted PBKDF2 password hashes and revocable, HttpOnly sessions. Local and hosted installations have separate databases.
-
-~~~sh
-npm test
-npm run test:worker
-npm run build:local
-npx playwright install firefox webkit
-npm run test:browser
-npm run package:portable
-npm run test:portable
-npm run test:docker
-~~~
-
-The browser suite uses an installed Chrome, plus Playwright Firefox and WebKit. To use Playwright’s bundled Chromium, install it and set **STUDIO_CHROMIUM_CHANNEL=chromium**. Tests start their own temporary database and deterministic provider contract fixture on loopback. Production code never selects that fixture.
-
-[Verification and screenshots](docs/VERIFICATION.md) · [Third-party notices](public/notices.txt) · [Original artwork and prompts](public/art/ARTWORK.md)
+The desktop app bundles Electron, Node.js, React, CodeMirror, Lucide, the AI SDK and the private SQLite host. Run the [verification steps](docs/VERIFICATION.md#reproduce) from this folder. Docker is optional for deploying independent applications and automation exports.
 
 ## Business and module navigation
 

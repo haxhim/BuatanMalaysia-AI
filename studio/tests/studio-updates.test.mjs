@@ -72,7 +72,7 @@ function files(version = targetVersion, behavior = "ok") {
     "release.json": JSON.stringify({ ...release(version), behavior }),
     "scripts/local-server.mjs": serverScript,
     "package.json": JSON.stringify({
-      name: "buatanmalaysia-ai-portable",
+      name: "buma-studio-runtime",
       type: "module",
     }),
     "local-dist/index.html": "<!doctype html><title>Studio fixture</title>",
@@ -92,9 +92,9 @@ function archive(version = targetVersion, options = {}) {
 function github(bytes, version = targetVersion, changes = {}) {
   const requests = [];
   const url =
-    project + "/releases/download/v" + version + "/BuatanMalaysia-AI.zip";
+    project + "/releases/download/v" + version + "/Buma-Studio.runtime";
   const asset = {
-    name: "BuatanMalaysia-AI.zip",
+    name: "Buma-Studio.runtime",
     browser_download_url: url,
     size: bytes.length,
     digest: "sha256:" + createHash("sha256").update(bytes).digest("hex"),
@@ -339,7 +339,7 @@ test("installation verifies official identity, bounded transport and complete pa
     },
     {
       redirect:
-        "https://github.com/another/other/releases/download/v0.1.1/BuatanMalaysia-AI.zip",
+        "https://github.com/another/other/releases/download/v0.1.1/Buma-Studio.runtime",
     },
     {
       redirect:

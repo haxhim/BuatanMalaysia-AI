@@ -14,7 +14,7 @@ import { DatabaseSync } from "node:sqlite";
 import { crc32, inflateRawSync } from "node:zlib";
 
 export const repository = "haxhim/BuatanMalaysia-AI";
-const assetName = "BuatanMalaysia-AI.zip";
+const assetName = "Buma-Studio.runtime";
 const projectUrl = "https://github.com/" + repository;
 const latestUrl =
   "https://api.github.com/repos/" + repository + "/releases/latest";
@@ -327,7 +327,7 @@ export async function extractStudioRelease(zip, folder, version) {
     requireValue(
       compareVersions(process.versions.node.split("-")[0], required) >= 0,
       409,
-      "This release needs a newer Node.js runtime. Upgrade Node.js or the Docker image first.",
+      "This release needs a newer Node.js runtime. Install the latest desktop app first.",
     );
   }
   for (const dir of [...directories].sort((a, b) => b.length - a.length))

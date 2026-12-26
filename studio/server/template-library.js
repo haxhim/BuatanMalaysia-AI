@@ -208,7 +208,7 @@ async function createFromTemplate(row, body, { db, u, env }) {
     time = now(),
     source = row.files;
   const deploy =
-    (body.deploy ?? env.STUDIO_DEPLOY_TARGET === "docker") === true;
+    body.deploy === true;
   if (deploy) validateApp(safeFiles(JSON.parse(source)));
   // Checking the guest limit inside the same write makes simultaneous requests observe one another.
   const writes = [

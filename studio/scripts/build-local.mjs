@@ -19,5 +19,5 @@ await build({
 });
 await writeFile(
   "local-dist/index.html",
-  '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Build Locally. Innovate Globally. A browser-based AI project studio by HAX Venture."><title>BuatanMalaysia AI · Workspace</title><link rel="icon" type="image/png" sizes="64x64" href="/brand/icon.png"><link rel="stylesheet" href="/assets/studio.css"></head><body><div id="root"></div><script type="module" src="/assets/studio.js"></script></body></html>',
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Build Locally. Innovate Globally. A desktop AI project studio by HAX Venture."><title>BuatanMalaysia AI · Workspace</title><link rel="icon" type="image/png" sizes="64x64" href="/brand/icon.png"><link rel="stylesheet" href="/assets/studio.css"></head><body><div id="root"></div><script type="module" src="/assets/studio.js"></script></body></html>',
 );
