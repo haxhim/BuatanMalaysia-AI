@@ -30,6 +30,7 @@ studio/client/McpAccess.jsx
 studio/client/McpPanel.jsx
 studio/client/ModuleArt.jsx
 studio/client/ModuleBuilder.jsx
+studio/client/OnlineDeployment.jsx
 studio/client/Preview.jsx
 studio/client/ProjectDatabase.jsx
 studio/client/ProjectSearch.jsx
@@ -139,6 +140,7 @@ studio/client/modules/uni/Log.jsx
 studio/client/modules/uni/index.jsx
 studio/client/modules/uni/model.js
 studio/client/modules/uni/style.css
+studio/client/online-deployment.css
 studio/client/project-database.css
 studio/client/project-search.css
 studio/client/proposal-diff.css
@@ -262,6 +264,27 @@ studio/examples/merlimau/index.html
 studio/examples/merlimau/kelas.js
 studio/examples/merlimau/pages/daftar.html
 studio/examples/merlimau/styles.css
+studio/hosting/Dockerfile
+studio/hosting/Dockerfile.dockerignore
+studio/hosting/README.md
+studio/hosting/application.mjs
+studio/hosting/compose.yaml
+studio/hosting/contract.mjs
+studio/hosting/database.mjs
+studio/hosting/demo.mjs
+studio/hosting/demo/app.js
+studio/hosting/demo/data/poll.json
+studio/hosting/demo/index.html
+studio/hosting/demo/style.css
+studio/hosting/dokploy.mjs
+studio/hosting/hosting.test.mjs
+studio/hosting/migrate.mjs
+studio/hosting/package-lock.json
+studio/hosting/package.json
+studio/hosting/registry.mjs
+studio/hosting/runtime.mjs
+studio/hosting/schema.sql
+studio/hosting/worker.mjs
 studio/package-lock.json
 studio/package.json
 studio/playwright.config.mjs
@@ -565,6 +588,7 @@ studio/server/integrations.js
 studio/server/local-db.mjs
 studio/server/mcp-transport.mjs
 studio/server/mcp.mjs
+studio/server/online-deployment.mjs
 studio/server/project-archive.js
 studio/server/project-database.js
 studio/server/project-media.js
@@ -713,6 +737,7 @@ studio/tests/browser/integrations.spec.mjs
 studio/tests/browser/mcp.spec.mjs
 studio/tests/browser/module-activities.spec.mjs
 studio/tests/browser/module-websites.spec.mjs
+studio/tests/browser/online-deployment.spec.mjs
 studio/tests/browser/pencil-bridge.spec.mjs
 studio/tests/browser/project-database.spec.mjs
 studio/tests/browser/studio-updates.spec.mjs
@@ -748,6 +773,7 @@ studio/tests/mcp.test.mjs
 studio/tests/module-builders.test.mjs
 studio/tests/module-project.test.mjs
 studio/tests/module-websites.test.mjs
+studio/tests/online-deployment.test.mjs
 studio/tests/page-routes.test.mjs
 studio/tests/portable-smoke.mjs
 studio/tests/project-database.test.mjs

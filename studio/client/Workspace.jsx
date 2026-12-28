@@ -287,7 +287,7 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
           files: snapshot,
           revision,
         });
-      setP((old) => ({ ...old, files: snapshot, revision: result.revision }));
+      setP((old) => ({ ...old, files: snapshot, revision: result.revision, sample: 0 }));
       log("info", "Files saved");
       setError("");
       await refresh();
@@ -1304,6 +1304,8 @@ export function Workspace({ id, standalone = false, showDeployment = false, init
       {modal === "deploy" && (
         <DeploymentPanel
           project={{ ...p, files }}
+          dirty={dirty}
+          editing={visualPending || visualJournal.uploading || saving || applying}
           save={save}
           close={() => {
             setModal("");

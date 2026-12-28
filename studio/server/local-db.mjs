@@ -13,6 +13,41 @@ export const root = fileURLToPath(new URL("../", import.meta.url));
 export function localDatabase(folder) {
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const sqlite = new DatabaseSync(path.join(folder, "studio.sqlite"));
+  const DB = prepareDatabase(sqlite);
+  const file = path.join(folder, "provider-encryption.key");
+  if (!existsSync(file)) {
+    try {
+      writeFileSync(file, randomBytes(32).toString("hex"), {
+        mode: 0o600,
+        flag: "wx",
+      });
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+    }
+  }
+  sqlite
+    .prepare(
+      "INSERT OR IGNORE INTO institutions(id,name,provider,models) VALUES('personal','Independent workspace',?,?)",
+    )
+    .run(
+      process.env.AI_BASE_URL || "https://api.openai.com/v1",
+      JSON.stringify(
+        (process.env.AI_MODELS || "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+      ),
+    );
+  return {
+    DB,
+    STUDIO_SECRET: process.env.STUDIO_SECRET || readFileSync(file, "utf8"),
+    close: () => sqlite.close(),
+  };
+}
+
+// Hosted applications reuse the exact schema and query adapter in memory.
+// Only a desktop workspace provisions local credentials or AI connections.
+export function prepareDatabase(sqlite) {
   sqlite.exec(
     "PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS _migrations(name TEXT PRIMARY KEY)",
   );
@@ -59,33 +94,5 @@ export function localDatabase(folder) {
       }
     },
   };
-  const file = path.join(folder, "provider-encryption.key");
-  if (!existsSync(file)) {
-    try {
-      writeFileSync(file, randomBytes(32).toString("hex"), {
-        mode: 0o600,
-        flag: "wx",
-      });
-    } catch (e) {
-      if (e.code !== "EEXIST") throw e;
-    }
-  }
-  sqlite
-    .prepare(
-      "INSERT OR IGNORE INTO institutions(id,name,provider,models) VALUES('personal','Independent workspace',?,?)",
-    )
-    .run(
-      process.env.AI_BASE_URL || "https://api.openai.com/v1",
-      JSON.stringify(
-        (process.env.AI_MODELS || "")
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
-      ),
-    );
-  return {
-    DB,
-    STUDIO_SECRET: process.env.STUDIO_SECRET || readFileSync(file, "utf8"),
-    close: () => sqlite.close(),
-  };
+  return DB;
 }

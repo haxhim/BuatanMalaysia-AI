@@ -100,6 +100,7 @@ async function overview({ db, u, env }) {
     ]);
   return json({
     personalAI: personalWorkspace(u),
+    onlineDeployment: !env.HOSTED && typeof env.onlineDeployment === "function",
     mcp: personalWorkspace(u) && !!env.mcp && !env.HOSTED,
     chatGPT: personalWorkspace(u) && !!env.chatGPT && !env.HOSTED,
     baileys: personalWorkspace(u) && !!env.baileys && !env.HOSTED,
@@ -196,6 +197,12 @@ async function projects(parts, b, ctx) {
     return json({ id: pid }, 201);
   }
   const p = await owned(db, u, pid);
+  // Resolve the stored snapshot before any localized sample substitution.
+  if (action === "online-deployment" && !rest.length && m === "POST") {
+    check(!ctx.env.HOSTED && typeof ctx.env.onlineDeployment === "function",
+      403, "Open Studio on this computer to deploy online.");
+    return ctx.env.onlineDeployment(p, b, ctx);
+  }
   if (action === "database") return projectDatabase(p,rest,b,ctx);
   if (p.sample && Object.hasOwn(TEMPLATES, p.template)) {
     const template = templatesFor(language)[p.template];

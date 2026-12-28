@@ -5,6 +5,7 @@ import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { publishedApp } from "../server/deployment.js";
+import { publishOnline } from "../server/online-deployment.mjs";
 import { createChatGPT } from "../server/chatgpt.mjs";
 import { createMcp, loadMcpServers } from "../server/mcp.mjs";
 import { createWorkflowScheduler } from "../server/automation-scheduler.mjs";
@@ -408,6 +409,10 @@ const server = http.createServer(async (incoming, out) => {
       const res = await handler(req, {
         ...env,
         studioSignal: studioRequests.signal,
+        // Neither CLI sessions nor the paired phone proxy may submit upload codes.
+        onlineDeployment: handler === api && desktop && !mobile &&
+          env.installationControl.localRequest(req, incoming.socket.remoteAddress)
+          ? publishOnline : null,
         mcp: handler === api && env.installationControl.localRequest(req, incoming.socket.remoteAddress) ? mcp : null,
         baileys: env.installationControl.localRequest(req, incoming.socket.remoteAddress) ? baileys : null,
         dropWhatsApp: (key) => { automation.stop(key); return baileys.drop(key); },

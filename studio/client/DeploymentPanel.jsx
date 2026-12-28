@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { billingKind } from "../shared/billing.js";
+import { OnlineDeployment } from "./OnlineDeployment";
 import {
   useStudio,
   useLoad,
@@ -13,8 +14,8 @@ import {
   Icon,
 } from "./ui";
 
-export function DeploymentPanel({ project, save, close, openFile }) {
-  const { t, lang, notify } = useStudio(),
+export function DeploymentPanel({ project, save, close, openFile, dirty, editing }) {
+  const { t, lang, notify, data } = useStudio(),
     path = "projects/" + project.id;
   const load = useLoad(path + "/deployment");
   const [tab, setTab] = useState("publish"),
@@ -27,6 +28,15 @@ export function DeploymentPanel({ project, save, close, openFile }) {
   const info = load.data,
     live = info?.deployment?.published,
     url = live ? new URL(info.deployment.path, location.origin).href : "";
+  async function saveOnlineDraft() {
+    setWorking(true);
+    setError("");
+    try {
+      if (!await save()) setError("Save your project before deploying.");
+    } finally {
+      setWorking(false);
+    }
+  }
   async function publish() {
     setError("");
     setWorking(true);
@@ -43,10 +53,11 @@ export function DeploymentPanel({ project, save, close, openFile }) {
     }
   }
   return (
-    <Modal title={t("Deploy app")} close={close} wide>
+    <Modal title={t("Deploy app")} close={() => { if (!working || tab !== "online") close(); }} wide>
       <div className="tabs-line deploy-tabs">
         {[
           ["publish", "Deployment"],
+          ["online", "Online"],
           ["data", "Live data"],
           ["setup", "Database & guide"],
           ...(shop || billing ? [["chip", "CHIP payments"]] : []),
@@ -54,12 +65,15 @@ export function DeploymentPanel({ project, save, close, openFile }) {
           <button
             type="button"
             className={tab === k ? "active" : ""}
+            aria-pressed={tab === k}
+            disabled={working && tab === "online"}
             key={k}
             onClick={() => {
               setTab(k);
               setError("");
             }}
           >
+            {k === "online" && <Icon name="globe" size={15} />}
             {t(label)}
           </button>
         ))}
@@ -67,6 +81,12 @@ export function DeploymentPanel({ project, save, close, openFile }) {
       <Err error={load.error || error} />
       {!info ? (
         !load.error && <Busy />
+      ) : tab === "online" ? (
+        <OnlineDeployment
+          key={[project.id, project.revision, data.user.id, dirty, editing].join("/")}
+          project={project} dirty={dirty} editing={editing}
+          save={saveOnlineDraft} close={close} working={working} setWorking={setWorking}
+        />
       ) : tab === "publish" ? (
         <div className="deployment-body">
           <div className="section-head">

@@ -1,0 +1,334 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { request } from "node:http";
+import { once } from "node:events";
+import { demo } from "./demo.mjs";
+import {
+  checkJob,
+  endpoint,
+  hostnameLabel,
+  revisionProof,
+  validLabel,
+} from "./contract.mjs";
+import { poolFor, transaction } from "./database.mjs";
+import { deploymentKey, register, sharedKey } from "./registry.mjs";
+import { specification, synchronize, verify } from "./dokploy.mjs";
+import { runtime } from "./runtime.mjs";
+import { runOnce } from "./worker.mjs";
+
+const master = randomBytes(32).toString("hex");
+const base = {
+  ...(await demo()),
+  id: "id",
+  action: "publish",
+  ownerId: "account",
+  lease: "fixture",
+};
+test("validate labels, source, browser-only media and reserved infrastructure", () => {
+  checkJob(base);
+  for (const label of [
+    "mp01server",
+    "www",
+    "admin",
+    "supabase",
+    ".",
+    "a.b",
+    "*",
+    "a/../b",
+    "team_2",
+    "xn--test",
+    "-shop",
+    "store-",
+    "UPPER",
+    "ab\n",
+    "a".repeat(64),
+  ]) {
+    assert.equal(validLabel(label), false);
+    assert.throws(() => checkJob({ ...base, subdomain: label }));
+  }
+  assert.equal(hostnameLabel("demo.haxlabs.cloud"), "demo");
+  for (const host of [
+    "demo.haxlabs.cloud.evil.test",
+    "demo.haxlabs.cloud:80",
+    "www.haxlabs.cloud",
+    "evil.test",
+  ])
+    assert.equal(hostnameLabel(host), null);
+  assert.throws(() =>
+    checkJob({ ...base, files: { ...base.files, "../escape.js": "" } }),
+  );
+  assert.throws(() => checkJob({ ...base, assets: { unreferenced: "AQ==" } }));
+  assert.throws(() =>
+    checkJob({
+      ...base,
+      files: { ...base.files, "logo.png": "asset:" + "f".repeat(64) },
+    }),
+  );
+});
+test("Dokploy uses fixed images and exact TLS routes with independent service scopes", async () => {
+  const spec = specification("shared", ["demo", "sports"]);
+  const { app } = spec.services;
+  assert.deepEqual(app.cap_drop, ["ALL"]);
+  assert.equal(app.read_only, true);
+  assert.equal(app.volumes, undefined);
+  assert.equal(app.ports, undefined);
+  assert.equal(app.environment.SITE_SCOPE, "*");
+  assert.ok(Object.values(app.labels).includes("Host(`demo.haxlabs.cloud`)"));
+  assert.throws(() => specification("shared", ["mp01server"]));
+  assert.throws(() => specification("dedicated-" + "a".repeat(30), ["a", "b"]));
+  const site = { ...base, release: "this-release" };
+  await verify(
+    site,
+    async (url) => {
+      assert.equal(url, "https://demo.haxlabs.cloud/_buma/ready");
+      return new Response(revisionProof(site));
+    },
+    1,
+  );
+  await assert.rejects(verify(site, async () => new Response("wrong app"), 1));
+  await assert.rejects(
+    verify(
+      site,
+      async () => new Response(revisionProof(site), { status: 500 }),
+      1,
+    ),
+  );
+});
+
+async function start(pool, scope, key) {
+  const server = runtime(pool, scope, key);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  return server;
+}
+
+function client(
+  server,
+  label,
+  action,
+  choice,
+  cookie = "",
+  origin = endpoint(label),
+) {
+  return new Promise((resolve, reject) => {
+    const path = action.startsWith("/") ? action : "/apps/app/_api";
+    const q = request(
+      {
+        hostname: "127.0.0.1",
+        port: server.address().port,
+        path,
+        method: action === path ? "GET" : "POST",
+        headers: {
+          host: label + ".haxlabs.cloud",
+          origin,
+          cookie,
+          "content-type": "application/json",
+          "x-app-request": "1",
+        },
+      },
+      (r) => {
+        let response = "";
+        r.on("data", (bytes) => (response += bytes));
+        r.on("end", () =>
+          resolve({
+            status: r.statusCode,
+            cookie: r.headers["set-cookie"]?.[0]?.split(";")[0] || cookie,
+            body: r.headers["content-type"]?.includes("application/json")
+              ? JSON.parse(response)
+              : response,
+          }),
+        );
+      },
+    );
+    q.on("error", reject);
+    q.end(
+      action === path ? null : JSON.stringify({ action, payload: { choice } }),
+    );
+  });
+}
+
+test(
+  "shared Supabase isolation, deploy, concurrent votes, restart, rollback and unpublish",
+  { skip: process.env.BUMA_TEST_DATABASE !== "isolated" },
+  async (t) => {
+    assert.equal(process.env.PGHOST, "127.0.0.1");
+    const control = poolFor("buma_control"),
+      pool = poolFor("buma_runtime");
+    const suffix = randomBytes(6).toString("hex");
+    const poll = { ...base, id: "poll-" + suffix, subdomain: "kopi-" + suffix };
+    const other = {
+      ...poll,
+      id: "other-" + suffix,
+      subdomain: "milo-" + suffix,
+      ownerId: "other",
+    };
+    const dedicated = {
+      ...poll,
+      id: "box-" + suffix,
+      projectId: "different",
+      mode: "docker",
+      subdomain: "teh-" + suffix,
+    };
+    let server = await start(pool, "*", sharedKey(master));
+    const box = await start(
+      pool,
+      dedicated.subdomain,
+      deploymentKey(master, dedicated),
+    );
+    t.after(async () => {
+      server.close();
+      box.close();
+      await control.end();
+      await pool.end();
+    });
+    const sent = [],
+      calls = [];
+    const mock = async (method, body) => {
+      calls.push(method);
+      return method === "compose.create"
+        ? { composeId: "compose-" + suffix + "-" + calls.length }
+        : {};
+    };
+    process.env.DOKPLOY_ENVIRONMENT_ID = "test-environment";
+    const sync = (db, job, master) => synchronize(db, job, master, mock);
+    const queue = (job) => async (method, body) => {
+      if (method === "claim") return { job };
+      assert.equal(method, "result");
+      sent.push(body);
+      return { ok: true };
+    };
+    const probe = async (site) => {
+      const res = await client(
+        site.mode === "docker" ? box : server,
+        site.subdomain,
+        "/_buma/ready",
+      );
+      assert.equal(res.status, 200);
+      assert.equal(res.body, revisionProof(site));
+    };
+    for (const job of [poll, other, dedicated]) {
+      await runOnce(control, master, { queue: queue(job), sync, probe });
+      assert.equal(sent.at(-1).ok, true);
+    }
+    assert.ok(calls.includes("compose.deploy"));
+    assert.equal((await client(server, dedicated.subdomain, "/")).status, 404);
+    assert.equal((await client(box, poll.subdomain, "/")).status, 404);
+    assert.equal((await client(server, "unknown", "/")).status, 404);
+    assert.equal(
+      (
+        await client(
+          server,
+          poll.subdomain,
+          "poll.vote",
+          "milo",
+          "",
+          "https://other.haxlabs.cloud",
+        )
+      ).status,
+      403,
+    );
+    const { body: bundle } = await client(
+      server,
+      poll.subdomain,
+      "/apps/app/_bundle",
+    );
+    assert.deepEqual(Object.keys(bundle.files).sort(), [
+      "app.js",
+      "index.html",
+      "style.css",
+    ]);
+    const a = await client(server, poll.subdomain, "poll.vote", "kopi");
+    assert.deepEqual(a.body.totals, { teh: 0, kopi: 1, milo: 0 });
+    const switched = await client(
+      server,
+      poll.subdomain,
+      "poll.vote",
+      "milo",
+      a.cookie,
+    );
+    assert.deepEqual(switched.body.totals, { teh: 0, kopi: 0, milo: 1 });
+    const b = await client(
+      server,
+      other.subdomain,
+      "poll.results",
+      undefined,
+      a.cookie,
+    );
+    assert.deepEqual(b.body.totals, { teh: 0, kopi: 0, milo: 0 });
+    assert.equal(b.body.choice, null);
+    const d = await client(box, dedicated.subdomain, "poll.vote", "teh");
+    assert.deepEqual(d.body.totals, { teh: 1, kopi: 0, milo: 0 });
+    await transaction(pool, poll.subdomain, async (c) => {
+      await c.query(
+        "SELECT set_config('buma.label',$1,true),set_config('buma.grant',$2,true)",
+        [poll.subdomain, deploymentKey(master, poll)],
+      );
+      assert.deepEqual((await c.query("SELECT id FROM buma_host.sites")).rows, [
+        { id: poll.id },
+      ]);
+      assert.equal(
+        (
+          await c.query("SELECT * FROM buma_host.app_rows WHERE site_id<>$1", [
+            poll.id,
+          ])
+        ).rowCount,
+        0,
+      );
+      await c.query("SELECT set_config('buma.label',$1,true)", [
+        other.subdomain,
+      ]);
+      assert.equal(
+        (await c.query("SELECT * FROM buma_host.app_rows")).rowCount,
+        0,
+      );
+    });
+    await assert.rejects(
+      register(control, { ...poll, ownerId: "outsider" }, master),
+    );
+    await assert.rejects(
+      register(control, { ...poll, id: "collision-" + suffix }, master),
+    );
+    const votes = await Promise.all(
+      Array.from({ length: 8 }, () =>
+        client(server, poll.subdomain, "poll.vote", "teh"),
+      ),
+    );
+    assert.ok(votes.every((x) => x.status === 200));
+    await new Promise((resolve) => server.close(resolve));
+    server = await start(pool, "*", sharedKey(master));
+    let state = await client(server, poll.subdomain, "poll.results");
+    assert.deepEqual(state.body.totals, { teh: 8, kopi: 0, milo: 1 });
+    const update = { ...poll, revision: 2, name: "New name" };
+    await runOnce(control, master, {
+      queue: queue(update),
+      sync,
+      probe: async () => {
+        throw new Error("bad TLS");
+      },
+    });
+    assert.equal(sent.at(-1).ok, false);
+    assert.equal(
+      (await client(server, poll.subdomain, "/apps/app/_bundle")).body.name,
+      poll.name,
+    );
+    await runOnce(control, master, { queue: queue(update), sync, probe });
+    assert.equal(
+      (await client(server, poll.subdomain, "/apps/app/_bundle")).body.name,
+      update.name,
+    );
+    state = await client(server, poll.subdomain, "poll.results");
+    assert.deepEqual(state.body.totals, { teh: 8, kopi: 0, milo: 1 });
+    for (const job of [poll, other, dedicated]) {
+      await runOnce(control, master, {
+        queue: queue({ ...job, action: "remove" }),
+        sync,
+        probe,
+      });
+      assert.equal(sent.at(-1).ok, true);
+    }
+    assert.equal((await client(server, poll.subdomain, "/")).status, 404);
+    assert.equal((await client(box, dedicated.subdomain, "/")).status, 404);
+    assert.ok(calls.includes("compose.stop"));
+  },
+);

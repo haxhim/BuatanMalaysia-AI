@@ -21,7 +21,8 @@ Check the SHA-256 file in the release. These desktop builds lack a verified Wind
 
 1. Install and open Studio. The app starts its own runtime and SQLite database. You can leave Docker off. Git, Node.js and a separate server are unnecessary on the user's computer.
 2. Sign in or start as a guest. Create a project and open Preview. Your work is saved under **Studio → Show workspace folder**. Use the same operating system account next time.
-3. To leave locally published projects running, choose **Turn off Studio only** in system settings and leave the desktop app running. Quitting the app stops its local services. For independent hosting, export a project or automation and run its Docker package on the deployment host.
+3. To host online with a supported plan, generate a single-use code in **Buma Platform → Deployment**. Choose **Deploy → Online** in Studio, select Serverless or dedicated Docker, choose a Haxlabs subdomain and confirm the saved revision. Check the status in Platform. See the [hosting guide](studio/hosting/README.md) for the shared database and service setup.
+4. To leave locally published projects running, choose **Turn off Studio only** in system settings and leave the desktop app running. Quitting the app stops its local services. For independent hosting, export a project or automation and run its Docker package on the deployment host.
 
 ### Open Studio on your phone
 

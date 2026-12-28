@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>The Kopitiam Poll</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div><b class="star" aria-hidden="true">✦</b> Buma</div>
+      <button id="language" lang="ms">Bahasa Melayu</button>
+    </header>
+    <main>
+      <section class="cover">
+        <div class="stripe" aria-hidden="true"></div>
+        <p id="eyebrow">THE KOPITIAM POLL</p>
+        <h1 id="title">What’s your<br />usual order?</h1>
+        <p id="intro">Pick a drink to add your vote.</p>
+        <svg
+          viewBox="0 0 240 225"
+          fill="none"
+          aria-hidden="true"
+          stroke="#263e36"
+          stroke-linejoin="round"
+          stroke-width="4"
+        >
+          <ellipse
+            fill="#b8cbb2"
+            stroke="none"
+            cx="116"
+            cy="190"
+            rx="108"
+            ry="20"
+          />
+          <path fill="#faf5df" d="M32 155c7 47 171 47 178 0z" />
+          <ellipse cx="121" cy="154" rx="90" ry="24" fill="#ffffef" />
+          <path
+            d="M170 90c67-21 49 54-8 52l-7-13c40 6 59-44 11-22z"
+            fill="#fff9e2"
+          />
+          <path d="M56 79q3 80 54 83h10q51-3 56-83" fill="#fff9e2" />
+          <path d="M61 107q49 18 110 0l-4 13q-54 18-101 0z" fill="#208469" />
+          <ellipse cx="116" cy="79" rx="60" ry="19" fill="#fff9e2" />
+          <ellipse cx="116" cy="82" rx="49" ry="12" fill="#b56234" />
+          <path
+            d="M97 83q18-9 41-2M95 51c-15-13 15-17 0-30m24 27c-15-17 19-19 2-38m20 42c-16-13 14-16 2-28"
+            stroke-linecap="round"
+          />
+          <path
+            d="m41 28 4 14 14 5-14 4-4 16-4-16-15-4 15-5zm165 24 3 9 9 3-9 3-3 9-3-9-9-3 9-3z"
+            fill="#efad39"
+            stroke-width="2"
+          />
+        </svg>
+      </section>
+      <section class="board">
+        <div class="row">
+          <h2 id="results">Live results</h2>
+          <span id="total">—</span>
+        </div>
+        <div id="options"></div>
+        <div class="row bottom">
+          <span role="status" id="note"></span
+          ><button id="refresh">Refresh</button>
+        </div>
+      </section>
+    </main>
+    <footer id="footer">
+      A Buma Serverless demo · One vote per browser session
+    </footer>
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -168,6 +168,9 @@ export async function appAction(ctx, action, b) {
       )
     : null;
   const ip = req.headers.get("cf-connecting-ip") || env.CLIENT_IP || "local";
+  if (env.hostedPoll && (action === "poll.vote" || action === "poll.results")) {
+    return reply(await env.hostedPoll(ctx, action, b, v.hash));
+  }
   if (action === "session") {
     if (env.STUDIO_SECRET && (projectLoginFile(files) || Object.hasOwn(files,schemaPath))) await ensurePreset(ctx);
     return reply({ user: publicMember(member) });
