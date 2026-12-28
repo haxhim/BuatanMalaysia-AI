@@ -1,7 +1,7 @@
 # Deploy as a dedicated Compose stack in the Buma Deployments project.
 # Only the control worker receives the key scoped to the customer organization.
 x-host: &host
-  image: buma-mp01-host:2
+  image: buma-mp01-host:3
   pull_policy: never
   init: true
   read_only: true
@@ -47,7 +47,7 @@ services:
     <<: *host
     command: ["node", "worker.mjs"]
     restart: unless-stopped
-    networks: [private, outbound]
+    networks: [private, outbound, provisioning]
     environment:
       CONTROL_PASSWORD: "${CONTROL_PASSWORD:?Missing controller password}"
       RUNTIME_PASSWORD: "${RUNTIME_PASSWORD:?Missing app password}"
@@ -60,6 +60,9 @@ services:
       migrate: {condition: service_completed_successfully}
 networks:
   outbound: {}
+  provisioning:
+    name: buma-database-control
+    internal: true
   private:
     name: buma-app-data
     internal: true

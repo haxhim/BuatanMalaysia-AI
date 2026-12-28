@@ -7,7 +7,7 @@ import { hostedMenu, qrSchema } from "./qrmenu.mjs";
 
 // All identifiers below are fixed by the trusted host, never read from a project.
 // The in-memory projection preserves SQLite behaviour (triggers, changes(), JSON,
-// session checks) while Supabase owns the durable rows.
+// session checks) while the selected Postgres store owns the durable rows.
 const collections = [
   "app_members",
   "app_project_presets",

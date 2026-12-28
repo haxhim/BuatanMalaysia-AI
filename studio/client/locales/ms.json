@@ -1,7 +1,7 @@
 {
   "Choose hosting": "Pilih pengehosan",
-  "Shared hosting · 1 hosting credit per successful publish or update.": "Pengehosan dikongsi · 1 kredit pengehosan bagi setiap penerbitan atau kemas kini yang berjaya.",
-  "Dedicated container · 5 hosting credits per successful publish or update.": "Kontena khusus · 5 kredit pengehosan bagi setiap penerbitan atau kemas kini yang berjaya.",
+  "Shared Supabase Postgres · 1 hosting credit per successful publish or update.": "Supabase Postgres dikongsi · 1 kredit pengehosan bagi setiap penerbitan atau kemas kini yang berjaya.",
+  "Dedicated container and private PostgreSQL database · 5 hosting credits per successful publish or update.": "Kontena dan pangkalan data PostgreSQL khusus untuk aplikasi ini · 5 kredit pengehosan bagi setiap penerbitan atau kemas kini yang berjaya.",
   "Deployment queued": "Penerbitan dalam giliran",
   "Deployment in progress": "Penerbitan sedang dijalankan",
   "Your app is live": "Aplikasi anda sudah dalam talian",

@@ -61,6 +61,8 @@ for (const lang of ["en", "ms"]) {
     const address = dialog.getByLabel(ms ? "Alamat awam" : "Public address");
     const code = dialog.getByLabel(ms ? "Kod muat naik sekali guna" : "One-time upload code");
     await expect(dialog.getByRole("radio", { name: "Serverless" })).toBeChecked();
+    await expect(dialog.getByText(/Supabase Postgres/)).toBeVisible();
+    await expect(dialog.getByText(ms ? /pangkalan data PostgreSQL khusus/ : /private PostgreSQL database/)).toBeVisible();
     if (!ms) await dialog.getByRole("radio", { name: "Docker" }).check();
     await address.fill("bad.name");
     await expect(review).toBeDisabled();
@@ -69,6 +71,7 @@ for (const lang of ["en", "ms"]) {
     await expect(dialog.getByRole("link")).toHaveAttribute("href", platform);
     await expect(dialog.getByText((ms ? "Versi tersimpan" : "Saved revision") + " 1")).toBeVisible();
     await expect(code).toHaveAttribute("type", "password");
+    await expect(dialog.getByText(ms ? /Supabase Postgres dikongsi/ : /private PostgreSQL database/)).toBeVisible();
     expect(uploads).toHaveLength(0);
     const secret = randomBytes(32).toString("base64url");
     await code.fill(secret);

@@ -1,7 +1,13 @@
--- Private schema for ONE Supabase Postgres installation. No public PostgREST grants.
+-- Installed in the shared Serverless store and each app's private Postgres.
 CREATE SCHEMA IF NOT EXISTS buma_host;
 REVOKE ALL ON SCHEMA buma_host FROM PUBLIC;
 GRANT USAGE ON SCHEMA buma_host TO buma_control, buma_runtime;
+CREATE TABLE IF NOT EXISTS buma_host.storage (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+  kind text NOT NULL CHECK (kind IN ('serverless','docker')),
+  binding text NOT NULL
+);
+GRANT SELECT ON buma_host.storage TO buma_control,buma_runtime;
 CREATE TABLE IF NOT EXISTS buma_host.sites (
   id text PRIMARY KEY,
   owner_id text NOT NULL,
@@ -42,6 +48,8 @@ CREATE TABLE IF NOT EXISTS buma_host.services (
   compose_id text NOT NULL UNIQUE,
   applied text
 );
+ALTER TABLE buma_host.services ADD COLUMN IF NOT EXISTS private_binding text;
+ALTER TABLE buma_host.services ADD COLUMN IF NOT EXISTS private_ready boolean NOT NULL DEFAULT false;
 REVOKE ALL ON ALL TABLES IN SCHEMA buma_host FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON buma_host.services, buma_host.sites TO buma_control;
 GRANT SELECT ON buma_host.app_rows TO buma_control;

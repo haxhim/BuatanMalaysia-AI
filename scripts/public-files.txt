@@ -281,6 +281,7 @@ studio/hosting/hosting.test.mjs
 studio/hosting/migrate.mjs
 studio/hosting/package-lock.json
 studio/hosting/package.json
+studio/hosting/private-database.mjs
 studio/hosting/qrmenu.mjs
 studio/hosting/qrmenu/app.js
 studio/hosting/qrmenu/assets/art.js

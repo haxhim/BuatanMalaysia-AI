@@ -95,6 +95,12 @@ export function checkJob(job) {
 
 export function revisionProof(site) {
   return digest(
-    JSON.stringify([site.id, site.subdomain, site.revision, site.release]),
+    JSON.stringify([
+      site.id,
+      site.subdomain,
+      site.revision,
+      site.release,
+      ...(site.mode === "docker" ? ["private-postgres-v1"] : []),
+    ]),
   );
 }

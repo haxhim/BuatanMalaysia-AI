@@ -1,7 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { execFileSync } from "node:child_process";
+import {
+  openPrivate,
+  privateIdentity,
+  serviceFor,
+} from "./private-database.mjs";
 import { request } from "node:http";
 import { once } from "node:events";
 import { demo } from "./demo.mjs";
@@ -117,7 +126,7 @@ function client(
     const q = request(
       {
         hostname: "127.0.0.1",
-        port: server.address().port,
+        port: typeof server === "number" ? server : server.address().port,
         path,
         method: action === path ? "GET" : "POST",
         headers: {
@@ -184,15 +193,20 @@ test(
     await assertIsolation(pool);
     let server = await start(pool, "*", sharedKey(master, poll.ownerId));
     const second = await start(pool, "*", sharedKey(master, other.ownerId));
-    const box = await start(
-      pool,
-      dedicated.subdomain,
-      deploymentKey(master, dedicated),
+    await assert.rejects(register(control, dedicated, master), {
+      constraint: "buma_storage_scope",
+    });
+    await assert.rejects(
+      assertIsolation(
+        pool,
+        dedicated.subdomain,
+        privateIdentity(dedicated, master).binding,
+      ),
     );
     t.after(async () => {
       server.close();
       second.close();
-      box.close();
+
       await control.end();
       await pool.end();
     });
@@ -220,30 +234,23 @@ test(
     };
     const probe = async (site) => {
       const res = await client(
-        site.mode === "docker"
-          ? box
-          : site.subdomain === other.subdomain
-            ? second
-            : server,
+        site.subdomain === other.subdomain ? second : server,
         site.subdomain,
         "/_buma/ready",
       );
       assert.equal(res.status, 200);
       assert.equal(res.body, revisionProof(site));
     };
-    for (const job of [poll, other, dedicated]) {
+    for (const job of [poll, other]) {
       await runOnce(control, master, { queue: queue(job), sync, probe });
       assert.equal(sent.at(-1).ok, true);
     }
     assert.ok(calls.includes("compose.deploy"));
     assert.equal(calls.filter((x) => x === "project.create").length, 2);
     assert.notEqual(sent[0].dokployProject, sent[1].dokployProject);
-    assert.equal(sent[0].dokployProject, sent[2].dokployProject);
-    assert.notEqual(sent[0].dokployService, sent[2].dokployService);
     assert.equal((await client(server, other.subdomain, "/")).status, 404);
     assert.equal((await client(second, poll.subdomain, "/")).status, 404);
     assert.equal((await client(server, dedicated.subdomain, "/")).status, 404);
-    assert.equal((await client(box, poll.subdomain, "/")).status, 404);
     assert.equal((await client(server, "unknown", "/")).status, 404);
     assert.equal(
       (
@@ -287,8 +294,6 @@ test(
     );
     assert.deepEqual(b.body.totals, { teh: 0, kopi: 0, milo: 0 });
     assert.equal(b.body.choice, null);
-    const d = await client(box, dedicated.subdomain, "poll.vote", "teh");
-    assert.deepEqual(d.body.totals, { teh: 1, kopi: 0, milo: 0 });
     await transaction(pool, poll.subdomain, async (c) => {
       await c.query(
         "SELECT set_config('buma.label',$1,true),set_config('buma.grant',$2,true)",
@@ -349,7 +354,7 @@ test(
     );
     state = await client(server, poll.subdomain, "poll.results");
     assert.deepEqual(state.body.totals, { teh: 8, kopi: 0, milo: 1 });
-    for (const job of [poll, other, dedicated]) {
+    for (const job of [poll, other]) {
       await runOnce(control, master, {
         queue: queue({ ...job, action: "remove" }),
         sync,
@@ -358,7 +363,6 @@ test(
       assert.equal(sent.at(-1).ok, true);
     }
     assert.equal((await client(server, poll.subdomain, "/")).status, 404);
-    assert.equal((await client(box, dedicated.subdomain, "/")).status, 404);
     assert.ok(calls.includes("compose.stop"));
   },
 );
@@ -484,5 +488,245 @@ test(
       (await request("cancel", { order: counter.changed })).orders[0].state,
       "cancelled",
     );
+  },
+);
+
+test("Dedicated services keep credentials, persistent volumes and data networks separate", async () => {
+  const job = {
+    ...base,
+    mode: "docker",
+    subdomain: "app-one",
+    projectId: "project1",
+  };
+  const other = { ...job, id: "other", projectId: "project2" };
+  const spec = specification(serviceFor(job), [job.subdomain]);
+  const next = specification(serviceFor(other), ["app-two"]);
+  const { app, postgres } = spec.services;
+  assert.equal(spec.networks.data.internal, true);
+  assert.equal(spec.networks["buma-app-data"], undefined);
+  assert.equal(
+    specification("shared", ["app-one"]).services.postgres,
+    undefined,
+  );
+  assert.deepEqual(app.networks, ["data", "dokploy-network"]);
+  assert.equal(app.environment.PRIVATE_DB_PASSWORD, undefined);
+  assert.equal(app.environment.CONTROL_PASSWORD, undefined);
+  assert.equal(app.environment.PGHOST, postgres.networks.data.aliases[0]);
+  assert.equal(
+    postgres.networks.provisioning.aliases[0],
+    privateIdentity(job, master).host,
+  );
+  assert.equal(postgres.ports, undefined);
+  assert.equal(postgres.labels["traefik.enable"], "false");
+  assert.ok(!Object.hasOwn(postgres.networks, "dokploy-network"));
+  assert.notEqual(spec.volumes.records.name, next.volumes.records.name);
+  assert.notEqual(
+    privateIdentity(job, master).runtime,
+    privateIdentity(other, master).runtime,
+  );
+  assert.notEqual(
+    privateIdentity(job, master).admin,
+    privateIdentity(job, master).runtime,
+  );
+  assert.deepEqual(
+    privateIdentity(job, master),
+    privateIdentity({ ...job, subdomain: "renamed" }, master),
+  );
+  const wrong = async () => ({ rows: [{ private_binding: "different" }] });
+  await assert.rejects(
+    synchronize({ query: wrong }, job, master, () =>
+      assert.fail("Dokploy called"),
+    ),
+    /binding/,
+  );
+});
+
+// Exercise actual Postgres, the real app image, and the worker. Only the
+// Dokploy transport and public DNS/TLS are replaced by isolated local Compose.
+test(
+  "Docker provisions two private stores, retains data across redeploy, rollback and removal",
+  {
+    skip:
+      process.env.BUMA_TEST_DATABASE !== "isolated" ||
+      !process.env.BUMA_TEST_IMAGE,
+  },
+  async (t) => {
+    assert.equal(process.env.PGHOST, "127.0.0.1");
+    const id = "pgtest" + randomBytes(6).toString("hex");
+    const control = poolFor("buma_control");
+    const dir = await mkdtemp(join(tmpdir(), "buma-private-"));
+    const a = {
+      ...base,
+      mode: "docker",
+      id: id + "a",
+      subdomain: id + "a",
+      ownerId: id,
+      projectId: "one",
+    };
+    const b = { ...a, id: id + "b", subdomain: id + "b", projectId: "two" };
+    const compose = (name, ...args) => {
+      assert.ok([a.id, b.id].includes(name));
+      return execFileSync(
+        "docker",
+        [
+          "compose",
+          "-p",
+          name,
+          "--env-file",
+          name + ".env",
+          "-f",
+          name + ".json",
+          ...args,
+        ],
+        {
+          cwd: dir,
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+          timeout: 95000,
+        },
+      ).trim();
+    };
+    const port = (j, service) =>
+      Number(
+        compose(j.id, "port", service, service === "app" ? "8080" : "5432")
+          .split(":")
+          .at(-1),
+      );
+    const active = new Set();
+    t.after(async () => {
+      await control.end();
+      for (const name of active)
+        compose(name, "down", "--volumes", "--timeout", "4");
+      await rm(dir, { recursive: true, force: true });
+    });
+    const send = async (job, fail = false) => {
+      const remote = async (method, body) => {
+        if (method === "project.all") return [];
+        if (method === "project.create")
+          return {
+            project: { projectId: id },
+            environment: { environmentId: id },
+          };
+        if (method === "compose.stop") {
+          compose(job.id, "stop", "--timeout", "4");
+          return {};
+        }
+        if (method === "compose.create" || method === "compose.update") {
+          const spec = JSON.parse(body.composeFile);
+          assert.equal(spec.services.postgres.ports, undefined);
+          // Test-only loopback bindings. No real proxy or customer networks.
+          spec.networks.provisioning = {};
+          spec.networks["dokploy-network"] = {};
+          const { app, postgres } = spec.services;
+          app.image = process.env.BUMA_TEST_IMAGE;
+          app.labels = { "traefik.enable": "false" };
+          app.ports = ["127.0.0.1::8080"];
+          postgres.ports = ["127.0.0.1::5432"];
+          await writeFile(join(dir, job.id + ".json"), JSON.stringify(spec));
+          return { composeId: job.id };
+        }
+        if (method === "compose.saveEnvironment") {
+          assert.ok(!body.env.includes(process.env.RUNTIME_PASSWORD));
+          await writeFile(join(dir, job.id + ".env"), body.env, {
+            mode: 0o600,
+          });
+          return {};
+        }
+        assert.equal(method, "compose.deploy");
+        active.add(job.id);
+        compose(job.id, "up", "-d", "--wait", "--wait-timeout", "65");
+        return {};
+      };
+      let result;
+      const sync = (pool, entry, key) => synchronize(pool, entry, key, remote);
+      const connectPrivate = (entry, key, initialized) =>
+        openPrivate(entry, key, initialized, {
+          host: "127.0.0.1",
+          port: port(entry, "postgres"),
+        });
+      const queue = async (method, body) => {
+        if (method === "claim") return { job };
+        result = body;
+        return {};
+      };
+      const probe = async (site) => {
+        if (fail) throw new Error("TLS fixture failed");
+        const p = port(job, "app");
+        for (let i = 0; i < 35; i++) {
+          const r = await client(p, job.subdomain, "/_buma/ready").catch(
+            () => null,
+          );
+          if (r?.body === revisionProof(site)) return;
+          await delay(500);
+        }
+        throw new Error("Local Docker probe failed");
+      };
+      await runOnce(control, master, { queue, sync, probe, connectPrivate });
+      assert.equal(result.ok, !fail);
+      return result;
+    };
+    const first = await send(a),
+      second = await send(b);
+    assert.equal(first.dokployProject, second.dokployProject);
+    assert.notEqual(first.dokployService, second.dokployService);
+    const hit = (j, action, choice) =>
+      client(port(j, "app"), j.subdomain, action, choice);
+    assert.equal((await hit(a, "poll.vote", "milo")).body.totals.milo, 1);
+    assert.equal((await hit(b, "poll.results")).body.totals.milo, 0);
+    assert.equal((await hit(b, "poll.vote", "teh")).body.totals.teh, 1);
+    assert.equal((await client(port(a, "app"), b.subdomain, "/")).status, 404);
+    await assert.rejects(
+      openPrivate(a, master, true, {
+        host: "127.0.0.1",
+        port: port(b, "postgres"),
+      }),
+      { code: "28P01" },
+    );
+    const db = await openPrivate(a, master, true, {
+      host: "127.0.0.1",
+      port: port(a, "postgres"),
+    });
+    try {
+      assert.equal(
+        (
+          await db.query(
+            "SELECT 1 FROM buma_host.app_rows WHERE collection='host_votes'",
+          )
+        ).rowCount,
+        1,
+      );
+      await assert.rejects(register(db, b, master), {
+        constraint: "buma_storage_scope",
+      });
+    } finally {
+      await db.end();
+    }
+    assert.equal(
+      (
+        await control.query("SELECT 1 FROM buma_host.sites WHERE owner_id=$1", [
+          id,
+        ])
+      ).rowCount,
+      0,
+    );
+    assert.equal(
+      (
+        await control.query(
+          "SELECT 1 FROM buma_host.app_rows WHERE owner_id=$1",
+          [id],
+        )
+      ).rowCount,
+      0,
+    );
+    const update = { ...a, name: "Updated", revision: 2 };
+    await send(update, true);
+    assert.equal((await hit(a, "/apps/app/_bundle")).body.name, a.name);
+    await send(update);
+    assert.equal((await hit(a, "/apps/app/_bundle")).body.name, "Updated");
+    await send({ ...update, action: "remove" });
+    await send(update);
+    assert.equal((await hit(a, "poll.results")).body.totals.milo, 1);
+    assert.equal((await hit(b, "poll.results")).body.totals.milo, 0);
+    assert.equal((await hit(b, "poll.results")).body.totals.teh, 1);
   },
 );

@@ -82,15 +82,22 @@ async function serve(req, url, app, site) {
 }
 
 // Refuse service if a migration or role change exposes unscoped data.
-export async function assertIsolation(pool) {
+export async function assertIsolation(pool, scope = "*", binding = "shared") {
+  const shared = scope === "*";
+  if (!shared && (!validLabel(scope) || !/^[a-f0-9]{64}$/.test(binding)))
+    throw new Error("Invalid database binding");
   const {
     rows: [row],
-  } = await pool.query(`SELECT current_user='buma_runtime'
+  } = await pool.query(
+    `SELECT current_user='buma_runtime'
    AND row_security_active('buma_host.sites')
    AND row_security_active('buma_host.app_rows')
    AND NOT has_table_privilege(current_user,'buma_host.accounts','SELECT')
    AND NOT EXISTS (SELECT FROM buma_host.sites)
-   AND NOT EXISTS (SELECT FROM buma_host.app_rows) AS isolated`);
+   AND NOT EXISTS (SELECT FROM buma_host.app_rows)
+   AND EXISTS (SELECT FROM buma_host.storage WHERE kind=$1 AND binding=$2) AS isolated`,
+    [shared ? "serverless" : "docker", binding],
+  );
   if (!row?.isolated) throw new Error("Database isolation check failed");
 }
 export function runtime(pool, scope, key) {
@@ -184,12 +191,32 @@ if (
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
   const pool = poolFor("buma_runtime");
-  await assertIsolation(pool);
-  const server = runtime(
-    pool,
-    required("SITE_SCOPE"),
-    required("SITE_KEY", 32),
-  );
+  const scope = required("SITE_SCOPE");
+  const binding = scope === "*" ? "shared" : required("DATABASE_BINDING", 64);
+  // A brand new sidecar accepts connections before its restricted roles are
+  // installed. Never bind the HTTP port to an unverified store.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await assertIsolation(pool, scope, binding);
+      break;
+    } catch (error) {
+      if (
+        scope === "*" ||
+        attempt >= 45 ||
+        ![
+          "28P01",
+          "28000",
+          "57P03",
+          "ECONNREFUSED",
+          "ENOTFOUND",
+          "EAI_AGAIN",
+        ].includes(error.code)
+      )
+        throw new Error("Hosting database not ready or binding mismatch");
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+  }
+  const server = runtime(pool, scope, required("SITE_KEY", 32));
   server.listen(8080, "0.0.0.0");
   process.on("SIGTERM", () => server.close(() => pool.end()));
 }

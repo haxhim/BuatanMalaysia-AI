@@ -7,11 +7,11 @@ const platform = "https://platform.buma-ai.com/?view=deployment";
 const hosting = {
   serverless: {
     icon: Cloud, label: "Serverless",
-    detail: "Shared hosting · 1 hosting credit per successful publish or update.",
+    detail: "Shared Supabase Postgres · 1 hosting credit per successful publish or update.",
   },
   docker: {
     icon: Container, label: "Docker",
-    detail: "Dedicated container · 5 hosting credits per successful publish or update.",
+    detail: "Dedicated container and private PostgreSQL database · 5 hosting credits per successful publish or update.",
   },
 };
 const states = {
@@ -167,6 +167,7 @@ export function OnlineDeployment({ project, dirty, editing, save, close, working
             <div>
               <strong>{label}.haxlabs.cloud</strong>
               <p>{project.name} · {hosting[mode].label}</p>
+              <small>{t(hosting[mode].detail)}</small>
             </div>
           </div>
           <p>{t("Anyone with the address can open this app. Studio sends saved source, starter data and images to the Buma Platform account that issued the code. Check your files for secrets. Local records and settings stay here.")}</p>

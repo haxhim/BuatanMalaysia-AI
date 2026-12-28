@@ -21,8 +21,8 @@ export function connection(user) {
     max: 6,
   };
 }
-export function poolFor(user) {
-  const pool = new pg.Pool(connection(user));
+export function poolFor(user, config = connection(user)) {
+  const pool = new pg.Pool(config);
   pool.on("error", () => console.error("Hosting database connection lost"));
   return pool;
 }

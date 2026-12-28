@@ -8,17 +8,20 @@ import {
   zone,
 } from "./contract.mjs";
 import { deploymentKey, sharedKey, legacyDemo } from "./registry.mjs";
+import { privateIdentity, serviceFor } from "./private-database.mjs";
 
 const origin = "https://mp01server.haxlabs.cloud";
 const network = "buma-app-data";
-const image = "buma-mp01-host:2";
+const image = "buma-mp01-host:3";
+const privateImage =
+  "postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325";
 const ident = /^[A-Za-z0-9_-]{1,100}$/;
 const serviceName = (job) =>
   job.mode === "serverless"
     ? legacyDemo(job)
       ? "shared"
       : "shared-" + digest(job.ownerId).slice(0, 30)
-    : "dedicated-" + digest(job.id).slice(0, 30);
+    : serviceFor(job);
 
 // Only our reviewed runtime runs in the containers. Browser code stays inside
 // Buma's existing sandbox. Traefik requests certificates for exact hostnames.
@@ -50,7 +53,7 @@ export function specification(service, labels) {
       } else tags[target + "middlewares"] = prefix + "-https";
     }
   }
-  return {
+  const spec = {
     services: {
       app: {
         image,
@@ -79,6 +82,62 @@ export function specification(service, labels) {
       "dokploy-network": { external: true },
     },
   };
+  if (service.startsWith("dedicated-")) {
+    const app = spec.services.app;
+    delete spec.networks[network];
+    spec.networks.data = { internal: true };
+    spec.networks.provisioning = {
+      external: true,
+      name: "buma-database-control",
+    };
+    spec.volumes = { records: { name: "buma-pg-" + service } };
+    spec.services.postgres = {
+      image: privateImage,
+      restart: "unless-stopped",
+      command: [
+        "postgres",
+        "-c",
+        "max_connections=25",
+        "-c",
+        "shared_buffers=32MB",
+        "-c",
+        "log_min_error_statement=panic",
+        "-c",
+        "log_parameter_max_length_on_error=0",
+      ],
+      environment: {
+        POSTGRES_PASSWORD:
+          "${PRIVATE_DB_PASSWORD:?Missing private database password}",
+      },
+      volumes: ["records:/var/lib/postgresql/data"],
+      networks: {
+        data: { aliases: ["data-" + service] },
+        provisioning: { aliases: ["db-" + service] },
+      },
+      labels: { "traefik.enable": "false" },
+      healthcheck: {
+        test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"],
+        interval: "3s",
+        timeout: "3s",
+        retries: 25,
+      },
+      mem_limit: "384m",
+      cpus: 0.5,
+      pids_limit: 90,
+      logging: {
+        driver: "json-file",
+        options: { "max-size": "5m", "max-file": "3" },
+      },
+    };
+    app.networks = ["data", "dokploy-network"];
+    app.depends_on = { postgres: { condition: "service_healthy" } };
+    app.environment.PGHOST = "data-" + service;
+    app.environment.RUNTIME_PASSWORD =
+      "${PRIVATE_RUNTIME_PASSWORD:?Missing dedicated runtime password}";
+    app.environment.DATABASE_BINDING =
+      "${DATABASE_BINDING:?Missing private storage binding}";
+  }
+  return spec;
 }
 
 export async function dokploy(method, body, fetcher = fetch, legacy = false) {
@@ -156,18 +215,22 @@ export async function synchronize(pool, job, master, adapter) {
   const call =
     adapter || ((method, body) => dokploy(method, body, fetch, legacy));
   const service = serviceName(job);
-  const { rows } = await pool.query(
-    `SELECT subdomain FROM buma_host.sites WHERE active
-    AND mode=$1 AND ($1='serverless' OR id=$2)
-    AND owner_id=$3 AND (subdomain='demo')=$4 ORDER BY subdomain`,
-    [job.mode, job.id, job.ownerId, legacy],
-  );
+  const identity = job.mode === "docker" ? privateIdentity(job, master) : null;
+  const { rows } = identity
+    ? { rows: job.action === "remove" ? [] : [{ subdomain: job.subdomain }] }
+    : await pool.query(
+        `SELECT subdomain FROM buma_host.sites WHERE active AND mode='serverless'
+    AND owner_id=$1 AND (subdomain='demo')=$2 ORDER BY subdomain`,
+        [job.ownerId, legacy],
+      );
   const names = rows.map((site) => site.subdomain);
   const found = await pool.query(
-    "SELECT compose_id,applied FROM buma_host.services WHERE service=$1",
+    "SELECT compose_id,applied,private_binding FROM buma_host.services WHERE service=$1",
     [service],
   );
   const previous = found.rows[0];
+  if (identity && previous && previous.private_binding !== identity.binding)
+    throw new Error("Unexpected private deployment binding");
   let composeId = previous?.compose_id;
   if (!names.length) {
     if (composeId && previous.applied !== "off") {
@@ -190,9 +253,13 @@ export async function synchronize(pool, job, master, adapter) {
   const key = service.startsWith("shared")
     ? sharedKey(master, legacy ? undefined : job.ownerId)
     : deploymentKey(master, job);
-  const pass = required("RUNTIME_PASSWORD", 32);
+  const pass = identity ? identity.runtime : required("RUNTIME_PASSWORD", 32);
   if (!/^[\w-]+$/.test(pass)) throw new Error("Invalid runtime configuration");
-  const env = `SITE_KEY=${key}\nRUNTIME_PASSWORD=${pass}\n`;
+  const env =
+    `SITE_KEY=${key}\n${identity ? "PRIVATE_RUNTIME_PASSWORD" : "RUNTIME_PASSWORD"}=${pass}\n` +
+    (identity
+      ? `PRIVATE_DB_PASSWORD=${identity.admin}\nDATABASE_BINDING=${identity.binding}\n`
+      : "");
   const signature = digest(composeFile + env);
   if (previous?.applied === signature) return target();
   if (!composeId) {
@@ -213,8 +280,8 @@ export async function synchronize(pool, job, master, adapter) {
     if (typeof composeId !== "string" || !ident.test(composeId))
       throw new Error("Missing service id");
     await pool.query(
-      "INSERT INTO buma_host.services(service,compose_id) VALUES($1,$2)",
-      [service, composeId],
+      "INSERT INTO buma_host.services(service,compose_id,private_binding) VALUES($1,$2,$3)",
+      [service, composeId, identity?.binding || null],
     );
   } else {
     await call("compose.update", { composeId, sourceType: "raw", composeFile });
