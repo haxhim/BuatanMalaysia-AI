@@ -44,8 +44,12 @@ export async function runOnce(
   let change;
   try {
     change = await register(pool, job, master);
-    await sync(pool, job, master);
+    const target = await sync(pool, job, master);
     if (change.site) await probe(change.site);
+    if (target?.dokployProject) {
+      result.dokployProject = target.dokployProject;
+      result.dokployService = target.dokployService;
+    }
     result.ok = true;
   } catch (error) {
     if (change?.site) {
@@ -67,6 +71,7 @@ if (
   const pool = poolFor("buma_control"),
     master = required("HOST_KEY", 32);
   for (const name of [
+    "BUMA_TENANT_KEY",
     "DOKPLOY_ENVIRONMENT_ID",
     "DOKPLOY_API_KEY",
     "DEPLOY_WORKER_TOKEN",

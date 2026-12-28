@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { request } from "node:http";
 import { once } from "node:events";
 import { demo } from "./demo.mjs";
@@ -14,7 +15,7 @@ import {
 import { poolFor, transaction } from "./database.mjs";
 import { deploymentKey, register, sharedKey } from "./registry.mjs";
 import { specification, synchronize, verify } from "./dokploy.mjs";
-import { runtime } from "./runtime.mjs";
+import { runtime, assertIsolation } from "./runtime.mjs";
 import { runOnce } from "./worker.mjs";
 
 const master = randomBytes(32).toString("hex");
@@ -143,7 +144,12 @@ function client(
     );
     q.on("error", reject);
     q.end(
-      action === path ? null : JSON.stringify({ action, payload: { choice } }),
+      action === path
+        ? null
+        : JSON.stringify({
+            action,
+            payload: action.startsWith("qr.") ? choice : { choice },
+          }),
     );
   });
 }
@@ -156,12 +162,17 @@ test(
     const control = poolFor("buma_control"),
       pool = poolFor("buma_runtime");
     const suffix = randomBytes(6).toString("hex");
-    const poll = { ...base, id: "poll-" + suffix, subdomain: "kopi-" + suffix };
+    const poll = {
+      ...base,
+      ownerId: "first-" + suffix,
+      id: "poll-" + suffix,
+      subdomain: "kopi-" + suffix,
+    };
     const other = {
       ...poll,
       id: "other-" + suffix,
       subdomain: "milo-" + suffix,
-      ownerId: "other",
+      ownerId: "other-" + suffix,
     };
     const dedicated = {
       ...poll,
@@ -170,7 +181,9 @@ test(
       mode: "docker",
       subdomain: "teh-" + suffix,
     };
-    let server = await start(pool, "*", sharedKey(master));
+    await assertIsolation(pool);
+    let server = await start(pool, "*", sharedKey(master, poll.ownerId));
+    const second = await start(pool, "*", sharedKey(master, other.ownerId));
     const box = await start(
       pool,
       dedicated.subdomain,
@@ -178,6 +191,7 @@ test(
     );
     t.after(async () => {
       server.close();
+      second.close();
       box.close();
       await control.end();
       await pool.end();
@@ -186,6 +200,12 @@ test(
       calls = [];
     const mock = async (method, body) => {
       calls.push(method);
+      if (method === "project.all") return [];
+      if (method === "project.create")
+        return {
+          project: { projectId: "p-" + suffix + calls.length },
+          environment: { environmentId: "e-" + suffix + calls.length },
+        };
       return method === "compose.create"
         ? { composeId: "compose-" + suffix + "-" + calls.length }
         : {};
@@ -200,7 +220,11 @@ test(
     };
     const probe = async (site) => {
       const res = await client(
-        site.mode === "docker" ? box : server,
+        site.mode === "docker"
+          ? box
+          : site.subdomain === other.subdomain
+            ? second
+            : server,
         site.subdomain,
         "/_buma/ready",
       );
@@ -212,6 +236,12 @@ test(
       assert.equal(sent.at(-1).ok, true);
     }
     assert.ok(calls.includes("compose.deploy"));
+    assert.equal(calls.filter((x) => x === "project.create").length, 2);
+    assert.notEqual(sent[0].dokployProject, sent[1].dokployProject);
+    assert.equal(sent[0].dokployProject, sent[2].dokployProject);
+    assert.notEqual(sent[0].dokployService, sent[2].dokployService);
+    assert.equal((await client(server, other.subdomain, "/")).status, 404);
+    assert.equal((await client(second, poll.subdomain, "/")).status, 404);
     assert.equal((await client(server, dedicated.subdomain, "/")).status, 404);
     assert.equal((await client(box, poll.subdomain, "/")).status, 404);
     assert.equal((await client(server, "unknown", "/")).status, 404);
@@ -249,7 +279,7 @@ test(
     );
     assert.deepEqual(switched.body.totals, { teh: 0, kopi: 0, milo: 1 });
     const b = await client(
-      server,
+      second,
       other.subdomain,
       "poll.results",
       undefined,
@@ -296,7 +326,7 @@ test(
     );
     assert.ok(votes.every((x) => x.status === 200));
     await new Promise((resolve) => server.close(resolve));
-    server = await start(pool, "*", sharedKey(master));
+    server = await start(pool, "*", sharedKey(master, poll.ownerId));
     let state = await client(server, poll.subdomain, "poll.results");
     assert.deepEqual(state.body.totals, { teh: 8, kopi: 0, milo: 1 });
     const update = { ...poll, revision: 2, name: "New name" };
@@ -330,5 +360,129 @@ test(
     assert.equal((await client(server, poll.subdomain, "/")).status, 404);
     assert.equal((await client(box, dedicated.subdomain, "/")).status, 404);
     assert.ok(calls.includes("compose.stop"));
+  },
+);
+
+test(
+  "QRMenu validates checkout and persists one receipt per order across restarts",
+  { skip: process.env.BUMA_TEST_DATABASE !== "isolated" },
+  async (t) => {
+    assert.equal(process.env.PGHOST, "127.0.0.1");
+    const control = poolFor("buma_control"),
+      pool = poolFor("buma_runtime");
+    const label = "qr-" + randomBytes(5).toString("hex");
+    const files = {};
+    for (const name of [
+      "index.html",
+      "style.css",
+      "app.js",
+      "assets/art.js",
+      "assets/tables.js",
+      "data/qrmenu.json",
+    ])
+      files[name] = await readFile(
+        new URL("./qrmenu/" + name, import.meta.url),
+        "utf8",
+      );
+    const menu = {
+      ...base,
+      id: label,
+      ownerId: "menu-owner",
+      projectId: label,
+      subdomain: label,
+      files,
+      template: "blank",
+    };
+    let server = await start(pool, "*", sharedKey(master, menu.ownerId));
+    t.after(async () => {
+      server.close();
+      await control.end();
+      await pool.end();
+    });
+    await register(control, menu, master);
+    let cookie = "";
+    const request = async (action, payload = {}, status = 200) => {
+      const r = await client(
+        server,
+        label,
+        "qr." + action,
+        { seat: 3, ...payload },
+        cookie,
+      );
+      assert.equal(r.status, status, JSON.stringify(r.body).slice(0, 120));
+      cookie = r.cookie;
+      return r.body;
+    };
+    const init = await request("state");
+    assert.equal(init.menu.length, 12);
+    const lines = [{ id: "lemak", option: "egg", quantity: 2, price: 1 }];
+    const cart = await request("cart", { lines, rev: 0 });
+    assert.equal(cart.cart.total, 3260);
+    await request("cart", { lines, rev: 0 }, 409);
+    await request(
+      "cart",
+      { lines: [{ ...lines[0], quantity: -1 }], rev: 1 },
+      422,
+    );
+    const payload = {
+      requestId: randomBytes(16).toString("hex"),
+      total: 3260,
+      method: "online",
+      rev: 1,
+      note: "No peanuts",
+    };
+    await request("order", { ...payload, total: 1 }, 409);
+    const [first, retry] = await Promise.all([
+      request("order", payload),
+      request("order", payload),
+    ]);
+    assert.equal(first.changed, retry.changed);
+    assert.equal(retry.orders.length, 1);
+    const pay = {
+      order: first.changed,
+      total: 3260,
+      method: "online",
+      simulation: true,
+    };
+    await request("pay", { ...pay, simulation: false }, 422);
+    await request("prepare", pay, 409);
+    await request("pay", { ...pay, seat: 4 }, 404);
+    const stranger = await client(server, label, "qr.pay", { ...pay, seat: 3 });
+    assert.equal(stranger.status, 404);
+    assert.equal((await request("decline", pay)).orders[0].state, "declined");
+    const [a, b] = await Promise.all([
+      request("pay", pay),
+      request("pay", pay),
+    ]);
+    assert.match(a.orders[0].receipt, /^TEST-/);
+    assert.equal(a.orders[0].receipt, b.orders[0].receipt);
+    await request("cancel", pay, 409);
+    for (const step of ["prepare", "ready", "serve"]) await request(step, pay);
+    await new Promise((resolve) => server.close(resolve));
+    server = await start(pool, "*", sharedKey(master, menu.ownerId));
+    const last = await request("state");
+    assert.equal(last.orders[0].receipt, a.orders[0].receipt);
+    assert.deepEqual(
+      last.orders[0].events.map((e) => e.state),
+      ["pending", "declined", "paid", "preparing", "ready", "served"],
+    );
+    assert.equal(last.cart.total, 0);
+    assert.equal((await request("state", { seat: 4 })).orders.length, 0);
+    await request("cart", { lines, rev: last.cart.rev });
+    const counter = await request("order", {
+      ...payload,
+      requestId: randomBytes(16).toString("hex"),
+      method: "counter",
+      rev: last.cart.rev + 1,
+    });
+    await request(
+      "decline",
+      { ...pay, order: counter.changed, method: "counter" },
+      422,
+    );
+    assert.equal(
+      (await request("cancel", { order: counter.changed })).orders[0].state,
+      "cancelled",
+    );
   },
 );

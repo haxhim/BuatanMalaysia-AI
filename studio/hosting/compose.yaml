@@ -1,7 +1,7 @@
 # Deploy as a dedicated Compose stack in the Buma Deployments project.
-# No public port, source bind mount, Docker socket or cross-project API key.
+# Only the control worker receives the key scoped to the customer organization.
 x-host: &host
-  image: buma-mp01-host:1
+  image: buma-mp01-host:2
   pull_policy: never
   init: true
   read_only: true
@@ -53,6 +53,7 @@ services:
       RUNTIME_PASSWORD: "${RUNTIME_PASSWORD:?Missing app password}"
       HOST_KEY: "${HOST_KEY:?Missing host derivation key}"
       DEPLOY_WORKER_TOKEN: "${DEPLOY_WORKER_TOKEN:?Missing Platform worker credential}"
+      BUMA_TENANT_KEY: "${BUMA_TENANT_KEY:?Missing customer organization key}"
       DOKPLOY_API_KEY: "${DOKPLOY_API_KEY:?Missing scoped Dokploy token}"
       DOKPLOY_ENVIRONMENT_ID: "${DOKPLOY_ENVIRONMENT_ID:?Choose an MP01 environment}"
     depends_on:

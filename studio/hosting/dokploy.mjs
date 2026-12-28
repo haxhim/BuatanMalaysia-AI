@@ -7,25 +7,27 @@ import {
   validLabel,
   zone,
 } from "./contract.mjs";
-import { deploymentKey, sharedKey } from "./registry.mjs";
+import { deploymentKey, sharedKey, legacyDemo } from "./registry.mjs";
 
 const origin = "https://mp01server.haxlabs.cloud";
 const network = "buma-app-data";
-const image = "buma-mp01-host:1";
+const image = "buma-mp01-host:2";
 const ident = /^[A-Za-z0-9_-]{1,100}$/;
 const serviceName = (job) =>
   job.mode === "serverless"
-    ? "shared"
+    ? legacyDemo(job)
+      ? "shared"
+      : "shared-" + digest(job.ownerId).slice(0, 30)
     : "dedicated-" + digest(job.id).slice(0, 30);
 
 // Only our reviewed runtime runs in the containers. Browser code stays inside
 // Buma's existing sandbox. Traefik requests certificates for exact hostnames.
 export function specification(service, labels) {
   if (
-    !/^(?:shared|dedicated-[a-f0-9]{30})$/.test(service) ||
+    !/^(?:shared|(?:shared|dedicated)-[a-f0-9]{30})$/.test(service) ||
     !labels.length ||
     !labels.every(validLabel) ||
-    (service !== "shared" && labels.length !== 1)
+    (service.startsWith("dedicated-") && labels.length !== 1)
   )
     throw new Error("Invalid routes");
   const prefix = "bumahost-" + service;
@@ -57,7 +59,7 @@ export function specification(service, labels) {
         init: true,
         restart: "unless-stopped",
         environment: {
-          SITE_SCOPE: service === "shared" ? "*" : labels[0],
+          SITE_SCOPE: service.startsWith("shared") ? "*" : labels[0],
           SITE_KEY: "${SITE_KEY:?Missing scope key}",
           RUNTIME_PASSWORD: "${RUNTIME_PASSWORD:?Missing runtime password}",
         },
@@ -66,8 +68,8 @@ export function specification(service, labels) {
         cap_drop: ["ALL"],
         security_opt: ["no-new-privileges:true"],
         pids_limit: 96,
-        mem_limit: service === "shared" ? "768m" : "384m",
-        cpus: service === "shared" ? 1 : 0.5,
+        mem_limit: service.startsWith("shared") ? "384m" : "768m",
+        cpus: service.startsWith("shared") ? 0.5 : 1,
         networks: [network, "dokploy-network"],
         labels: tags,
       },
@@ -79,27 +81,86 @@ export function specification(service, labels) {
   };
 }
 
-export async function dokploy(method, body, fetcher = fetch) {
+export async function dokploy(method, body, fetcher = fetch, legacy = false) {
   const response = await fetcher(origin + "/api/" + method, {
-    method: "POST",
+    method: method === "project.all" ? "GET" : "POST",
     headers: {
-      "x-api-key": required("DOKPLOY_API_KEY"),
+      "x-api-key": required(legacy ? "DOKPLOY_API_KEY" : "BUMA_TENANT_KEY"),
       "content-type": "application/json",
     },
     redirect: "error",
     signal: AbortSignal.timeout(18000),
-    body: JSON.stringify(body),
+    body: method === "project.all" ? undefined : JSON.stringify(body),
   });
-  if (!response.ok) throw new Error("Dokploy task failed");
+  if (!response.ok) {
+    const failure = new Error("Dokploy task failed");
+    failure.code = method + "-" + response.status;
+    throw failure;
+  }
   return response.status === 204 ? {} : response.json();
 }
 
-export async function synchronize(pool, job, master, call = dokploy) {
+// One elected worker serializes provisioning. If MP01 restarts after Dokploy
+// creates a project but before the binding commits, recover by exact owner tag.
+export async function customerProject(pool, owner, call) {
+  if (typeof owner !== "string" || !ident.test(owner))
+    throw new Error("Invalid account");
+  const {
+    rows: [binding],
+  } = await pool.query(
+    "SELECT project_id,environment_id FROM buma_host.accounts WHERE owner_id=$1",
+    [owner],
+  );
+  if (binding) return binding;
+  const name = "Buma " + owner;
+  const description = "Buma Platform customer " + owner;
+  const projects = await call("project.all");
+  if (!Array.isArray(projects)) throw new Error("Unexpected project list");
+  const matches = projects.filter((p) => p.name === name);
+  if (
+    matches.length > 1 ||
+    (matches.length && matches[0].description !== description)
+  )
+    throw new Error("Ambiguous customer binding");
+  let project = matches[0],
+    environment;
+  if (!project) {
+    const created = await call("project.create", { name, description });
+    project = created.project;
+    environment = created.environment;
+  } else {
+    const candidates = (project.environments || []).filter(
+      (e) => e.name === "production",
+    );
+    if (candidates.length === 1) environment = candidates[0];
+  }
+  const projectId = project?.projectId,
+    environmentId = environment?.environmentId;
+  if (
+    typeof projectId !== "string" ||
+    typeof environmentId !== "string" ||
+    !ident.test(projectId) ||
+    !ident.test(environmentId) ||
+    (environment.projectId && environment.projectId !== projectId)
+  )
+    throw new Error("Invalid customer service target");
+  const result = await pool.query(
+    "INSERT INTO buma_host.accounts(owner_id,project_id,environment_id) VALUES ($1,$2,$3) RETURNING project_id,environment_id",
+    [owner, projectId, environmentId],
+  );
+  return result.rows[0];
+}
+
+export async function synchronize(pool, job, master, adapter) {
+  const legacy = legacyDemo(job);
+  const call =
+    adapter || ((method, body) => dokploy(method, body, fetch, legacy));
   const service = serviceName(job);
   const { rows } = await pool.query(
     `SELECT subdomain FROM buma_host.sites WHERE active
-    AND mode=$1 AND ($1='serverless' OR id=$2) ORDER BY subdomain`,
-    [job.mode, job.id],
+    AND mode=$1 AND ($1='serverless' OR id=$2)
+    AND owner_id=$3 AND (subdomain='demo')=$4 ORDER BY subdomain`,
+    [job.mode, job.id, job.ownerId, legacy],
   );
   const names = rows.map((site) => site.subdomain);
   const found = await pool.query(
@@ -118,20 +179,31 @@ export async function synchronize(pool, job, master, call = dokploy) {
     }
     return;
   }
+  const account = legacy
+    ? null
+    : await customerProject(pool, job.ownerId, call);
+  const target = () =>
+    account
+      ? { dokployProject: account.project_id, dokployService: composeId }
+      : undefined;
   const composeFile = JSON.stringify(specification(service, names), null, 2);
-  const key =
-    service === "shared" ? sharedKey(master) : deploymentKey(master, job);
+  const key = service.startsWith("shared")
+    ? sharedKey(master, legacy ? undefined : job.ownerId)
+    : deploymentKey(master, job);
   const pass = required("RUNTIME_PASSWORD", 32);
   if (!/^[\w-]+$/.test(pass)) throw new Error("Invalid runtime configuration");
   const env = `SITE_KEY=${key}\nRUNTIME_PASSWORD=${pass}\n`;
   const signature = digest(composeFile + env);
-  if (previous?.applied === signature) return;
+  if (previous?.applied === signature) return target();
   if (!composeId) {
-    const environmentId = required("DOKPLOY_ENVIRONMENT_ID");
+    const environmentId = legacy
+      ? required("DOKPLOY_ENVIRONMENT_ID")
+      : account.environment_id;
     if (!ident.test(environmentId)) throw new Error("Invalid environment");
     const created = await call("compose.create", {
-      name:
-        service === "shared" ? "Buma Serverless" : "Buma Docker " + names[0],
+      name: service.startsWith("shared")
+        ? "Buma Serverless"
+        : "Buma Docker " + names[0],
       environmentId,
       composeType: "docker-compose",
       sourceType: "raw",
@@ -153,6 +225,7 @@ export async function synchronize(pool, job, master, call = dokploy) {
     "UPDATE buma_host.services SET applied=$2 WHERE service=$1",
     [service, signature],
   );
+  return target();
 }
 
 // A queue acceptance or a generic '200' from the proxy does not mean that the

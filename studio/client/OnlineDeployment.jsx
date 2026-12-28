@@ -7,11 +7,11 @@ const platform = "https://platform.buma-ai.com/?view=deployment";
 const hosting = {
   serverless: {
     icon: Cloud, label: "Serverless",
-    detail: "Lower cost. Run dynamic apps on shared infrastructure.",
+    detail: "Shared hosting · 1 hosting credit per successful publish or update.",
   },
   docker: {
     icon: Container, label: "Docker",
-    detail: "Run your app in its own container on Buma Platform.",
+    detail: "Dedicated container · 5 hosting credits per successful publish or update.",
   },
 };
 const states = {
@@ -143,7 +143,7 @@ export function OnlineDeployment({ project, dirty, editing, save, close, working
             <label htmlFor="online-label">{t("Public address")}</label>
             <div>
               <Icon name="globe" size={17} />
-              <input id="online-label" value={label} placeholder="demo" required maxLength={63}
+              <input id="online-label" value={label} placeholder="kedai-anda" required maxLength={63}
                 aria-invalid={!!label && !valid} aria-describedby="online-hint"
                 spellCheck={false} autoCapitalize="none" autoCorrect="off"
                 onChange={e => setLabel(e.target.value.toLowerCase())} />

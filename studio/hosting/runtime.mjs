@@ -81,6 +81,18 @@ async function serve(req, url, app, site) {
   );
 }
 
+// Refuse service if a migration or role change exposes unscoped data.
+export async function assertIsolation(pool) {
+  const {
+    rows: [row],
+  } = await pool.query(`SELECT current_user='buma_runtime'
+   AND row_security_active('buma_host.sites')
+   AND row_security_active('buma_host.app_rows')
+   AND NOT has_table_privilege(current_user,'buma_host.accounts','SELECT')
+   AND NOT EXISTS (SELECT FROM buma_host.sites)
+   AND NOT EXISTS (SELECT FROM buma_host.app_rows) AS isolated`);
+  if (!row?.isolated) throw new Error("Database isolation check failed");
+}
 export function runtime(pool, scope, key) {
   if (scope !== "*" && !validLabel(scope))
     throw new Error("Invalid runtime scope");
@@ -172,6 +184,7 @@ if (
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
   const pool = poolFor("buma_runtime");
+  await assertIsolation(pool);
   const server = runtime(
     pool,
     required("SITE_SCOPE"),

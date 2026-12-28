@@ -3,6 +3,7 @@ import { prepareDatabase } from "../server/local-db.mjs";
 import { check, dbOps } from "../server/core.js";
 import { assetStatements } from "../server/project-media.js";
 import { derive } from "./contract.mjs";
+import { hostedMenu, qrSchema } from "./qrmenu.mjs";
 
 // All identifiers below are fixed by the trusted host, never read from a project.
 // The in-memory projection preserves SQLite behaviour (triggers, changes(), JSON,
@@ -20,6 +21,9 @@ const collections = [
   "app_table_rows",
   "throttles",
   "host_votes",
+  "qr_carts",
+  "qr_orders",
+  "qr_events",
 ];
 
 async function hostedPoll(ctx, action, body, visitor) {
@@ -103,6 +107,7 @@ export async function loadApp(c, site, secret) {
         assetStatements(hash, Buffer.from(b64, "base64")),
       ),
     ]);
+    sqlite.exec(qrSchema);
     sqlite.exec(`CREATE TABLE host_votes(visitor TEXT PRIMARY KEY,choice TEXT NOT NULL);
       CREATE TEMP TABLE modified(collection TEXT, n INTEGER, PRIMARY KEY(collection,n));`);
     const { rows } = await c.query(
@@ -138,7 +143,12 @@ export async function loadApp(c, site, secret) {
       }
     }
     return {
-      env: { DB, hostedPoll, STUDIO_SECRET: derive(secret, "app:" + site.id) },
+      env: {
+        DB,
+        hostedPoll,
+        hostedMenu,
+        STUDIO_SECRET: derive(secret, "app:" + site.id),
+      },
       files,
       close: () => sqlite.close(),
       async flush(client) {

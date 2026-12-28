@@ -1,7 +1,7 @@
 {
   "Choose hosting": "Choose hosting",
-  "Lower cost. Run dynamic apps on shared infrastructure.": "Lower cost. Run dynamic apps on shared infrastructure.",
-  "Run your app in its own container on Buma Platform.": "Run your app in its own container on Buma Platform.",
+  "Shared hosting · 1 hosting credit per successful publish or update.": "Shared hosting · 1 hosting credit per successful publish or update.",
+  "Dedicated container · 5 hosting credits per successful publish or update.": "Dedicated container · 5 hosting credits per successful publish or update.",
   "Deployment queued": "Deployment queued",
   "Deployment in progress": "Deployment in progress",
   "Your app is live": "Your app is live",
@@ -31,6 +31,7 @@
   "Remove credentials from the saved project before deploying online.": "Remove credentials from the saved project before deploying online.",
   "This address is taken. Choose a different subdomain.": "This address is taken. Choose a different subdomain.",
   "Choose a different subdomain for this app.": "Choose a different subdomain for this app.",
+  "Not enough hosting credits. Check your balance in Buma Platform.": "Not enough hosting credits. Check your balance in Buma Platform.",
   "Deployment limit reached. Manage your apps in Buma Platform.": "Deployment limit reached. Manage your apps in Buma Platform.",
   "Use the original address, hosting option and account for this project.": "Use the original address, hosting option and account for this project.",
   "Another deployment is in progress. Check its status in Buma Platform.": "Another deployment is in progress. Check its status in Buma Platform.",

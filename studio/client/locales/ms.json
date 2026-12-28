@@ -1,7 +1,7 @@
 {
   "Choose hosting": "Pilih pengehosan",
-  "Lower cost. Run dynamic apps on shared infrastructure.": "Kos lebih rendah. Jalankan aplikasi dinamik pada infrastruktur berkongsi.",
-  "Run your app in its own container on Buma Platform.": "Jalankan aplikasi dalam kontena khusus di Buma Platform.",
+  "Shared hosting · 1 hosting credit per successful publish or update.": "Pengehosan dikongsi · 1 kredit pengehosan bagi setiap penerbitan atau kemas kini yang berjaya.",
+  "Dedicated container · 5 hosting credits per successful publish or update.": "Kontena khusus · 5 kredit pengehosan bagi setiap penerbitan atau kemas kini yang berjaya.",
   "Deployment queued": "Penerbitan dalam giliran",
   "Deployment in progress": "Penerbitan sedang dijalankan",
   "Your app is live": "Aplikasi anda sudah dalam talian",
@@ -31,6 +31,7 @@
   "Remove credentials from the saved project before deploying online.": "Buang maklumat log masuk dan kunci rahsia daripada projek tersimpan sebelum menerbitkannya dalam talian.",
   "This address is taken. Choose a different subdomain.": "Alamat ini sudah digunakan. Pilih subdomain lain.",
   "Choose a different subdomain for this app.": "Pilih subdomain lain untuk aplikasi ini.",
+  "Not enough hosting credits. Check your balance in Buma Platform.": "Kredit pengehosan tidak mencukupi. Semak baki anda di Buma Platform.",
   "Deployment limit reached. Manage your apps in Buma Platform.": "Had penerbitan dicapai. Urus aplikasi anda di Buma Platform.",
   "Use the original address, hosting option and account for this project.": "Gunakan alamat, pilihan pengehosan dan akaun asal untuk projek ini.",
   "Another deployment is in progress. Check its status in Buma Platform.": "Penerbitan lain sedang berjalan. Semak statusnya di Buma Platform.",

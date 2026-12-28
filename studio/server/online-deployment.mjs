@@ -80,6 +80,8 @@ function platformError(result, status) {
       return fail(409, "This address is taken. Choose a different subdomain.");
     case "INVALID_SUBDOMAIN":
       return fail(400, "Choose a different subdomain for this app.");
+    case "HOSTING_CREDITS":
+      return fail(409, "Not enough hosting credits. Check your balance in Buma Platform.");
     case "DEPLOYMENT_LIMIT":
       return fail(409, "Deployment limit reached. Manage your apps in Buma Platform.");
     case "DEPLOYMENT_BINDING":

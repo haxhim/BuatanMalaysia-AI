@@ -30,6 +30,13 @@ CREATE TABLE IF NOT EXISTS buma_host.app_rows (
   PRIMARY KEY(site_id,collection,row_num),
   FOREIGN KEY(site_id,owner_id,project_id) REFERENCES buma_host.sites(id,owner_id,project_id)
 );
+CREATE TABLE IF NOT EXISTS buma_host.accounts (
+  owner_id text PRIMARY KEY,
+  project_id text NOT NULL UNIQUE,
+  environment_id text NOT NULL UNIQUE,
+  created timestamptz NOT NULL DEFAULT now()
+);
+GRANT SELECT,INSERT ON buma_host.accounts TO buma_control;
 CREATE TABLE IF NOT EXISTS buma_host.services (
   service text PRIMARY KEY,
   compose_id text NOT NULL UNIQUE,

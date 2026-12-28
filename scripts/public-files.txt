@@ -281,6 +281,13 @@ studio/hosting/hosting.test.mjs
 studio/hosting/migrate.mjs
 studio/hosting/package-lock.json
 studio/hosting/package.json
+studio/hosting/qrmenu.mjs
+studio/hosting/qrmenu/app.js
+studio/hosting/qrmenu/assets/art.js
+studio/hosting/qrmenu/assets/tables.js
+studio/hosting/qrmenu/data/qrmenu.json
+studio/hosting/qrmenu/index.html
+studio/hosting/qrmenu/style.css
 studio/hosting/registry.mjs
 studio/hosting/runtime.mjs
 studio/hosting/schema.sql

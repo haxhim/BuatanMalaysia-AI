@@ -185,13 +185,16 @@ test("private files, pasted credentials, malformed, missing or oversized media f
 test("Platform errors are actionable, replies are bound to the upload and a lost response is never retried", async t => {
   const { create, upstream, publish, confirm } = await fixture(t);
   const id = await create();
+  let sent = 0;
   for (const [code, status, match] of [
     ["INVALID_CODE", 400, /new one-time/], ["SUBDOMAIN_TAKEN", 409, /address/],
     ["DEPLOYMENT_BINDING", 409, /original/], ["DEPLOYMENT_LIMIT", 409, /limit/],
+    ["HOSTING_CREDITS", 409, /hosting credits/],
     ["DEPLOYMENT_UNAVAILABLE", 503, /unavailable/],
   ]) {
     upstream.mock.mockImplementationOnce(() => Response.json({ error: { code, message: confirm.code } }, { status: 403 }));
     const result = await publish(id, {}, status);
+    assert.equal(upstream.mock.callCount(), ++sent);
     assert.match(result.error, match);
     assert.ok(!JSON.stringify(result).includes(confirm.code));
   }
@@ -204,8 +207,8 @@ test("Platform errors are actionable, replies are bound to the upload and a lost
   ]) {
     upstream.mock.mockImplementationOnce(response);
     assert.match((await publish(id, {}, 502)).error, /unconfirmed/);
+    assert.equal(upstream.mock.callCount(), ++sent);
   }
-  assert.equal(upstream.mock.callCount(), 10);
 });
 
 test("a second confirmation cannot race an in-flight upload", async t => {

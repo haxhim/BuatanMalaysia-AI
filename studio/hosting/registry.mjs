@@ -2,11 +2,23 @@ import { checkJob, derive, digest } from "./contract.mjs";
 import { transaction } from "./database.mjs";
 import { validateSchemaChange } from "../shared/project-schema.js";
 
-export const sharedKey = (master) => derive(master, "serverless");
+// The pre-existing Kopitiam poll keeps its original binding. Every new
+// customer service has its own capability, even for the shared runtime.
+export const legacyDemo = (job) =>
+  job.subdomain === "demo" &&
+  job.projectId === "buma-serverless-poll" &&
+  job.mode === "serverless";
+export const sharedKey = (master, ownerId) =>
+  ownerId
+    ? derive(master, "serverless:owner:" + ownerId)
+    : derive(master, "serverless");
 export const deploymentKey = (master, site) =>
   site.mode === "docker"
     ? derive(master, "docker:" + site.id + ":" + site.subdomain)
-    : derive(sharedKey(master), "serverless:" + site.subdomain);
+    : derive(
+        sharedKey(master, legacyDemo(site) ? undefined : site.ownerId),
+        "serverless:" + site.subdomain,
+      );
 
 export async function register(pool, job, master) {
   checkJob(job);
@@ -44,6 +56,8 @@ export async function register(pool, job, master) {
         new Set(records.rows.map((row) => row.t)),
       );
     }
+    if (job.subdomain === "demo" && !legacyDemo(job))
+      throw new Error("Reserved route");
     const source = JSON.stringify({ files: job.files, assets: job.assets });
     const release = digest(
       JSON.stringify([job.name, job.template, job.revision, source]),
@@ -91,7 +105,7 @@ export async function rollback(pool, { old, site }) {
       return;
     }
     await c.query(
-      `UPDATE buma_host.sites SET name=$3,template=$4,revision=$5,release=$6,source=$7,
+      `UPDATE buma_host.sites SET name=$3,template=$4,revision=$5,release=$6,source=$7,capability=$8,
         version=version+1,updated=now() WHERE id=$1 AND release=$2`,
       [
         site.id,
@@ -101,6 +115,7 @@ export async function rollback(pool, { old, site }) {
         old.revision,
         old.release,
         JSON.stringify(old.source),
+        old.capability,
       ],
     );
   });

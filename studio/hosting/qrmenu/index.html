@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<title>QRMenu · Kedai Rasa</title>
+<link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<header class="bar"><div class="wrap"><div class="brand" id="brand">QRMenu</div><nav id="nav"></nav></div></header>
+<main class="wrap columns">
+<section class="browse">
+<header class="hero" id="hero"></header>
+<div class="tools"><h2 id="title">Menu</h2><label class="find"><span id="glass"></span><input type="search" id="search" placeholder="Find a dish" autocomplete="off" /></label></div>
+<div id="categories" class="categories"></div>
+<div class="products" id="products" aria-live="polite"></div>
+</section>
+<aside id="basket"></aside>
+</main>
+<footer class="wrap" id="footer"></footer>
+<div id="mobile"></div>
+<dialog id="sheet"><div id="panel"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="assets/art.js"></script>
+<script src="assets/tables.js"></script>
+<script src="app.js"></script>
+</body></html>

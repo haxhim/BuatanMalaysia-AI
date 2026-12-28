@@ -1,0 +1,14 @@
+[
+  {"id":"lemak","name":"Nasi Lemak Ayam","en":"Coconut rice, spiced chicken, sambal and egg","ms":"Nasi santan, ayam berempah, sambal dan telur","price":1450,"group":"main","badge":"best"},
+  {"id":"laksa","name":"Curry Laksa","en":"Coconut curry broth, prawns, tofu puffs and egg","ms":"Kuah kari santan, udang, tauhu pok dan telur","price":1290,"group":"main","badge":"hot"},
+  {"id":"toast","name":"Kaya Butter Toast","en":"Charcoal toast, pandan kaya and salted butter","ms":"Roti bakar arang, kaya pandan dan mentega masin","price":550,"group":"snack"},
+  {"id":"satay","name":"Satay Ayam","en":"Five chicken skewers, cucumber and peanut sauce","ms":"Lima cucuk sate ayam, timun dan kuah kacang","price":1090,"group":"snack"},
+  {"id":"mee","name":"Mee Goreng Mamak","en":"Wok-fried noodles with tofu, lime and egg","ms":"Mi goreng bersama tauhu, limau dan telur","price":1090,"group":"main"},
+  {"id":"roti","name":"Roti Canai","en":"Two flaky flatbreads with dhal and fish curry","ms":"Dua keping roti canai bersama dal dan kari ikan","price":490,"group":"snack"},
+  {"id":"teh","name":"Teh Tarik","en":"Pulled Ceylon milk tea, hot and frothy","ms":"Teh susu Ceylon ditarik panas dan berbuih","price":350,"group":"drink","badge":"best"},
+  {"id":"kopi","name":"Kopi Ais","en":"Local dark roast, condensed milk and ice","ms":"Kopi tempatan, susu pekat dan ais","price":490,"group":"drink"},
+  {"id":"limau","name":"Limau Asam Boi","en":"Fresh lime, salted plum and crushed ice","ms":"Limau segar, asam boi dan ais kisar","price":450,"group":"drink"},
+  {"id":"cendol","name":"Cendol Melaka","en":"Pandan jelly, red beans, coconut and gula Melaka","ms":"Cendol pandan, kacang merah, santan dan gula Melaka","price":650,"group":"sweet"},
+  {"id":"kuih","name":"Kuih Lapis","en":"Three pieces of steamed coconut layer cake","ms":"Tiga potong kuih lapis santan kukus","price":420,"group":"sweet"},
+  {"id":"pandan","name":"Seri Muka","en":"Pandan custard over coconut sticky rice","ms":"Kastard pandan dan pulut santan","price":420,"group":"sweet"}
+]
