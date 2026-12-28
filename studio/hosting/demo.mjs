@@ -31,6 +31,13 @@ if (
   const code = process.env.BUMA_DEPLOY_CODE;
   if (!code || !/^[a-zA-Z0-9_-]{32,128}$/.test(code))
     throw new Error("Set a one-time Buma deployment code.");
+  const subdomain = process.env.BUMA_DEMO_SUBDOMAIN;
+  if (
+    !subdomain ||
+    subdomain === "demo" ||
+    !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)
+  )
+    throw new Error("Choose an available BUMA_DEMO_SUBDOMAIN. The demo address is reserved for Platform.");
   const response = await fetch(
     "https://platform.buma-ai.com/api/deployment/publish",
     {
@@ -41,13 +48,13 @@ if (
         authorization: "Bearer " + code,
         "content-type": "application/json",
       },
-      body: JSON.stringify(await demo()),
+      body: JSON.stringify({ ...(await demo()), subdomain }),
     },
   );
   if (!response.ok)
     throw new Error("Platform refused the demo (" + response.status + ")");
   const reply = await response.json();
-  if (reply.url !== "https://demo.haxlabs.cloud" || reply.mode !== "serverless")
+  if (reply.url !== `https://${subdomain}.haxlabs.cloud` || reply.mode !== "serverless")
     throw new Error("Unexpected deployment result.");
   console.log("Demo submitted. Verify its release in Buma Platform.");
 }
