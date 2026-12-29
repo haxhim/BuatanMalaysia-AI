@@ -112,6 +112,15 @@ function protect(contents, base, allowBlank = false) {
   contents.on("will-redirect", filter);
   contents.on("will-attach-webview", (event) => event.preventDefault());
   contents.setWindowOpenHandler(({ url }) => {
+    // Only the Studio sign-in screen may open a Buma approval in the system
+    // browser without the generic external-link dialog. No local cookie travels.
+    const page = contents.getURL();
+    if (!allowBlank && page.startsWith(base + "/") &&
+        /^#\/(login|register|recover)$/.test(new URL(page).hash) &&
+        /^https:\/\/platform\.buma-ai\.com\/\?view=studio&intent=(login|register|recover)#studio=[a-f0-9]{64}$/.test(url)) {
+      shell.openExternal(url).catch(() => {});
+      return { action: "deny" };
+    }
     const blank = url === "about:blank";
     if (!allowBlank && (url.startsWith(base + "/") || blank)) {
       return {

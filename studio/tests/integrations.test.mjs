@@ -1,3 +1,4 @@
+import { signAs } from "./buma-fixture.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { projectHost } from "./project-host-fixture.mjs";
@@ -275,16 +276,7 @@ test("A 20-template pack respects the guest project quota and remains usable aft
   const results = await Promise.all(manifest.templates.slice(0, 10).map(create));
   assert.equal(results.filter((r) => r.status === 201).length, 9);
   assert.equal(results.filter((r) => r.status === 409).length, 1);
-  await owner.call(
-    "/api/auth/register",
-    "POST",
-    {
-      email: "builder@example.test",
-      name: "Builder",
-      password: "fixture-builder-pass",
-    },
-    201,
-  );
+  await signAs((path, ...args) => owner.call("/api/" + path, ...args), "builder@example.test", "Builder");
   for (const template of manifest.templates.slice(10)) {
     const response = await create(template);
     assert.equal(response.status, 201);
@@ -322,20 +314,19 @@ test("Registering and signing in transfer guest modules without overwriting exis
   const credentials = {
     email: "member@example.test",
     name: "Member",
-    password: "fixture-account-pass",
   };
   const { id } = await owner.call(route, "POST", await review(owner), 201);
   const path = route + "/" + id + "/state";
   const saved = { state: { records: [1] }, revision: 1 };
   await owner.call(path, "PUT", { ...saved, revision: 0 });
-  await owner.call("/api/auth/register", "POST", credentials, 201);
+  await signAs((path, ...args) => owner.call("/api/" + path, ...args), credentials.email, credentials.name);
   assert.deepEqual(await owner.call(path), saved);
   const guest = browser();
   await guest.call("/api/auth/guest", "POST", {}, 201);
   await guest.call(route, "POST", await review(guest), 201);
   const unique = await guest.call(route, "POST", await review(guest, fixture("new-module")), 201);
   await guest.call(route + "/" + unique.id, "PATCH", { enabled: false });
-  await guest.call("/api/auth/login", "POST", credentials);
+  await signAs((path, ...args) => guest.call("/api/" + path, ...args), credentials.email, credentials.name);
   const { installed } = await guest.call(route);
   assert.equal(installed.length, 2);
   assert.equal(installed.find((entry) => entry.id === unique.id).enabled, false);

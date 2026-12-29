@@ -54,7 +54,6 @@ const labels = {
   login: "Sign in",
   register: "Create account",
   recover: "Recover account",
-  onboarding: "Onboarding",
   project: "Builder",
   preview: "Preview",
 };
@@ -380,7 +379,6 @@ function Shell({ route, offline, children }) {
               "register",
               "welcome",
               "recover",
-              "onboarding",
               "invite",
             ].includes(page)
               ? "auth-layout"
@@ -464,6 +462,8 @@ export default function App() {
         history.replaceState(null, "", "#/" + last.current);
         return;
       }
+      if (last.current === "login" && next !== "login")
+        sessionStorage.removeItem("studio-sign-in-project");
       last.current = next;
       setRoute(next);
       setModuleRequest((draft) =>
@@ -547,6 +547,16 @@ export default function App() {
               >
                 {t("Continue")}
               </Btn>
+              {error.startsWith("Cannot reach Buma Platform") && (
+                <Btn onClick={async () => {
+                  try {
+                    await api("auth/logout", "POST");
+                    setBoot((n) => n + 1);
+                  } catch (err) {
+                    setError(err.message);
+                  }
+                }}>{t("Sign out of Studio and use guest mode")}</Btn>
+              )}
             </>
           ) : (
             <Busy />
@@ -615,7 +625,6 @@ export default function App() {
       case "login":
       case "recover":
       case "register":
-      case "onboarding":
         content = <Auth key={page} kind={page} />;
         break;
       default:

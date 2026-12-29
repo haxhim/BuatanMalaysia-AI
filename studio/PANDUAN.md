@@ -10,6 +10,15 @@ Pilih **BM** untuk Bahasa Melayu atau **EN** untuk English pada bar atas. Piliha
 
 Buka aplikasi desktop dan log masuk atau pilih sesi tetamu. Studio menyimpan projek dan pangkalan data pada komputer ini. Pilih **Studio → Tunjukkan folder ruang kerja** untuk melihat folder data. Jika anda pernah menggunakan versi lama, [buat salinan sandaran dahulu](../README.md#moving-from-an-older-workspace). Data lama tidak dipindahkan secara automatik.
 
+## Log masuk dengan Buma
+
+1. Pilih **Log masuk**. [Buma Platform](https://platform.buma-ai.com) dibuka dalam pelayar. Jika tab baharu disekat, pilih **Buka Buma dalam pelayar**. Pendaftaran dan pemulihan kata laluan juga dibuat di Platform.
+2. Gunakan akaun Platform anda. Kata laluan memerlukan sekurang-kurangnya 12 aksara. Kod enam digit diminta selepas kata laluan disahkan untuk pentadbir dan pengguna yang telah mengaktifkan **Akaun → Aplikasi pengesah**.
+3. Semak e-mel dan pastikan kod rujukan pada kedua-dua skrin sama. Pilih **Teruskan ke Studio** dalam masa lima minit. Studio akan meneruskan sesi secara automatik. Kod rujukan hanya untuk perbandingan.
+4. Untuk pautkan ruang kerja lama, gunakan e-mel yang sama dan sahkan kata laluan atau kod pemulihan Studio lama sekali sahaja pada peranti ini. Jika anda masih log masuk dalam Studio lama, pilih **Tetapan akaun → Pautkan akaun Buma**. Pilih sama ada mahu memindahkan sambungan AI tetamu semasa mengimport hasil kerja anda.
+
+Studio memadankan ID pengguna Platform dan mengemas kini nama serta e-mel semasa log masuk. Projek, peranan dan sambungan AI kekal pada komputer ini. Log keluar dari Studio menamatkan sesi Studio berkenaan. Jika anda log keluar dari Platform, Studio mengesan perubahan pada semakan dalam talian seterusnya. Keputusan semakan disimpan sehingga satu minit. Mod tetamu boleh digunakan di luar talian.
+
 ## Sambung telefon
 
 Pilih **Telefon** dalam aplikasi desktop.

@@ -1,9 +1,11 @@
 import React, { useState } from "react";
+import { Eye, EyeOff, ExternalLink } from "lucide-react";
 import { InstitutionActions } from "./Classrooms";
 import SystemSettings from "./SystemSettings";
 import {
   useStudio,
   Brand,
+  Err,
   Btn,
   Form,
   Field,
@@ -18,60 +20,196 @@ import {
   useLoad,
 } from "./ui";
 
+function BumaSignIn({ intent, dest }) {
+  const { t, data, refresh, notify } = useStudio();
+  const [attempt, retry] = useState(0);
+  const [flow, setFlow] = useState(null);
+  const [error, setError] = useState(null);
+  const [confirm, setConfirm] = useState(null);
+  const [visible, toggle] = useState(false);
+
+  const finish = React.useCallback(async () => {
+    const account = await refresh();
+    const project = sessionStorage.getItem("studio-sign-in-project");
+    sessionStorage.removeItem("studio-sign-in-project");
+    const resume =
+      dest === "dashboard" && account.projects.some((p) => p.id === project);
+    notify("Signed in");
+    window.location.replace(
+      "#/" + (resume ? "project/" + project + "/deploy" : dest),
+    );
+  }, [dest, notify, refresh]);
+
+  React.useEffect(() => {
+    let live = true,
+      current,
+      timer;
+    async function poll() {
+      try {
+        const result = await api("auth/buma-poll", "POST", {
+          handle: current.handle,
+        });
+        if (!live) return;
+        if (result.status === "confirm") setConfirm(result);
+        else if (result.status === "signed-in") await finish();
+        else timer = setTimeout(poll, 1800);
+      } catch (err) {
+        if (live) setError(err);
+      }
+    }
+    async function start() {
+      try {
+        current = await api("auth/buma-start", "POST", { intent });
+        if (!live) return;
+        setFlow(current);
+        window.open(current.url, "_blank", "noopener,noreferrer");
+        timer = setTimeout(poll, 1200);
+      } catch (err) {
+        if (live) setError(err);
+      }
+    }
+    timer = setTimeout(start, 0);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      if (current)
+        api("auth/buma-cancel", "POST", { handle: current.handle }).catch(
+          () => {},
+        );
+    };
+  }, [intent, attempt, finish]);
+
+  const title =
+    intent === "register"
+      ? "Create account"
+      : intent === "recover"
+        ? "Recover account"
+        : "Sign in";
+  return (
+    <section className="auth-card buma-auth">
+      <Brand />
+      <h1>{t(confirm ? "Link this workspace" : title)}</h1>
+      {error ? (
+        <Err error={error} />
+      ) : confirm ? (
+        <>
+          <p>{t("Continue with this Buma account")}</p>
+          <strong>{confirm.email}</strong>
+          <Form
+            label="Continue to Studio"
+            onSubmit={async (values) => {
+              const result = await api("auth/buma-poll", "POST", {
+                handle: flow.handle,
+                confirm: true,
+                proof: values.proof,
+                keepConnections: values.keepConnections === "on",
+              });
+              if (result.status === "signed-in") await finish();
+            }}
+          >
+            {confirm.proofNeeded && (
+              <>
+                <p>
+                  {t(
+                    "To link your existing projects, verify your old Studio account once. This stays on your device.",
+                  )}
+                </p>
+                <div>
+                  <label htmlFor="studio-proof">
+                    {t("Previous Studio password or recovery code")}
+                  </label>
+                  <div className="studio-proof">
+                    <input
+                      id="studio-proof"
+                      type={visible ? "text" : "password"}
+                      required
+                      name="proof"
+                      maxLength={200}
+                      autoComplete="off"
+                    />
+                    <button
+                      type="button"
+                      aria-label={t(
+                        visible ? "Hide password" : "Show password",
+                      )}
+                      onClick={() => toggle(!visible)}
+                    >
+                      {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+            {confirm.importing && (
+              <p>
+                {t("Your guest work will move to this account on this device.")}
+              </p>
+            )}
+            {data.user.role === "guest" && data.connections.length > 0 && (
+              <>
+                <label className="keep-connections">
+                  <input type="checkbox" name="keepConnections" />
+                  {t("Move my guest AI connections to this account")}
+                </label>
+                <small>
+                  {t(
+                    "If unchecked, saved connections are removed when this guest session ends.",
+                  )}
+                </small>
+              </>
+            )}
+          </Form>
+        </>
+      ) : flow ? (
+        <>
+          <p role="status">
+            {t(
+              "Finish signing in with Buma in your browser. Check that both screens show the same code.",
+            )}
+          </p>
+          <div className="studio-match">
+            {flow.handle.slice(0, 4).toUpperCase()} ·{" "}
+            {flow.handle.slice(4, 8).toUpperCase()}
+          </div>
+          <a
+            className="btn primary"
+            href={flow.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t("Open Buma in browser")} <ExternalLink size={16} />
+          </a>
+          <small>
+            {t("Studio will continue automatically after approval.")}
+          </small>
+        </>
+      ) : (
+        <p role="status">{t("Opening Buma Platform…")}</p>
+      )}
+      <div className="auth-links">
+        <LinkBtn to="dashboard">{t("Back to workspace")}</LinkBtn>
+        {(error || confirm) && (
+          <Btn
+            onClick={() => {
+              setError(null);
+              setFlow(null);
+              setConfirm(null);
+              toggle(false);
+              retry((n) => n + 1);
+            }}
+          >
+            {t("Start again")}
+          </Btn>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function Auth({ kind, id: inviteId }) {
-  const { t, data, refresh, hosted, notify } = useStudio();
-  const [code, setCode] = useState("");
+  const { t, data } = useStudio();
   const invite = inviteId || sessionStorage.getItem("studio-invite") || "";
   const dest = invite ? "invite/" + invite : "dashboard";
-  function next() {
-    if (kind === "register") nav("onboarding");
-    else if (kind === "recover") nav("login");
-    else nav(dest);
-  }
-  if (code)
-    return (
-      <div className="auth-card">
-        <span className="tile amber">
-          <Icon name="key" />
-        </span>
-        <h2>{t("Save your recovery code")}</h2>
-        <p>
-          {t(
-            "Keep this code in a safe place. It lets you reset your password.",
-          )}
-        </p>
-        <code className="recovery">{code}</code>
-        <Btn variant="primary" onClick={next}>
-          {t("I saved my code")}
-        </Btn>
-      </div>
-    );
-  if (kind === "onboarding")
-    return (
-      <div className="auth-card">
-        <Brand />
-        <h1>{t("Make yourself at home.")}</h1>
-        <p>{t("Choose the name your classmates will see.")}</p>
-        <Form
-          label="Enter workspace"
-          onSubmit={async (b) => {
-            await api("auth/onboard", "POST", b);
-            await refresh();
-            nav(dest);
-          }}
-        >
-          <Field label={t("Display name")}>
-            <input
-              name="name"
-              required
-              maxLength={80}
-              defaultValue={data.user.name}
-              autoComplete="off"
-            />
-          </Field>
-        </Form>
-      </div>
-    );
   if (kind === "welcome")
     return (
       <div className="welcome">
@@ -90,132 +228,22 @@ export function Auth({ kind, id: inviteId }) {
               icon="key"
               onClick={() => nav("connections")}
             >
-              {t(data.chatGPT ? "Connect ChatGPT or an API key" : "Use my own API key")}
+              {t(
+                data.chatGPT
+                  ? "Connect ChatGPT or an API key"
+                  : "Use my own API key",
+              )}
             </Btn>
             <Btn icon="login" onClick={() => nav("login")}>
               {t("Sign in")}
             </Btn>
-            <Btn onClick={() => nav(hosted ? "login" : "register")}>
-              {t("Create account")}
-            </Btn>
+            <Btn onClick={() => nav("register")}>{t("Create account")}</Btn>
           </div>
           <LinkBtn to="dashboard">{t("Explore workspace")}</LinkBtn>
         </div>
       </div>
     );
-  const title =
-    {
-      login: "Sign in",
-      register: "Create account",
-      recover: "Recover account",
-    }[kind] || "Sign in";
-  if (hosted)
-    return (
-      <div className="auth-card">
-        <Brand />
-        <h1>{t(title)}</h1>
-        <p>{t("Use your connected account to enter BuatanMalaysia AI.")}</p>
-        <a
-          className="btn primary"
-          href={
-            "/signin-with-chatgpt?return_to=" +
-            encodeURIComponent("/#/" + (invite ? dest : "onboarding"))
-          }
-          target="_top"
-        >
-          {t("Continue with ChatGPT")}
-        </a>
-        <LinkBtn to="dashboard">{t("Back to workspace")}</LinkBtn>
-      </div>
-    );
-  return (
-    <div className="auth-card">
-      <Brand />
-      <h1>{t(title)}</h1>
-      <p>
-        {t(
-          kind === "recover"
-            ? "Use the recovery code saved when you created your account."
-            : kind === "register"
-              ? "Create a personal workspace for your projects."
-              : "Continue to your BuatanMalaysia AI workspace.",
-        )}
-      </p>
-      <Form
-        label={title}
-        icon={kind === "recover" ? "key" : "login"}
-        onSubmit={async (b) => {
-          const result = await api("auth/" + kind, "POST", {
-            ...b,
-            keepConnections: b.keepConnections === "on",
-          });
-          await refresh();
-          if (result.recovery) setCode(result.recovery);
-          else {
-            notify("Signed in");
-            next();
-          }
-        }}
-      >
-        {kind === "register" && (
-          <Field label={t("Name")}>
-            <input name="name" required autoComplete="name" maxLength={80} />
-          </Field>
-        )}
-        <Field label={t("Email")}>
-          <input type="email" required name="email" autoComplete="email" />
-        </Field>
-        {kind === "recover" && (
-          <Field label={t("Recovery code")}>
-            <input name="code" required autoComplete="off" />
-          </Field>
-        )}
-        <Field label={t(kind === "recover" ? "New password" : "Password")}>
-          <input
-            name="password"
-            type="password"
-            required
-            minLength={kind === "login" ? 1 : 10}
-            autoComplete={
-              kind === "login" ? "current-password" : "new-password"
-            }
-          />
-        </Field>
-        {(kind === "login" || kind === "register") &&
-          data.user.role === "guest" &&
-          data.connections.length > 0 && (
-            <>
-              <label className="keep-connections">
-                <input
-                  type="checkbox"
-                  name="keepConnections"
-                  defaultChecked={kind === "register"}
-                />
-                {t("Move my guest AI connections to this account")}
-              </label>
-              <small>
-                {t(
-                  "If unchecked, saved connections are removed when this guest session ends.",
-                )}
-              </small>
-            </>
-          )}
-        {kind !== "login" && <small>{t("Use at least 10 characters.")}</small>}
-      </Form>
-      <div className="auth-links">
-        {kind === "login" && (
-          <LinkBtn to="connections">{t(data.chatGPT ? "Connect ChatGPT or an API key" : "Use my own API key")}</LinkBtn>
-        )}
-        {kind !== "login" && <LinkBtn to="login">{t("Sign in")}</LinkBtn>}
-        {kind === "login" && (
-          <>
-            <LinkBtn to="register">{t("Create account")}</LinkBtn>
-            <LinkBtn to="recover">{t("Forgot password?")}</LinkBtn>
-          </>
-        )}
-      </div>
-    </div>
-  );
+  return <BumaSignIn intent={kind} dest={dest} />;
 }
 export function Invite({ id }) {
   const { t, data, refresh } = useStudio(),
@@ -257,7 +285,7 @@ export function Invite({ id }) {
   );
 }
 export function Settings() {
-  const { t, data, theme, setTheme, lang, setLang, refresh, hosted, notify } =
+  const { t, data, theme, setTheme, lang, setLang, refresh, notify } =
     useStudio();
   return (
     <>
@@ -276,24 +304,44 @@ export function Settings() {
                 icon="key"
                 onClick={() => nav("connections")}
               >
-                {t(data.chatGPT ? "Connect ChatGPT or an API key" : "Use my own API key")}
+                {t(
+                  data.chatGPT
+                    ? "Connect ChatGPT or an API key"
+                    : "Use my own API key",
+                )}
               </Btn>
               <Btn onClick={() => nav("login")}>{t("Sign in")}</Btn>
               <Btn onClick={() => nav("register")}>{t("Create account")}</Btn>
             </div>
+          ) : data.user.buma ? (
+            <div className="actions">
+              <a
+                className="link-btn"
+                href="https://platform.buma-ai.com/?view=account"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t("Manage Buma account")} <ExternalLink size={15} />
+              </a>
+            </div>
           ) : (
-            <Form
-              label="Save profile"
-              onSubmit={async (b) => {
-                await api("auth/onboard", "POST", b);
-                await refresh();
-                notify("Saved");
-              }}
-            >
-              <Field label={t("Display name")}>
-                <input name="name" defaultValue={data.user.name} required />
-              </Field>
-            </Form>
+            <>
+              <Btn icon="login" onClick={() => nav("login")}>
+                {t("Link Buma account")}
+              </Btn>
+              <Form
+                label="Save profile"
+                onSubmit={async (b) => {
+                  await api("auth/onboard", "POST", b);
+                  await refresh();
+                  notify("Saved");
+                }}
+              >
+                <Field label={t("Display name")}>
+                  <input name="name" defaultValue={data.user.name} required />
+                </Field>
+              </Form>
+            </>
           )}
         </section>
         <section className="surface pad">
@@ -319,7 +367,12 @@ export function Settings() {
         </section>
         <SystemSettings />
         <InstitutionActions />
-        <a className="text-btn" href="/notices.txt" target="_blank" rel="noreferrer">
+        <a
+          className="text-btn"
+          href="/notices.txt"
+          target="_blank"
+          rel="noreferrer"
+        >
           {t("Open-source notices")}
         </a>
       </div>
@@ -329,12 +382,8 @@ export function Settings() {
             icon="logout"
             onClick={async () => {
               await api("auth/logout", "POST");
-              if (hosted) {
-                location.assign("/signout-with-chatgpt?return_to=/");
-              } else {
-                location.hash = "/welcome";
-                location.reload();
-              }
+              location.hash = "/welcome";
+              location.reload();
             }}
           >
             {t("Sign out")}

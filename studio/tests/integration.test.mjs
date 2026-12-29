@@ -1,3 +1,4 @@
+import { signAs, testBuma } from "./buma-fixture.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -21,7 +22,9 @@ async function fixture(t, provider = false) {
     if (upstream) await upstream.close();
     rmSync(dir, { recursive: true, force: true });
   });
+  const bumaAuth = testBuma();
   const env = () => ({
+    bumaAuth,
     ...state.current,
     PROVIDER_ORIGINS: upstream?.origin || "https://api.openai.com",
   });
@@ -60,13 +63,7 @@ async function fixture(t, provider = false) {
       },
     };
   };
-  const sign = async (c, email, name = "Test User") =>
-    c.call(
-      "auth/register",
-      "POST",
-      { name, email, password: "test-password-12345" },
-      201,
-    );
+  const sign = (c, email, name) => signAs(c.call, email, name);
   const grant = async (c, email, role, org = "personal") => {
     const inv = await createInvite(dbOps(state.current.DB), org, email, role);
     await c.call("invites/" + inv.token, "POST");
@@ -513,17 +510,7 @@ test("Personal connections stay private, survive restarts, respect school policy
   assert.equal((await a.call(path)).runs.at(-1).state, "approval");
   await a.call("connections/" + c.id, "DELETE");
   await a.call(path + "/runs/" + run.id + "/approve", "POST");
-  await a.call(
-    "auth/register",
-    "POST",
-    {
-      name: "Builder",
-      email: "owner@fixture.invalid",
-      password: "test-password-12345",
-      keepConnections: true,
-    },
-    201,
-  );
+  await signAs(a.call, "owner@fixture.invalid", "Builder", true);
   const account = await a.call("overview");
   assert.equal(account.connections.length, 1);
   assert.equal(account.preferredConnection, other.id);
@@ -562,7 +549,7 @@ test("Personal connections stay private, survive restarts, respect school policy
   await a.call("connections/" + other.id, "DELETE");
   assert.equal((await a.call("connections")).connections.length, 0);
 });
-test("Private projects, conflicts, recovery, export and disk persistence", async (t) => {
+test("Private projects, conflicts, Platform sign-in, export and disk persistence", async (t) => {
   const f = await fixture(t),
     a = f.client(),
     b = f.client();
@@ -570,7 +557,7 @@ test("Private projects, conflicts, recovery, export and disk persistence", async
   const guest = await a.call("overview");
   assert.equal(guest.projects.length, 3);
   assert(guest.projects.every((p) => p.sample));
-  const { recovery } = await f.sign(a, "a@example.test");
+  await f.sign(a, "a@example.test");
   await f.sign(b, "b@example.test");
   assert.equal((await a.call("overview")).projects.length, 0);
   const p = await a.call(
@@ -604,27 +591,12 @@ test("Private projects, conflicts, recovery, export and disk persistence", async
   await a.call("projects/" + clone.id, "DELETE");
   await a.call("projects/" + clone.id, "GET", {}, 404);
   const otherDevice = f.client();
-  await otherDevice.call("auth/login", "POST", {
-    email: "a@example.test",
-    password: "test-password-12345",
-  });
-  const reset = await a.call("auth/recover", "POST", {
-    email: "a@example.test",
-    code: recovery,
-    password: "new-password-12345",
-  });
-  assert(reset.recovery !== recovery);
+  await f.sign(otherDevice, "a@example.test");
+  assert.equal((await otherDevice.call(url)).project.name, "New title");
+  await otherDevice.call("auth/logout", "POST");
   await otherDevice.call("overview", "GET", {}, 401);
-  await a.call("auth/login", "POST", {
-    email: "a@example.test",
-    password: "new-password-12345",
-  });
-  await a.call(
-    "auth/recover",
-    "POST",
-    { email: "a@example.test", code: recovery, password: "new-password-12345" },
-    403,
-  );
+  for (const path of ["login", "register", "recover"])
+    await a.call("auth/" + path, "POST", { email: "a@example.test", password: "old-password" }, 404);
   assert.equal((await a.call(url)).project.name, "New title");
   await a.call(
     url + "/runs",

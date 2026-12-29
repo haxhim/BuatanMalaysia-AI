@@ -1,3 +1,4 @@
+import { signAs, testBuma } from "./buma-fixture.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -57,6 +58,7 @@ function client(env, additional = {}) {
 async function fixture(t) {
   const folder = mkdtempSync(join(tmpdir(), "buma-automation-"));
   const env = {
+    bumaAuth: testBuma(),
     ...localDatabase(folder),
     installationControl: { localRequest: () => true },
   };
@@ -460,12 +462,7 @@ test("Claiming a guest workspace retains the workflow as a paused draft without 
   const { call, add, enable, run } = await fixture(t);
   const active = await enable(await add(schedule, format, inbox));
   await run(active, "before");
-  await call(
-    "auth/register",
-    "POST",
-    { name: "Owner", email: "auto@fixture.test", password: "test-guest-only" },
-    201,
-  );
+  await signAs(call, "auto@fixture.test", "Owner");
   const { workflows, runs } = await call();
   assert.equal(workflows[0].enabled, false);
   assert.equal(workflows[0].revision, active.revision + 1);

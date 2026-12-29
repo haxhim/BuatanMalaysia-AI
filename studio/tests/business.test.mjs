@@ -1,3 +1,4 @@
+import { signAs, testBuma } from "./buma-fixture.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
@@ -36,6 +37,7 @@ const origin = "http://127.0.0.1:4173";
 async function setup(t) {
   const folder = mkdtempSync(join(tmpdir(), "buma-business-"));
   const env = {
+    bumaAuth: testBuma(),
     ...localDatabase(folder),
     automation: createAutomation(),
     CLIENT_IP: "127.0.0.1",
@@ -72,15 +74,7 @@ async function setup(t) {
   }
   const call = client(),
     other = client();
-  await call(
-    "auth/register",
-    {
-      name: "Shop",
-      email: "shop@fixture.invalid",
-      password: "test-only-owner",
-    },
-    201,
-  );
+  await signAs((path, method, body, status) => call(path, body, status), "shop@fixture.invalid", "Shop");
   await other("auth/guest", {}, 201);
   const {
     modules: [candidate],

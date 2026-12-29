@@ -13,6 +13,7 @@ import { createFollowups } from "../server/business-followups.js";
 import { createAutomation } from "../server/business-automation.mjs";
 import { createBaileys } from "../server/business-baileys.mjs";
 import { api } from "../server/api.js";
+import { createBumaAuth } from "../server/buma-auth.mjs";
 import { cookieHash } from "../server/auth.js";
 import { stopActiveRuns } from "../server/agent.js";
 import { check, dbOps, rate } from "../server/core.js";
@@ -48,6 +49,7 @@ const env = {
   ...process.env,
   ...state,
   HOSTED: false,
+  bumaAuth: createBumaAuth(),
   businessFollowups: createFollowups(),
   automation,
   installationControl: installationControl(dataFolder),

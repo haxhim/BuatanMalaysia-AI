@@ -1,3 +1,4 @@
+import { signAs, testBuma } from "./buma-fixture.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -23,6 +24,7 @@ const receipt = ({ mode, revision, subdomain }) => ({
 async function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), "studio-online-"));
   const env = {
+    bumaAuth: testBuma(),
     ...localDatabase(dir), CLIENT_IP: "127.0.0.1", onlineDeployment: publishOnline,
     installationControl: installationControl(dir),
   };
@@ -52,9 +54,7 @@ async function fixture(t) {
       return result;
     }
     if (guest) await call("auth/guest", {}, 201);
-    else await call("auth/register", {
-      name: "Test owner", email: crypto.randomUUID() + "@fixture.invalid", password: "fixture-passphrase",
-    }, 201);
+    else await signAs((path, method, body, status) => call(path, body, status), crypto.randomUUID() + "@fixture.invalid", "Test owner");
     const { user } = await call("overview");
     const code = randomBytes(32).toString("base64url");
     const confirm = {

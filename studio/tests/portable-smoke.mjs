@@ -50,7 +50,7 @@ try {
   assert(!JSON.parse(readFileSync(path.join(cwd,"package.json"))).scripts);
   assert.deepEqual(readFileSync(path.join(cwd, "LICENSE")), readFileSync(new URL("../../LICENSE", import.meta.url)));
   assert.match(readFileSync(path.join(cwd, "local-dist/brand/mascot-cli.txt"), "ascii"), /#{3,}/);
-  child = spawn(process.execPath, ["scripts/local-server.mjs"], {
+  child = spawn(process.execPath, ["--import", new URL("./buma-preload.mjs", import.meta.url).href, "scripts/local-server.mjs"], {
     cwd,
     env,
     stdio: ["ignore", "pipe", "inherit"],
@@ -180,11 +180,8 @@ try {
   );
   assert.equal((await call("overview")).usage.used, 0);
   const email = "operator@fixture.invalid";
-  await call("auth/register", {
-    email,
-    name: "Fixture operator",
-    password: "fixture-bundle-check",
-  });
+  const { handle } = await call("auth/buma-start", {});
+  await call("auth/buma-poll", { handle, confirm: true });
   const invite = execFileSync(
     process.execPath,
     ["scripts/admin-invite.mjs", email],

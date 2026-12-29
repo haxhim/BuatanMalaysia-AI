@@ -7,7 +7,6 @@ import {
   json,
   check,
   string,
-  emailOf,
   hashPassword,
   requireAccount,
   rate,
@@ -19,16 +18,41 @@ export async function ensureInstitution(db) {
     "INSERT OR IGNORE INTO institutions(id,name) VALUES('personal','Independent workspace')",
   );
 }
-async function session(db, req, uid, prior, changes = []) {
-  const raw = token();
+async function session(
+  db,
+  req,
+  uid,
+  prior,
+  changes = [],
+  raw = token(),
+  profile,
+) {
+  const until = profile?.expires || now() + LIFE;
+  const hash = await digest(raw);
   const work = [
     ...changes,
-    [
-      "INSERT INTO sessions(hash,user,expires) VALUES(?,?,?)",
-      await digest(raw),
-      uid,
-      now() + LIFE,
-    ],
+    // Recheck both bindings inside the transaction. A concurrent sign-out,
+    // relink or disabled account must roll back the entire import.
+    ...(profile
+      ? [
+          [
+            "INSERT INTO sessions(hash,user,expires) VALUES(?,(SELECT id FROM users WHERE id=? AND external=? AND disabled=0 AND EXISTS(SELECT 1 FROM sessions WHERE hash=? AND expires>?)),?)",
+            hash,
+            uid,
+            profile.external,
+            prior,
+            now(),
+            until,
+          ],
+        ]
+      : [
+          [
+            "INSERT INTO sessions(hash,user,expires) VALUES(?,?,?)",
+            hash,
+            uid,
+            until,
+          ],
+        ]),
   ];
   if (prior) work.push(["DELETE FROM sessions WHERE hash=?", prior]);
   await db.batch(work);
@@ -36,66 +60,21 @@ async function session(db, req, uid, prior, changes = []) {
     "studio_session=" +
     raw +
     "; HttpOnly; Path=/; SameSite=Lax; Max-Age=" +
-    LIFE / 1000 +
+    Math.floor((until - now()) / 1000) +
     (new URL(req.url).protocol === "https:" ? "; Secure" : "")
   );
 }
-export const cookieHash = async (req) => {
+function sessionToken(req) {
   const m = (req.headers.get("Cookie") || "").match(
     /(?:^|;\s*)studio_session=([a-f0-9]{64})(?:;|$)/,
   );
-  return m ? digest(m[1]) : null;
+  return m?.[1];
+}
+export const cookieHash = async (req) => {
+  const raw = sessionToken(req);
+  return raw ? digest(raw) : null;
 };
 export async function identify(db, req, env) {
-  if (env.HOSTED) {
-    const ext = req.headers.get("oai-authenticated-user-id"),
-      email = req.headers.get("oai-authenticated-user-email");
-    if (ext && email) {
-      let u = await db.one("SELECT * FROM users WHERE external=?", ext);
-      if (!u) {
-        await ensureInstitution(db);
-        const e = emailOf(email);
-        let name =
-          req.headers.get("oai-authenticated-user-full-name") ||
-          e.split("@")[0];
-        if (
-          req.headers.get("oai-authenticated-user-full-name-encoding") ===
-          "percent-encoded-utf8"
-        ) {
-          try {
-            name = decodeURIComponent(name);
-          } catch {}
-        }
-        await db.run(
-          "INSERT OR IGNORE INTO users(id,email,name,institution,role,external,created) VALUES(?,?,?,'personal',?,?,?)",
-          id(),
-          e,
-          name.slice(0, 100),
-          e === env.STUDIO_ADMIN_EMAIL?.toLowerCase() ? "admin" : "student",
-          ext,
-          now(),
-        );
-        u = await db.one("SELECT * FROM users WHERE external=?", ext);
-      }
-      check(
-        u && !u.disabled,
-        403,
-        "Account access is disabled. Contact your administrator.",
-      );
-      if (
-        u.role !== "admin" &&
-        u.institution === "personal" &&
-        u.email === env.STUDIO_ADMIN_EMAIL?.toLowerCase()
-      ) {
-        await db.run(
-          "UPDATE users SET role='admin' WHERE id=? AND institution='personal'",
-          u.id,
-        );
-        u.role = "admin";
-      }
-      return u;
-    }
-  }
   const h = await cookieHash(req);
   if (!h) return null;
   const u = await db.one(
@@ -109,6 +88,17 @@ export async function identify(db, req, env) {
       403,
       "Account access is disabled. Contact your administrator.",
     );
+  if (
+    u?.external?.startsWith("buma:") &&
+    new URL(req.url).pathname !== "/api/auth/logout"
+  ) {
+    if (!(await env.bumaAuth?.valid(h, sessionToken(req), u))) {
+      await db.run("DELETE FROM sessions WHERE hash=?", h);
+      await env.businessFollowups?.close(h);
+      await env.mcp?.close(h);
+      return null;
+    }
+  }
   return u;
 }
 export const publicUser = (u) =>
@@ -119,6 +109,7 @@ export const publicUser = (u) =>
         email: u.email,
         role: u.role,
         onboarded: !!u.onboarded,
+        buma: !!u.external?.startsWith("buma:"),
         institution: u.institution,
       }
     : null;
@@ -127,8 +118,15 @@ function claimGuest(u, uid, keepConnections) {
   const transfer = [
     ["UPDATE user_templates SET owner=? WHERE owner=?", uid, u.id],
     // Transfer drafts with their projects. An automatic grant never crosses identities.
-    ["UPDATE automation_runs SET status='skipped' WHERE status='running' AND workflow IN (SELECT id FROM automation_workflows WHERE owner=?)", u.id],
-    ["UPDATE automation_workflows SET owner=?,enabled=0,revision=revision+1,due=NULL,cursor_time=NULL,cursor_row=NULL,connection=NULL,connection_revision=NULL,model=NULL WHERE owner=?", uid, u.id],
+    [
+      "UPDATE automation_runs SET status='skipped' WHERE status='running' AND workflow IN (SELECT id FROM automation_workflows WHERE owner=?)",
+      u.id,
+    ],
+    [
+      "UPDATE automation_workflows SET owner=?,enabled=0,revision=revision+1,due=NULL,cursor_time=NULL,cursor_row=NULL,connection=NULL,connection_revision=NULL,model=NULL WHERE owner=?",
+      uid,
+      u.id,
+    ],
     // Preserve the account's installation and private data if the guest has
     // installed a module with the same ID.
     ["UPDATE OR IGNORE user_integrations SET owner=? WHERE owner=?", uid, u.id],
@@ -169,7 +167,10 @@ export async function authRoute(path, b, ctx) {
   // never follow a module into an unrelated personal account.
   async function unlinkGuest() {
     if (u?.role !== "guest" || !env.dropWhatsApp) return;
-    const pack = await db.one("SELECT id FROM user_integrations WHERE owner=? AND module_id='buma-business'", u.id);
+    const pack = await db.one(
+      "SELECT id FROM user_integrations WHERE owner=? AND module_id='buma-business'",
+      u.id,
+    );
     if (pack) await env.dropWhatsApp(pack.id);
   }
   if (path === "session" && req.method === "GET")
@@ -222,6 +223,7 @@ export async function authRoute(path, b, ctx) {
   }
   if (path === "logout") {
     const h = await cookieHash(req);
+    if (h) env.bumaAuth?.cancel(h);
     if (h && env.businessFollowups) await env.businessFollowups.close(h);
     if (h && env.mcp) await env.mcp.close(h);
     await unlinkGuest();
@@ -237,89 +239,121 @@ export async function authRoute(path, b, ctx) {
         "studio_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0",
     });
   }
-  check(!env.HOSTED, 400, "Use the hosted sign-in page.");
-  const e = emailOf(b.email);
-  await rate(db, "auth-ip:" + ip, 90, 900000);
-  await rate(db, "auth:" + e, 16, 900000);
-  const pwd = b.password;
   check(
-    typeof pwd === "string" &&
-      pwd.length >= (path === "login" ? 1 : 10) &&
-      pwd.length <= 200,
-    400,
-    "Use a password with 10 to 200 characters.",
+    ["buma-start", "buma-poll", "buma-cancel"].includes(path),
+    404,
+    "Page unavailable.",
   );
-  if (path === "register") {
-    await ensureInstitution(db);
-    check(!await db.one("SELECT 1 FROM users WHERE email=?",e),409,
-      "This email is already registered. Sign in or recover your account.");
-    await unlinkGuest();
-    const uid = id(),
-      recovery = token().slice(0, 32);
-    const statements = [
-      [
-        "INSERT INTO users(id,email,name,institution,password,recovery,created) VALUES(?,?,?,'personal',?,?,?)",
-        uid,
-        e,
-        string(b.name, "name", 80),
-        await hashPassword(pwd),
-        await digest(recovery),
-        now(),
-      ],
-    ];
-    statements.push(...claimGuest(u, uid, b.keepConnections === true));
-    try {
-      const cookie = await session(
-        db,
-        req,
-        uid,
-        await cookieHash(req),
-        statements,
+  check(!env.HOSTED && env.bumaAuth, 503, "Sign in from Buma AI Studio.");
+  const prior = await cookieHash(req);
+  check(
+    u && prior,
+    401,
+    "Your session has expired. Sign in again to continue.",
+  );
+  if (path === "buma-cancel") {
+    env.bumaAuth.cancel(prior, b.handle);
+    return json({ ok: true });
+  }
+  if (path === "buma-start") {
+    await rate(db, "buma-start:" + ip, 60, 60000);
+    return json(await env.bumaAuth.start(prior, b.intent || "login"));
+  }
+  const response = await env.bumaAuth.poll(
+    prior,
+    b.handle,
+    async (profile, raw, active) => {
+      const { email, external, name } = profile;
+      const linked = await db.one(
+        "SELECT * FROM users WHERE external=?",
+        external,
       );
-      return json({ recovery }, 201, { "set-cookie": cookie });
-    } catch (error) {
-      if (String(error).includes("UNIQUE"))
+      const local = await db.one("SELECT * FROM users WHERE email=?", email);
+      const account = linked || local;
+      check(
+        !account?.disabled &&
+          (!local?.external || local.external === external) &&
+          (!linked || !local || linked.id === local.id) &&
+          (u.role === "guest" || u.id === account?.id),
+        403,
+        "This account cannot be linked. Check your Buma account or contact your administrator.",
+      );
+      // An email match alone is not proof of ownership of an older workspace.
+      const migrate = !!account && !linked;
+      const proofNeeded = migrate && u.id !== account.id;
+      const importing =
+        u.role === "guest" &&
+        !!(await db.one(
+          `SELECT 1 WHERE EXISTS(SELECT 1 FROM projects WHERE owner=? AND sample=0)
+       OR EXISTS(SELECT 1 FROM ai_connections WHERE owner=?)
+       OR EXISTS(SELECT 1 FROM user_integrations WHERE owner=?)
+       OR EXISTS(SELECT 1 FROM automation_workflows WHERE owner=?)
+       OR EXISTS(SELECT 1 FROM user_templates WHERE owner=?)
+       OR EXISTS(SELECT 1 FROM runs WHERE user=?)`,
+          u.id,
+          u.id,
+          u.id,
+          u.id,
+          u.id,
+          u.id,
+        ));
+      if ((migrate || importing) && b.confirm !== true)
+        return json({ status: "confirm", email, proofNeeded, importing }, 202);
+      if (proofNeeded) {
+        await rate(db, "legacy-link:" + account.id, 10, 900000);
+        const proof = b.proof;
         check(
-          false,
-          409,
-          "This email is already registered. Sign in or recover your account.",
+          typeof proof === "string" &&
+            proof.length > 0 &&
+            proof.length <= 200 &&
+            ((account.password &&
+              (await hashPassword(proof, account.password.split(".")[0])) ===
+                account.password) ||
+              (account.recovery &&
+                (await digest(proof.trim())) === account.recovery)),
+          403,
+          "Check your previous Studio password or recovery code.",
         );
-      throw error;
-    }
-  }
-  const account = await db.one("SELECT * FROM users WHERE email=?", e);
-  if (path === "recover") {
-    const recovery = token().slice(0, 32),
-      h = await digest(string(b.code, "recovery code", 80));
-    const changed = await db.run(
-      "UPDATE users SET password=?,recovery=? WHERE email=? AND recovery=? AND disabled=0",
-      await hashPassword(pwd),
-      await digest(recovery),
-      e,
-      h,
-    );
-    check(changed.meta.changes, 403, "Check your email and recovery code.");
-    await db.run("DELETE FROM sessions WHERE user=?", account.id);
-    return json({ recovery });
-  }
-  check(path === "login", 404, "Page unavailable.");
-  const stored =
-    account?.password || "00000000000000000000000000000000.invalid";
-  const result = await hashPassword(pwd, stored.split(".")[0]);
-  check(
-    account && result === stored && !account.disabled,
-    403,
-    "Check your sign-in details or contact your administrator.",
+      }
+      const uid = account?.id || id();
+      const display = name || account?.name || email.split("@")[0].slice(0, 80);
+      const changes = account
+        ? [
+            [
+              `UPDATE users SET external=?,email=?,name=?,password=NULL,recovery=NULL,onboarded=1
+           WHERE id=? AND (external IS NULL OR external=?) AND disabled=0`,
+              external,
+              email,
+              display,
+              uid,
+              external,
+            ],
+          ]
+        : [
+            [
+              "INSERT INTO users(id,email,name,institution,external,onboarded,created) VALUES(?,?,?,'personal',?,1,?)",
+              uid,
+              email,
+              display,
+              external,
+              now(),
+            ],
+          ];
+      if (migrate)
+        changes.push([
+          "DELETE FROM sessions WHERE user=? AND hash<>?",
+          uid,
+          prior,
+        ]);
+      changes.push(...claimGuest(u, uid, b.keepConnections === true));
+      active();
+      await unlinkGuest();
+      await env.businessFollowups?.close(prior);
+      await env.mcp?.close(prior);
+      active();
+      const cookie = await session(db, req, uid, prior, changes, raw, profile);
+      return json({ status: "signed-in" }, 200, { "set-cookie": cookie });
+    },
   );
-  await unlinkGuest();
-  const transfer = claimGuest(u, account.id, b.keepConnections === true);
-  return json({ ok: true }, 200, {
-    "set-cookie": await session(
-      db,
-      req,
-      account.id,
-      await cookieHash(req),
-      transfer,
-    ),
-  });
+  return response || json({ status: "pending" });
 }

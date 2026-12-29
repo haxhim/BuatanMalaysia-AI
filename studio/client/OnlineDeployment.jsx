@@ -60,7 +60,10 @@ export function OnlineDeployment({ project, dirty, editing, save, close, working
   if (data.user.role === "guest")
     return (
       <Gate message="Sign in to Studio to deploy online.">
-        <Btn icon="login" variant="primary" onClick={() => nav("login")}>{t("Sign in")}</Btn>
+        <Btn icon="login" variant="primary" onClick={() => {
+          sessionStorage.setItem("studio-sign-in-project", project.id);
+          nav("login");
+        }}>{t("Sign in")}</Btn>
       </Gate>
     );
   if (editing || dirty || project.sample)

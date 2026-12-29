@@ -8,10 +8,19 @@ import {
 export async function startTestProvider(port = 0) {
   const calls = [],
     requests = [];
+  const approvals = new Map();
   const limitedInstructions = new Set();
   const server = http.createServer(async (req, res) => {
     res.setHeader("content-type", "application/json");
     const url = new URL(req.url, "http://fixture.invalid");
+    if (/^\/studio-fixture\/[0-9a-f]{64}$/.test(url.pathname)) {
+      if (req.method === "POST") {
+        const parts = [];
+        for await (const part of req) parts.push(part);
+        approvals.set(url.pathname, JSON.parse(Buffer.concat(parts).toString()));
+      }
+      return res.end(JSON.stringify(approvals.get(url.pathname) || null));
+    }
     const named = url.pathname.match(
       /^\/(buma|openai|anthropic|openrouter|deepseek|mistral|groq)\//,
     )?.[1];

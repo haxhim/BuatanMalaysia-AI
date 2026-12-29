@@ -571,6 +571,7 @@ studio/server/automation-scheduler.mjs
 studio/server/automation-steps.js
 studio/server/automation.js
 studio/server/binary-body.js
+studio/server/buma-auth.mjs
 studio/server/business-automation.mjs
 studio/server/business-baileys.mjs
 studio/server/business-connectors.js
@@ -756,6 +757,9 @@ studio/tests/browser/system.spec.mjs
 studio/tests/browser/template-library.spec.mjs
 studio/tests/browser/typed-database.spec.mjs
 studio/tests/browser/visual-edit.spec.mjs
+studio/tests/buma-auth.test.mjs
+studio/tests/buma-fixture.mjs
+studio/tests/buma-preload.mjs
 studio/tests/business-baileys.test.mjs
 studio/tests/business-calendar-planner.test.mjs
 studio/tests/business-catalog.test.mjs

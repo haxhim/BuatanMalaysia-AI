@@ -87,8 +87,15 @@ async function startProcess(cwd, studio = false) {
   const origin = "http://127.0.0.1:" + port;
   let child, exited;
   async function start() {
-    child = spawn(process.execPath, [studio ? "scripts/local-server.mjs" : "_host/start.mjs"], {
-      cwd, env: { NODE_ENV: "test", PORT: String(port), HOST: "127.0.0.1", STUDIO_DATA_DIR: data },
+    child = spawn(process.execPath, studio ? ["--import", new URL("./buma-preload.mjs", import.meta.url).href, "scripts/local-server.mjs"] : ["_host/start.mjs"], {
+      cwd,
+      env: {
+        NODE_ENV: "test",
+        PORT: String(port),
+        HOST: "127.0.0.1",
+        STUDIO_DATA_DIR: data,
+        ...(studio ? { TEST_STUDIO_SESSIONS: path.join(scratch, "platform-sessions.json") } : {}),
+      },
       stdio: ["ignore","ignore","inherit"],
     });
     running.add(child);
@@ -299,11 +306,8 @@ try {
   assert.equal((await owner.json("/api/overview")).chatGPT, true);
   const attempt = await owner.json("/api/connections/chatgpt/start", "POST", {});
   await owner.json("/api/connections/chatgpt/cancel", "POST", attempt);
-  await owner.json("/api/auth/register", "POST", {
-    name: "Test studio owner",
-    email: "owner@docker-test.invalid",
-    password: "isolated-studio-owner",
-  });
+  const { handle } = await owner.json("/api/auth/buma-start", "POST", {});
+  await owner.json("/api/auth/buma-poll", "POST", { handle, confirm: true });
   const apps = new Map();
   for (const language of ["en", "ms"])
     for (const template of [

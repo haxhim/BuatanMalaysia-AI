@@ -1,6 +1,6 @@
 {
   "name": "buma-ai-studio",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "description": "Standalone Buma AI Studio for Windows, macOS and Linux",
   "author": "HAX VENTURE <haxventure@gmail.com>",

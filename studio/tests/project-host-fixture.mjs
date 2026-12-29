@@ -1,3 +1,4 @@
+import { testBuma } from "./buma-fixture.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
@@ -10,6 +11,7 @@ import { localDatabase } from "../server/local-db.mjs";
 export async function projectHost(t) {
   const folder = mkdtempSync(path.join(os.tmpdir(), "buatan-project-db-"));
   const env = localDatabase(folder);
+  env.bumaAuth = testBuma();
   t.after(() => {
     env.close();
     rmSync(folder, { recursive: true, force: true });

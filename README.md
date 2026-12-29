@@ -4,7 +4,7 @@
 
 <h1 align="center">Buma AI Studio · Buatan Malaysia AI</h1>
 
-Build websites and apps in Malay or English. Buma AI Studio runs on your computer and keeps your projects, accounts and local deployments there. Pair a phone when you want to use the same workspace on a second screen.
+Build websites and apps in Malay or English. Buma AI Studio runs on your computer and keeps your projects and local deployments there. Buma Platform handles account sign-in. Pair a phone when you want to use the same workspace on a second screen.
 
 ## Install on your computer
 
@@ -20,7 +20,7 @@ Download **Buma AI Studio** from [the official releases](https://github.com/haxh
 Check the SHA-256 file in the release. These desktop builds lack a verified Windows publisher and Apple notarization. Your system may block them. See [desktop platform support](https://github.com/electron/electron#platform-support).
 
 1. Install and open Studio. The app starts its own runtime and SQLite database. You can leave Docker off. Git, Node.js and a separate server are unnecessary on the user's computer.
-2. Sign in or start as a guest. Create a project and open Preview. Your work is saved under **Studio → Show workspace folder**. Use the same operating system account next time.
+2. Select **Sign in** to open Buma Platform in your browser. Check the matching reference and approve **Continue to Studio**. You can also start as a guest. Create a project and open Preview. Your work is saved under **Studio → Show workspace folder**. Use the same operating system account next time.
 3. To host online with a supported plan, generate a single-use code in **Buma Platform → Deployment**. Choose **Deploy → Online** in Studio, select Serverless or dedicated Docker, choose a Haxlabs subdomain and confirm the saved revision. Check the status in Platform. See the [hosting guide](studio/hosting/README.md) for shared Serverless storage and private PostgreSQL per Docker app.
 4. To leave locally published projects running, choose **Turn off Studio only** in system settings and leave the desktop app running. Quitting the app stops its local services. For independent hosting, export a project or automation and run its Docker package on the deployment host.
 

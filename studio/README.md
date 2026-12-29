@@ -3,7 +3,7 @@
 Build Locally. Innovate Globally.  
 By HAX Venture
 
-Buma AI Studio runs as a standalone desktop app with optional phone pairing. [Desktop downloads and phone access](../README.md#install-on-your-computer) One server provides authentication, project storage, AI requests, classrooms, submission snapshots, and feedback. Personal projects support guest access with an eligible ChatGPT plan or a provider API key. Students and lecturers use accounts for coursework.
+Buma AI Studio runs as a standalone desktop app with optional phone pairing. [Desktop downloads and phone access](../README.md#install-on-your-computer) Buma Platform handles sign-in. Studio keeps project storage, AI connections, classrooms, submission snapshots and feedback on this device. Personal projects support guest access with an eligible ChatGPT plan or a provider API key. Students and lecturers use accounts for coursework.
 
 Use **BM** for Bahasa Melayu or **EN** for English in the top bar. The first visit follows the browser language and subsequent visits use the saved choice. The interface, sample previews, starter projects, and AI language instructions support both languages. A new project uses the selected starter language. Saved source, feedback, and conversation history retain the author’s wording. [Panduan Bahasa Melayu](PANDUAN.md)
 
@@ -12,6 +12,15 @@ Use **BM** for Bahasa Melayu or **EN** for English in the top bar. The first vis
 [Install the desktop app](../README.md#install-on-your-computer) and open it. Studio includes its own Node.js runtime and SQLite database. It starts privately on loopback and automatically chooses another port if its saved port is busy.
 
 For development, install Node.js 24, run `npm run setup` at the repository root and open the app with `npm start`. Use **Studio → Show workspace folder** to find local data and the optional `.env`. See [.env.example](.env.example).
+
+## Sign in with Buma
+
+1. Choose **Sign in**. Studio opens [Buma Platform](https://platform.buma-ai.com) in your browser. If the browser blocked the new tab, select **Open Buma in browser**. Registration and password recovery also happen on Platform.
+2. Sign in or use your existing Platform session. Passwords have a 12-character minimum. Admins and users who enabled **Account → Authenticator app** enter a six-digit code after their password is verified.
+3. Check the account email and the matching reference in both windows, then approve **Continue to Studio** within five minutes. Studio resumes automatically. The reference is for comparison only.
+4. To link an existing local workspace, use the same email and verify the old Studio password or recovery code once on this device. If already signed in locally, choose **Account settings → Link Buma account**. Choose whether to move your guest AI connections before importing guest work.
+
+Studio matches your account by Platform user ID and refreshes your name and email at sign-in. Projects, local roles and AI connections stay on this computer. Signing in does not create an API key or publish anything. Studio sign-out applies to that Studio session. Platform sign-out invalidates its linked sessions at the next online check, cached for up to one minute. Guest mode works offline.
 
 ## Use your ChatGPT plan locally
 

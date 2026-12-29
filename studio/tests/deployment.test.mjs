@@ -1,3 +1,4 @@
+import { signAs, testBuma } from "./buma-fixture.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -13,6 +14,7 @@ import { validateApp } from "../server/app-data.js";
 async function setup(t) {
   const folder = mkdtempSync(path.join(tmpdir(), "studio-app-tests-"));
   const env = localDatabase(folder);
+  env.bumaAuth = testBuma();
   t.after(() => {
     env.close();
     rmSync(folder, { recursive: true, force: true });
@@ -489,16 +491,7 @@ test("Guest templates and their independent projects move to the registered owne
     { projectId, name: "Captured starter" },
     201,
   );
-  await owner.call(
-    "/api/auth/register",
-    "POST",
-    {
-      name: "Aina",
-      email: "new-owner@example.test",
-      password: "register-and-keep",
-    },
-    201,
-  );
+  await signAs((path, ...args) => owner.call("/api/" + path, ...args), "new-owner@example.test", "Aina");
   const mine = await owner.call("/api/templates");
   assert(mine.templates.some((item) => item.id === saved.id));
   const copy = await owner.call(

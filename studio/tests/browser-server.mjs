@@ -35,7 +35,7 @@ await db.run(
   "CREATE TRIGGER fixture_guest_batch AFTER UPDATE ON throttles WHEN NEW.key LIKE 'guest:%' AND NEW.count=60 BEGIN DELETE FROM throttles WHERE key=NEW.key; END"
 );
 s.close();
-const child = spawn(process.execPath, ["--import", "./tests/chatgpt-fixture.mjs", "scripts/local-server.mjs"], {
+const child = spawn(process.execPath, ["--import", "./tests/chatgpt-fixture.mjs", "--import", "./tests/buma-preload.mjs", "scripts/local-server.mjs"], {
   cwd: root,
   stdio: "inherit",
   env: {
@@ -47,6 +47,7 @@ const child = spawn(process.execPath, ["--import", "./tests/chatgpt-fixture.mjs"
     AI_MODELS: "",
     AI_BASE_URL: provider.origin + "/v1",
     PROVIDER_ORIGINS: provider.origin,
+    TEST_STUDIO_BROWSER: "1",
     STUDIO_DATA_DIR: dir,
   },
 });

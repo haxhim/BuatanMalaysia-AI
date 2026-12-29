@@ -11,12 +11,15 @@ async function open(page, baseURL, lang, guest = false) {
     expect(response.ok()).toBe(true);
     return response.json();
   }
-  if (guest) await post("auth/guest", {});
-  else {
-    await post("auth/register", {
-      name: "Online fixture", email: crypto.randomUUID() + "@fixture.invalid", password: "test-only-passphrase",
+  await post("auth/guest", {});
+  if (!guest) {
+    const { handle } = await post("auth/buma-start", {});
+    const provider = new URL(baseURL);
+    provider.port = String(Number(provider.port) + 1);
+    await page.request.post(provider.origin + "/studio-fixture/" + handle, {
+      data: { email: crypto.randomUUID() + "@fixture.invalid", name: "Online fixture" },
     });
-    await post("auth/onboard", { name: "Online fixture" });
+    await post("auth/buma-poll", { handle });
   }
   const { id } = await post("projects", { name: "Rona", template: "shop" });
   const path = "/api/projects/" + id;

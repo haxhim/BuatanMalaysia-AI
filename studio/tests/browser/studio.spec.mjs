@@ -21,13 +21,23 @@ async function shot(page, name, info) {
     animations: "disabled",
   });
 }
+async function approve(page, email, name) {
+  const link = page.getByRole("link", { name: "Open Buma in browser" });
+  await expect(link).toBeVisible();
+  const url = new URL(await link.getAttribute("href"));
+  expect(url.origin).toBe("https://platform.buma-ai.com");
+  expect(url.searchParams.get("view")).toBe("studio");
+  const handle = new URLSearchParams(url.hash.slice(1)).get("studio");
+  const fixture = new URL(page.url());
+  fixture.port = String(Number(fixture.port) + 1);
+  await page.request.post(fixture.origin + "/studio-fixture/" + handle, { data: { email, name } });
+}
 async function login(page, role) {
   await page.goto("/#/login");
-  await page
-    .getByLabel("Email", { exact: true })
-    .fill(role + "@fixture.invalid");
-  await page.getByLabel("Password", { exact: true }).fill(pw);
-  await button(page, "Sign in").click();
+  await expect(page.locator("input[type=password]")).toHaveCount(0);
+  await approve(page, role + "@fixture.invalid", role);
+  await page.getByLabel("Previous Studio password or recovery code").fill(pw);
+  await button(page, "Continue to Studio").click();
   await expect(heading(page, "Workspace overview")).toBeVisible();
 }
 test("A guest connects an API in Malay, switches sources in the builder and runs an approved project", async ({
@@ -250,6 +260,7 @@ test("Administrator, lecturer and student complete the browser workflows", async
       viewport: { width: 1440, height: 960 },
       acceptDownloads: true,
     });
+    await ctx.route("https://platform.buma-ai.com/**", r => r.fulfill({ body: "Test Platform" }));
     contexts.push(ctx);
     const p = await ctx.newPage();
     p.on("pageerror", (e) => errors.push(e.message));
@@ -312,16 +323,7 @@ test("Administrator, lecturer and student complete the browser workflows", async
     await student
       .getByRole("link", { name: "Create account", exact: true })
       .click();
-    await student.getByLabel("Name", { exact: true }).fill("Aina");
-    await student.getByLabel("Email", { exact: true }).fill(studentEmail);
-    await student.getByLabel("Password", { exact: true }).fill(pw);
-    await button(student, "Create account").click();
-    await expect(heading(student, "Save your recovery code")).toBeVisible();
-    await button(student, "I saved my code").click();
-    await student.getByLabel("Display name").fill("Aina Rahman");
-    await shot(student, "onboarding", info);
-    await student.getByLabel("Display name").press("Tab");
-    await button(student, "Enter workspace").click();
+    await approve(student, studentEmail, "Aina Rahman");
     await button(student, "Accept invitation").click();
     await expect(heading(student, className)).toBeVisible();
     await student.getByRole("link", { name: "Dashboard", exact: true }).click();

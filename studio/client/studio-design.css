@@ -682,3 +682,35 @@
     padding-inline: 8px;
   }
 }
+
+.auth-card.buma-auth {
+  overflow-wrap: anywhere;
+}
+.buma-auth .studio-match {
+  padding: 16px;
+  margin-bottom: 16px;
+  background: var(--soft);
+  color: var(--ink);
+  border-radius: 12px;
+  text-align: center;
+  font: 600 22px ui-monospace, monospace;
+  letter-spacing: 2px;
+}
+.buma-auth > .btn { display: flex; width: 100%; }
+.buma-auth > small { display: block; margin-top: 12px; text-align: center; color: var(--muted); }
+.buma-auth .auth-links { align-items: center; gap: 12px; flex-wrap: wrap; }
+.studio-proof { position: relative; margin-top: 6px; }
+.studio-proof input { width: 100%; padding-right: 48px; }
+.studio-proof button {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 44px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
